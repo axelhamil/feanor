@@ -221,18 +221,21 @@ version = "0.0.0"
 dependencies = [
  "clap",
  "fancy-regex",
- "forge-contracts",
+ "forge-auto-upgrade",
+ "forge-check-docs",
+ "forge-doctor",
+ "forge-dual-boot",
+ "forge-enroll",
+ "forge-init",
+ "forge-install",
  "forge-kit",
+ "forge-plugins",
+ "forge-update",
+ "forge-upstream",
  "insta",
- "jiff",
- "pulldown-cmark",
- "rustix",
- "serde",
  "serde_json",
  "tempfile",
- "thiserror",
  "walkdir",
- "zeroize",
 ]
 
 [[package]]
@@ -244,6 +247,33 @@ dependencies = [
  "insta",
  "tempfile",
  "thiserror",
+]
+
+[[package]]
+name = "forge-auto-upgrade"
+version = "0.0.0"
+dependencies = [
+ "forge-contracts",
+ "forge-kit",
+ "insta",
+ "jiff",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "forge-check-docs"
+version = "0.0.0"
+dependencies = [
+ "fancy-regex",
+ "insta",
+ "pulldown-cmark",
+ "tempfile",
+ "thiserror",
+ "walkdir",
 ]
 
 [[package]]
@@ -272,6 +302,61 @@ dependencies = [
 ]
 
 [[package]]
+name = "forge-doctor"
+version = "0.0.0"
+dependencies = [
+ "forge-contracts",
+ "forge-kit",
+ "insta",
+ "jiff",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "forge-dual-boot"
+version = "0.0.0"
+dependencies = [
+ "forge-kit",
+ "serde",
+ "tempfile",
+]
+
+[[package]]
+name = "forge-enroll"
+version = "0.0.0"
+dependencies = [
+ "forge-kit",
+ "serde",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "forge-init"
+version = "0.0.0"
+dependencies = [
+ "forge-kit",
+ "insta",
+ "thiserror",
+]
+
+[[package]]
+name = "forge-install"
+version = "0.0.0"
+dependencies = [
+ "forge-kit",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "zeroize",
+]
+
+[[package]]
 name = "forge-kit"
 version = "0.0.0"
 dependencies = [
@@ -285,6 +370,29 @@ dependencies = [
  "thiserror",
  "walkdir",
  "zeroize",
+]
+
+[[package]]
+name = "forge-plugins"
+version = "0.0.0"
+dependencies = [
+ "forge-contracts",
+ "forge-kit",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "forge-update"
+version = "0.0.0"
+
+[[package]]
+name = "forge-upstream"
+version = "0.0.0"
+dependencies = [
+ "forge-kit",
+ "thiserror",
 ]
 
 [[package]]

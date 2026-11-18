@@ -1,0 +1,17 @@
+[package]
+name = "forge-upstream"
+description = "forge upstream: show what the starter changed, then prepare its merge in a fork"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+forge-kit = { path = "../forge-kit" }
+thiserror = "2"
+
+[dev-dependencies]
+forge-kit = { path = "../forge-kit", features = ["testing"] }
+
+[lints]
+workspace = true

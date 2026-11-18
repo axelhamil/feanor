@@ -1,0 +1,19 @@
+[package]
+name = "forge-enroll"
+description = "forge enroll: a TPM2 bound to Secure Boot or a FIDO2 key to unlock the LUKS disk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+forge-kit = { path = "../forge-kit" }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[dev-dependencies]
+forge-kit = { path = "../forge-kit", features = ["testing"] }
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -161,7 +161,7 @@ A check that installs the base revision names its flake input in `baseInput` (`m
 
 ### The docs check
 
-`forge check-docs` lives in `crates/forge/src/check_docs/`. It resolves links and anchors offline with pulldown-cmark, with GitHub's heading anchors and the `id` and `name` attributes. It fails on any violation missing from `modules/flake/docs/pending.txt` and on any listed one that no longer fails, so that list only shrinks. The FIDO2 PAM origin is never counted as a name a fork lacks, since a fork keeps it ([fido2.md](../how-to/fido2.md)).
+`forge check-docs` lives in `crates/forge-check-docs/`. It resolves links and anchors offline with pulldown-cmark, with GitHub's heading anchors and the `id` and `name` attributes. It fails on any violation missing from `modules/flake/docs/pending.txt` and on any listed one that no longer fails, so that list only shrinks. The FIDO2 PAM origin is never counted as a name a fork lacks, since a fork keeps it ([fido2.md](../how-to/fido2.md)).
 
 ## Reproducibility
 

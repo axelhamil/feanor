@@ -128,7 +128,7 @@ A host's `users.<user>` holds per-machine fields only (`admin`, `groups`, `apps`
 |---|---|---|
 | `forge-kit` (`crates/forge-kit`) | what the others share: the ports (commands, files, accounts, clock, terminal...), the `Machine` adapter that runs them for real, process control, git, and the parsers of OS files (boot entries, mounts, free space) | linked by the other crates; it depends on none of them |
 | `forge-contracts` (`crates/forge-contracts`) | the formats `forge` and `forge-apps` agree on: the `forge-<name>` plugin description and the auto-upgrade state files | linked by `forge` and `forge-apps` |
-| `forge` (`crates/forge`) | the `forge` command | every host, through the base tool `forge`; `packages.forge` is built with `-p forge` |
+| `forge` (`crates/forge`) | the `forge` command, a binary that binds one `forge-<capability>` crate per built-in command (`forge-doctor`, `forge-install`, ...), none of which depends on another | every host, through the base tool `forge`; `packages.forge` is built with `-p forge` |
 | `forge-ci` (`crates/forge-ci`) | the CI scripts `plan`, `build`, `report`, `promote`, `badges`, `drv-unchanged`, `flaky`, `flaky-plan`, `flaky-report`, `reproducibility`, on top of the `forge-kit` ports | no host; each `packages.ci-*` (and `drv-unchanged`, `reproducibility`) wraps `forge-ci <name>` through `helpers.forgeCommand`, as `init` and `upstream` wrap `forge` |
 | `forge-apps` (`crates/forge-apps`) | `stow-dotfiles` and `upgrade-notify`, the programs of the `stow` and `upgrade-notify` apps | `packages.forge-apps`, wrapped by each app's module, so only a host listing the app carries it |
 

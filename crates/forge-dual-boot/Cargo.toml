@@ -1,0 +1,18 @@
+[package]
+name = "forge-dual-boot"
+description = "forge dual-boot: keep Windows in the boot menu, or make room for NixOS beside it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+forge-kit = { path = "../forge-kit" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+forge-kit = { path = "../forge-kit", features = ["testing"] }
+tempfile = "3"
+
+[lints]
+workspace = true

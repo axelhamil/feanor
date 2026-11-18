@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["forge", "forge-apps", "forge-ci", "forge-contracts", "forge-kit"]
+members = ["forge", "forge-apps", "forge-auto-upgrade", "forge-check-docs", "forge-ci", "forge-contracts", "forge-doctor", "forge-dual-boot", "forge-enroll", "forge-init", "forge-install", "forge-kit", "forge-plugins", "forge-update", "forge-upstream"]
 
 [workspace.package]
 version = "0.0.0"

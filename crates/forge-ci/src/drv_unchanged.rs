@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::path::Path;
 
-use forge::system::{Commands, Invocation, Machine};
+use forge_kit::{Commands, Invocation, Machine};
 
 use crate::jobs::{self, EVALUATION_TIMEOUT};
 

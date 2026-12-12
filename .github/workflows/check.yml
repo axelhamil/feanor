@@ -155,8 +155,8 @@ jobs:
         continue-on-error: true
         env:
           SYSTEM: ${{ matrix.system }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: nix run .#drv-unchanged -- "$BASE_SHA" > "drv-$SYSTEM.md"
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: nix run .#drv-unchanged -- HEAD^1 --commits HEAD^1..HEAD^2 > "drv-$SYSTEM.md"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

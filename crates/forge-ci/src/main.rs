@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use forge_ci::{badges, build, flaky, plan, promote, report, reproducibility};
+use forge_ci::{badges, build, drv_unchanged, flaky, plan, promote, report, reproducibility};
 
 #[derive(Parser)]
 #[command(
@@ -86,6 +86,19 @@ enum Command {
         args: Vec<OsString>,
     },
     #[command(
+        about = "Compare the toplevel derivation of every host with a base revision",
+        name = "drv-unchanged",
+        disable_help_flag = true
+    )]
+    DrvUnchanged {
+        #[arg(
+            trailing_var_arg = true,
+            allow_hyphen_values = true,
+            help = "BASE [--commits RANGE]"
+        )]
+        args: Vec<OsString>,
+    },
+    #[command(
         about = "Run one VM check several times and record each run",
         disable_help_flag = true
     )]
@@ -133,6 +146,7 @@ fn main() -> ExitCode {
         Command::Promote { args } => promote::run(&args),
         Command::Badges { args } => badges::run(&args),
         Command::Reproducibility { args } => reproducibility::run(&args),
+        Command::DrvUnchanged { args } => drv_unchanged::run(&args),
         Command::Flaky { args } => flaky::run::run(&args),
         Command::FlakyPlan { args } => flaky::plan::run(&args),
         Command::FlakyReport { args } => flaky::report::run(&args),

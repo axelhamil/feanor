@@ -1,0 +1,8 @@
+---
+source: forge-ci/tests/surface.rs
+expression: "forge_ci(&[\"drv-unchanged\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+usage: drv-unchanged <base rev or branch> [--commits <range>]

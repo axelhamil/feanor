@@ -1,0 +1,12 @@
+---
+source: forge-ci/tests/drv_unchanged.rs
+expression: "shown(&sandbox.run(&[\"HEAD~1\"]))"
+---
+exit: 0
+--- stdout
+### Derivations (x86_64-linux)
+
+- example: changed
+- example-server: unchanged
+
+A host derivation changed. Only a `refactor` PR must keep every derivation, so this change is reported, not blocked.

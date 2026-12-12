@@ -15,6 +15,7 @@ Commands:
   promote          Move the deploy branch of every host whose checks passed
   badges           Write, publish or read the badges of the badges branch
   reproducibility  Build every system twice and compare the builds
+  drv-unchanged    Compare the toplevel derivation of every host with a base revision
   flaky            Run one VM check several times and record each run
   flaky-plan       Plan the VM checks whose flakiness this tree has not measured yet
   flaky-report     Write the flaky report and the history of the runs

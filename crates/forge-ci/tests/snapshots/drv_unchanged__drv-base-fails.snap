@@ -1,0 +1,12 @@
+---
+source: forge-ci/tests/drv_unchanged.rs
+expression: shown(&output)
+---
+exit: 1
+--- stdout
+### Derivations (x86_64-linux)
+
+- example: unchanged
+- example-server: evaluation failed
+
+A host did not evaluate: the job log has the error.

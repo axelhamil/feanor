@@ -119,10 +119,21 @@ No file changes; the output goes into the PR description.
 
 **Files:**
 - Modify: `docs/reference/ci.md` (Workflows list at 7-20 gets the `drv` job; the `Checks of the CI scripts` table at 96-103 gets a `drv-unchanged` row; the local table at ~211 gets `nix run .#drv-unchanged -- <base rev or branch>`), `docs/how-to/ci.md` (report section: the derivation lines and the `Drv-change:` trailer), `AGENTS.md` (Commands table row), `ROADMAP.md`, `docs/maintenance/explicit-composition-design.md` (lot 1 and Decisions: "against the base revision of the PR", not `migration-base`), `docs/maintenance/ci.md` if it lists PR jobs.
-- [ ] **Step 1:** ROADMAP: add to Shipped `**59. Derivation guard**: a PR fails when an example host's toplevel derivation differs from its base's (revision pinned, specialisations included) unless a commit carries a Drv-change trailer | drv-unchanged, rust-tests`; add to Planned, in order after 58, one row per remaining migration lot (explicit composition root, kit out of the global config, modules as plain modules, hosts and users as modules, fork tooling on the new format, registry removed, layout and boundaries), each with guardrail `drv-unchanged` plus the checks the spec names, as `60.` to `66.`.
+- [ ] **Step 1:** ROADMAP: add to Shipped `**57. Derivation guard**` with the checks that guard it; add to Planned, in the spec's order, one row per remaining migration lot (explicit composition root, kit out of the global config, modules as plain modules, hosts and users as modules, fork tooling on the new format, registry removed, layout and boundaries) as `58.` to `64.`, each with guardrail `drv-unchanged` plus the checks the spec names; renumber the hotfix lane and triage lots `65.` and `66.`.
 - [ ] **Step 2:** Update the docs above; run `nix run .#forge -- check-docs`. Expected: no finding.
 - [ ] **Step 3:** Full proof: `nix fmt` (no change), `nix flake check --no-build`, `nix build -L .#checks.x86_64-linux.drv-unchanged`, `nix run nixpkgs#actionlint`, `nix eval --raw .#checks.aarch64-linux.drv-unchanged.drvPath` is not expected to exist (x86_64 only), `nix eval --json .#ci.closureMatrix` unchanged.
-- [ ] **Step 4:** Commit `docs: ship lot 59, the derivation guard`; open the PR into `develop` with Task 3's outputs in the description.
+- [ ] **Step 4:** Commit `docs: ship lot 57, the derivation guard`; open the PR into `develop` with Task 3's outputs in the description.
+
+## Revision after review
+
+The maintainer's decisions after the first review, applied on top of Tasks 1 to 6:
+
+- **Blocking only for refactors.** The `drv` job reads the PR title from `PR_TITLE` (set from `github.event.pull_request.title` in `env:`). An undeclared change fails only when the title is a `refactor` Conventional Commit (`refactor:` or `refactor(<scope>):`, with or without `!`); any other PR (lock update, release, upstream merge, feat, fix) gets the report without failing. Without `PR_TITLE`, as locally, the command is strict. The `Drv-change: <reason>` trailer stays the way out for a refactor.
+- **Base.** The job runs `drv-unchanged HEAD^1 --commits HEAD^1..HEAD^2` on the checked-out merge commit (`fetch-depth: 0`), not against `pull_request.base.sha`, so a base that moved after the event is not charged to the PR.
+- **Rust.** The script and its shell test were over the ~20 lines AGENTS.md allows (lot 50): `forge-ci drv-unchanged` replaces them, packaged by `helpers.forgeCommand`, with insta snapshots in `crates/forge-ci/tests/drv_unchanged.rs`; `drv-unchanged.sh`, `drv-unchanged-test.sh` and the `drv-unchanged` script check are deleted.
+- **Evaluation failure.** A host that does not evaluate on either side shows as `- <host>: evaluation failed` and fails the command whatever the title.
+- **Numbering.** The guard is lot 57; the other migration lots are 58 to 64; hotfix lane and triage become 65 and 66.
+- **`forge` built from every crate** stays as is, listed under Later in `ROADMAP.md`; the commit that touches `forge-ci` carries a `Drv-change:` trailer.
 
 ## Self-review
 

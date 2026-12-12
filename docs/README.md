@@ -47,3 +47,5 @@ Pages for the maintainer of the upstream repository. A fork needs none of them.
 
 - [Releases](maintenance/releases.md): branches, release-please and where forks find upstream.
 - [CI of the examples](maintenance/ci.md): the checks of the examples and of the upgrade path.
+- [Explicit composition design](maintenance/explicit-composition-design.md): the migration off the registry, lot by lot.
+- [drv-unchanged plan](maintenance/plans/2026-12-12-drv-unchanged.md): the plan of its lot 1.

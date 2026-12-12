@@ -77,7 +77,18 @@ A comment over 64 KiB is cut and points to the run summary, which holds up to 1 
   - the likely cause and what to do, read from `crates/forge-ci/src/report/causes.tsv` (the first row whose pattern matches a line of the excerpt wins). A substitute Nix could not download from the binary cache is reported as `the binary cache could not be reached`, to rerun with nothing to fix; CI never retries it by itself, and a failing test or builder in the same excerpt keeps its own cause;
   - the excerpt of the log: the last 20 distinct lines that name an error, each with the two lines before it;
   - a link to the full log.
+- **Derivations**, on a PR: one line per host of each system, `unchanged`, `changed` or `new host`, from the `drv` job ([below](#declare-a-derivation-change)).
 - **Package changes per machine**, folded, on a PR: the nvd diff of each host against the base branch.
+
+### Declare a derivation change
+
+The `drv` job evaluates the toplevel derivation of every host on the PR and on its base, with the revision pinned on both sides, specialisations included. A host whose derivation differs, or a new host, makes the job fail, and `ci-ok` with it, unless a commit of the PR carries the trailer `Drv-change: <reason>`, for example:
+
+```
+git commit -m "fix: set the time zone of example" -m "Drv-change: example moves to UTC"
+```
+
+The report then shows `Declared: <reason>` under the derivation lines. A refactor that should change no machine leaves the trailer out, so CI proves it. Run the same comparison locally with `nix run .#drv-unchanged -- develop`.
 
 ### Performance against the base
 

@@ -133,7 +133,7 @@ nixosConfigurations = {
 
 Each lot is one PR into `develop`, CI green, and its guardrail added to `ROADMAP.md`. The transverse guardrail is a `drv-unchanged` check: the toplevel `drvPath` of every example host equals the base revision's, except where the lot declares a change and shows `closure-diff`.
 
-1. **Guardrail first.** `drv-unchanged` against `migration-base`. No other change.
+1. **Guardrail first.** `drv-unchanged` against the base revision of the PR, the `develop` commit the lot starts from, not the `migration-base` input (upstream's `main`). A change is declared by a `Drv-change: <reason>` commit trailer. No other change.
 2. **Explicit composition root.** import-tree removed; `flake.nix` imports an explicit list of flake-parts files, one index per folder. Derivations unchanged.
 3. **Kit out of the global config.** `config.helpers` becomes `lib/`, imported by path; test-only helpers move to `lib/testing/`. Derivations unchanged.
 4. **Modules as plain modules.** Each feature, app, hardware module and profile becomes a plain NixOS (and home-manager) module, exported through the `modules/default.nix` index; the namespaces read that index, so the registry keeps working on top of it.

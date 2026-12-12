@@ -222,6 +222,24 @@ fn a_green_run_lists_every_check_and_the_package_changes() {
 }
 
 #[test]
+fn a_changed_derivation_is_listed_before_the_package_changes() {
+    let scenario = Scenario::passing();
+    scenario.write(
+        "closure-x86_64-linux.md",
+        "### Closure diff (x86_64-linux)\n\n#### example\n```\nnew host\n```\n",
+    );
+    scenario.write(
+        "drv-x86_64-linux.md",
+        "### Derivations (x86_64-linux)\n\n- example: changed\n\nDeclared: moves the host files\n",
+    );
+    let report = scenario.report(&[]);
+    let changed = report.find("- example: changed").unwrap();
+    let packages = report.find("Package changes per machine").unwrap();
+    assert!(changed < packages, "{report}");
+    insta::assert_snapshot!("derivation-changed", report);
+}
+
+#[test]
 fn a_failed_boot_test_names_its_machine_cause_and_log() {
     let scenario = Scenario::passing();
     scenario.fail("example-server-boots", "assertion");

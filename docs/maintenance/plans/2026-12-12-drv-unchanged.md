@@ -64,7 +64,7 @@
 
 **Interfaces:**
 - Produces: package `.#drv-unchanged` taking `<base rev or branch>`; check `drv-unchanged` (x86_64-linux, via `helpers.scriptCheck`, same shape as `modules/flake/ci/mirror-check.nix`, with `runtimeEnv.DRV_UNCHANGED = lib.getExe self'.packages.drv-unchanged`).
-- Script contract: Decisions above. Runtime inputs `git`, `nix`, `coreutils`, `gnugrep`.
+- Script contract: Decisions above. Runtime inputs `git`, `coreutils`, `gnugrep`; `nix` is the caller's, as for `closure-diff`, so the test's stand-in `nix` stays first in `PATH` (a `runtimeInputs` entry would be prepended before it).
 
 - [ ] **Step 1: Write `drv-unchanged-test.sh`** with a stand-in `nix` first in `PATH` (as `pin-kernels-test.sh` does) and a throwaway git repo of two commits. The stand-in answers: `eval --raw --impure --expr builtins.currentSystem` with `x86_64-linux`; the host list with `example example-server`; the `hasAttr` JSON query with `true` unless `NIX_NO_HOST` names the host on a `git+file` ref; the `drvPath` query with `/nix/store/aaaa-<host>-<token>.drv` where `<token>` is read from `$FAKE/base` for a `git+file://` ref and `$FAKE/head` otherwise; `NIX_FAIL_BASE=1` makes the base query exit 1. Cases, each asserting exit status and output lines:
   1. tokens equal: exit 0, lines `- example: unchanged` and `- example-server: unchanged`, header `### Derivations (x86_64-linux)`.

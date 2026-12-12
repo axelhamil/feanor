@@ -150,6 +150,16 @@ in
             text = builtins.readFile ./closure-diff.sh;
           };
 
+          drv-unchanged = pkgs.writeShellApplication {
+            name = "drv-unchanged";
+            runtimeInputs = [
+              pkgs.git
+              pkgs.coreutils
+              pkgs.gnugrep
+            ];
+            text = builtins.readFile ./drv-unchanged.sh;
+          };
+
           ci-boot-time = pkgs.writeShellApplication {
             name = "ci-boot-time";
             runtimeInputs = [

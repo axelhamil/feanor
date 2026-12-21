@@ -54,8 +54,7 @@ fn parse(json: &str) -> Vec<BootEntry> {
     entries
         .iter()
         .filter_map(|entry| {
-            let version = entry.get("version").and_then(Value::as_str)?;
-            let generation = generation_number(version)?;
+            let generation = entry_generation(entry)?;
             let path = match entry.get("path") {
                 Some(Value::String(path)) => path.clone(),
                 Some(other) => other.to_string(),
@@ -64,6 +63,18 @@ fn parse(json: &str) -> Vec<BootEntry> {
             Some(BootEntry { generation, path })
         })
         .collect()
+}
+
+fn entry_generation(entry: &Value) -> Option<u64> {
+    let field = |name: &str| entry.get(name).and_then(Value::as_str);
+
+    if let Some(bare) = field("version").and_then(|version| version.parse().ok()) {
+        return Some(bare);
+    }
+
+    field("version")
+        .and_then(generation_number)
+        .or_else(|| field("title").and_then(generation_number))
 }
 
 fn generation_number(version: &str) -> Option<u64> {
@@ -115,7 +126,10 @@ mod tests {
             {"version": "Generation 3a", "path": "/boot/b.conf"},
             {"version": "XGeneration 4", "path": "/boot/c.conf"},
             {"version": "Windows Boot Manager", "path": "/boot/d.efi"},
-            {"version": "Generation 5", "path": null}
+            {"version": "Generation 5", "path": null},
+            {"version": "7", "title": "NixOS (Generation 7 Ash, built on 2026-12-16)", "path": "/boot/e.conf"},
+            {"title": "NixOS (Generation 8 Ash)", "path": "/boot/f.conf"},
+            {"version": "9b", "title": "Something else", "path": "/boot/g.conf"}
         ]"#;
 
         assert_eq!(
@@ -128,6 +142,14 @@ mod tests {
                 BootEntry {
                     generation: 5,
                     path: "null".to_owned()
+                },
+                BootEntry {
+                    generation: 7,
+                    path: "/boot/e.conf".to_owned()
+                },
+                BootEntry {
+                    generation: 8,
+                    path: "/boot/f.conf".to_owned()
                 },
             ]
         );

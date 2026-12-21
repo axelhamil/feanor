@@ -5,14 +5,22 @@ luks = "/dev/disk/by-partlabel/disk-main-luks"
 boot_count_path = "/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
 
 
+def entry_generation(entry):
+    version = entry.get("version") or ""
+    if version.isdigit():
+        return int(version)
+    named = re.search(r"\bGeneration (\d+)\b", f"{version} {entry.get('title') or ''}")
+    return int(named[1]) if named else None
+
+
 def boot_entries():
     entries = {}
     for entry in parse_json(machine.succeed("bootctl list --json=short --no-pager")):
-        generation = re.search(r"Generation (\d+)", entry.get("version") or "")
-        if not generation:
+        generation = entry_generation(entry)
+        if generation is None:
             continue
         counter = re.search(r"(\+\d+(?:-\d+)?)\.(?:conf|efi)$", entry["path"])
-        entries[int(generation[1])] = counter[1] if counter else ""
+        entries[generation] = counter[1] if counter else ""
     return entries
 
 

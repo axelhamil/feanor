@@ -28,6 +28,7 @@ nixos-forge is not a distro: it is the forge where you build your own NixOS dist
 | Check the docs (links, anchors, index, names a fork lacks, a section per module) | `nix run .#forge -- check-docs` |
 | Lint and test Rust, from `nix develop` in `crates/` (`INSTA_UPDATE=always` rewrites snapshots: review the `.snap` diff) | `cargo clippy --all-targets && cargo nextest run` |
 | Package diff against a revision | `nix run .#closure-diff -- <rev>` |
+| Compare every host derivation with a revision, as strict as a `refactor` PR (`Drv-change: <reason>` trailer to declare a change) | `nix run .#drv-unchanged -- <rev>` |
 | Show what upstream changed and prepare its merge in a fork | `nix run .#upstream` |
 | Evaluate an `aarch64-linux` check | `nix eval --raw .#checks.aarch64-linux.<name>.drvPath` |
 | Lint workflows | `nix run nixpkgs#actionlint` |

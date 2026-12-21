@@ -95,20 +95,28 @@ fn objects(dir: &Path) -> Vec<Map<String, Value>> {
         .collect()
 }
 
-fn closures(dir: &Path) -> String {
+fn markdown_files(dir: &Path, prefix: &str) -> String {
     results::files_with(dir, "md")
         .iter()
         .filter(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with("closure-"))
+                .is_some_and(|name| name.starts_with(prefix))
         })
         .filter_map(|file| fs::read(file).ok())
-        .fold(String::new(), |mut closures, bytes| {
-            closures.push_str(&String::from_utf8_lossy(&bytes));
-            closures.push('\n');
-            closures
+        .fold(String::new(), |mut texts, bytes| {
+            texts.push_str(&String::from_utf8_lossy(&bytes));
+            texts.push('\n');
+            texts
         })
+}
+
+fn closures(dir: &Path) -> String {
+    markdown_files(dir, "closure-")
+}
+
+fn derivations(dir: &Path) -> String {
+    markdown_files(dir, "drv-")
 }
 
 impl Inputs {
@@ -128,6 +136,11 @@ impl Inputs {
             run: text_env("RUN_URL"),
         }
     }
+}
+
+fn with_derivations(mut report: String, derivations: &str) -> String {
+    report.push_str(derivations);
+    report
 }
 
 fn with_closures(mut report: String, closures: &str) -> String {
@@ -158,7 +171,8 @@ pub fn run(args: &[OsString]) -> u8 {
 
     let dir = results_dir();
     let inputs = Inputs::from_env(&dir);
-    let report = with_closures(sections::render(&inputs, &causes), &closures(&dir));
+    let report = with_derivations(sections::render(&inputs, &causes), &derivations(&dir));
+    let report = with_closures(report, &closures(&dir));
     let report = truncate::truncate(&report, mode.limit(), &mode.footer(&inputs.run));
     if let Err(error) = io::stdout().lock().write_all(report.as_bytes()) {
         eprintln!("ci-report: cannot write the report: {error}");

@@ -109,6 +109,13 @@ in
             command = "badges";
             runtimeInputs = [ pkgs.git ];
           };
+          drv-unchanged = {
+            command = "drv-unchanged";
+            runtimeInputs = [
+              pkgs.nix
+              pkgs.git
+            ];
+          };
           ci-flaky = {
             command = "flaky";
             runtimeInputs = [ pkgs.nix ];

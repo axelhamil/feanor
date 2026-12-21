@@ -1,0 +1,12 @@
+---
+source: forge-ci/tests/drv_unchanged.rs
+expression: "shown(&sandbox.run(&[\"HEAD~1\"]))"
+---
+exit: 1
+--- stdout
+### Derivations (x86_64-linux)
+
+- example: changed
+- example-server: unchanged
+
+A host derivation changed and no commit declares it. If the change is intended, add a `Drv-change: <reason>` trailer to a commit of this branch.

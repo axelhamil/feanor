@@ -82,6 +82,16 @@ fn surface_forge_ci_reproducibility_with_an_extra_argument() {
 }
 
 #[test]
+fn surface_forge_ci_drv_unchanged_without_arguments() {
+    insta::assert_snapshot!(forge_ci(&["drv-unchanged"]));
+}
+
+#[test]
+fn surface_forge_ci_drv_unchanged_with_an_extra_argument() {
+    insta::assert_snapshot!(forge_ci(&["drv-unchanged", "develop", "extra"]));
+}
+
+#[test]
 fn surface_forge_ci_flaky_without_arguments() {
     insta::assert_snapshot!(forge_ci(&["flaky"]));
 }

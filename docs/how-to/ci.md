@@ -77,7 +77,18 @@ A comment over 64 KiB is cut and points to the run summary, which holds up to 1 
   - the likely cause and what to do, read from `crates/forge-ci/src/report/causes.tsv` (the first row whose pattern matches a line of the excerpt wins). A substitute Nix could not download from the binary cache is reported as `the binary cache could not be reached`, to rerun with nothing to fix; CI never retries it by itself, and a failing test or builder in the same excerpt keeps its own cause;
   - the excerpt of the log: the last 20 distinct lines that name an error, each with the two lines before it;
   - a link to the full log.
+- **Derivations**, on a PR: one line per host of each system, `unchanged`, `changed`, `new host` or `evaluation failed`, from the `drv` job ([below](#declare-a-derivation-change)).
 - **Package changes per machine**, folded, on a PR: the nvd diff of each host against the base branch.
+
+### Declare a derivation change
+
+The `drv` job evaluates the toplevel derivation of every host on the PR merge commit and on its first parent, the base branch as it is now, with the revision pinned on both sides, specialisations included. A host that does not evaluate on either side fails the job, and `ci-ok` with it, on any PR. A changed derivation, or a new host, blocks only a PR whose title is a `refactor` Conventional Commit (`refactor:`, `refactor(<scope>):`, with or without `!`): a refactor promises to change no machine. Every other PR, such as the weekly lock update, a release or an upstream merge, only reports the change. A refactor that has to change a derivation declares it with the trailer `Drv-change: <reason>` on a commit of the PR, for example:
+
+```
+git commit -m "refactor: move the host files" -m "Drv-change: facter.json moves into the store under a new path"
+```
+
+The report then shows `Declared: <reason>` under the derivation lines. A refactor that should change no machine leaves the trailer out, so CI proves it. Run the same comparison locally with `nix run .#drv-unchanged -- develop`: without `PR_TITLE` it is as strict as a refactor PR.
 
 ### Performance against the base
 

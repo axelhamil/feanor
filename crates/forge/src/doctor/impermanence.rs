@@ -8,7 +8,8 @@ use super::{Context, Invocation, Mount, boot_setup};
 
 const CHECK: &str = "Impermanence";
 const SUMMARY_ROWS: usize = 10;
-const ACTIVATION_FILES: [&str; 10] = [
+const ACTIVATION_FILES: [&str; 11] = [
+    "/bin",
     "/etc/.clean",
     "/etc/.pwd.lock",
     "/etc/.updated",

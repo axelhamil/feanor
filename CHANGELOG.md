@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.7](https://github.com/axelhamil/nixos-forge/compare/v0.2.6...v0.2.7) (2026-12-12)
+
+
+### Bug fixes
+
+* **doctor:** stop reporting paths tmpfiles recreates at every boot ([#126](https://github.com/axelhamil/nixos-forge/issues/126)) ([62d466b](https://github.com/axelhamil/nixos-forge/commit/62d466b5cd2c186265642e70b8db361eafe43333))
+* **raspberry-pi:** declare the 128-bit types tools patch locally ([#125](https://github.com/axelhamil/nixos-forge/issues/125)) ([4c6205d](https://github.com/axelhamil/nixos-forge/commit/4c6205d7f5ebc0d39baaa1fe6c87ea62d776ca20))
+
+
+### Documentation
+
+* keep agents.md to the rules and move check detail to the docs ([#115](https://github.com/axelhamil/nixos-forge/issues/115)) ([c653747](https://github.com/axelhamil/nixos-forge/commit/c653747eec7cceaaa018b74e3c20d5f9b09f86f7))
+
 ## [0.2.6](https://github.com/axelhamil/nixos-forge/compare/v0.2.5...v0.2.6) (2026-11-16)
 
 

@@ -4,7 +4,7 @@ expression: "forge(&[\"--help\"], &[])"
 ---
 exit: 0
 --- stdout
-The command line of a nixos-forge flake: built-in commands, and the forge-<name> commands a fork adds
+The command line of a Fëanor flake: built-in commands, and the forge-<name> commands a fork adds
 
 Usage: forge <COMMAND>
 

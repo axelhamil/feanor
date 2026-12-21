@@ -200,7 +200,7 @@ impl Storage for Machine {
 
 pub fn environment() -> Environment {
     Environment {
-        upstream: "axelhamil/nixos-forge".to_owned(),
+        upstream: "axelhamil/feanor".to_owned(),
         runtime_dir: Some(PathBuf::from("/run/user/1000")),
         temp_dir: PathBuf::from("/tmp"),
         language: "de_DE.utf8".to_owned(),

@@ -64,7 +64,7 @@
     };
 
     migration-base = {
-      url = "github:axelhamil/nixos-forge/main";
+      url = "github:axelhamil/feanor/main";
       flake = false;
     };
   };

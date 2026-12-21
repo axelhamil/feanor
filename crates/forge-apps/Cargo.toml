@@ -1,6 +1,6 @@
 [package]
 name = "forge-apps"
-description = "The programs of nixos-forge apps: stow-dotfiles and upgrade-notify"
+description = "The programs of Fëanor apps: stow-dotfiles and upgrade-notify"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

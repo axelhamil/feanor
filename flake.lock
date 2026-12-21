@@ -227,17 +227,17 @@
     "migration-base": {
       "flake": false,
       "locked": {
-        "lastModified": 1794850065,
-        "narHash": "sha256-LxkmxKGjaxIoRyJqA8iR6Lsc8ONXZRVBZtZyCsZgOeg=",
+        "lastModified": 1797877513,
+        "narHash": "sha256-8lAWK2YwFoZE/U5ah/9MxLCtURAUWejwWQ2rTVc+dtc=",
         "owner": "axelhamil",
-        "repo": "nixos-forge",
-        "rev": "7d6dcb14680b89d6b1a5425a0e4ee9d92460a754",
+        "repo": "feanor",
+        "rev": "5e181f32a4b8c4201564a1ef24bbc3a4427d610b",
         "type": "github"
       },
       "original": {
         "owner": "axelhamil",
         "ref": "main",
-        "repo": "nixos-forge",
+        "repo": "feanor",
         "type": "github"
       }
     },

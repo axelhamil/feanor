@@ -1,6 +1,6 @@
 [package]
 name = "forge-kit"
-description = "The technical kit of nixos-forge: ports, the machine adapter, processes, signals and OS parsers"
+description = "The technical kit of Fëanor: ports, the machine adapter, processes, signals and OS parsers"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

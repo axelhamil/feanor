@@ -7,7 +7,7 @@ use forge_ci::{badges, build, drv_unchanged, flaky, plan, promote, report, repro
 #[derive(Parser)]
 #[command(
     name = "forge-ci",
-    about = "The CI of a nixos-forge flake: each subcommand is one step of its workflows",
+    about = "The CI of a Fëanor flake: each subcommand is one step of its workflows",
     arg_required_else_help = true
 )]
 struct Cli {

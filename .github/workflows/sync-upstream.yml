@@ -13,7 +13,7 @@ permissions: {}
 
 jobs:
   sync:
-    if: github.repository != 'axelhamil/nixos-forge' && vars.SYNC_UPSTREAM == 'true'
+    if: github.repository != 'axelhamil/feanor' && vars.SYNC_UPSTREAM == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -37,5 +37,5 @@ jobs:
           skipPush: true
       - env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
-          UPSTREAM: ${{ vars.UPSTREAM || 'axelhamil/nixos-forge' }}
+          UPSTREAM: ${{ vars.UPSTREAM || 'axelhamil/feanor' }}
         run: nix run .#upstream -- --yes "$UPSTREAM"

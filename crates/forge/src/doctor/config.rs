@@ -11,7 +11,7 @@ pub const CONFIG_VARIABLE: &str = "FORGE_DOCTOR_CONFIG";
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
-    #[error("no {}, this machine is not a nixos-forge host", path.display())]
+    #[error("no {}, this machine is not a Fëanor host", path.display())]
     Missing { path: PathBuf },
     #[error("cannot read {}: {source}", path.display())]
     Read {

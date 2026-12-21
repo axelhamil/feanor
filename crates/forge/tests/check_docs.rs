@@ -142,7 +142,7 @@ fn each_forbidden_name_is_reported() {
     let fixture = Fixture::clean();
     fixture.append(
         "docs/how-to/guide.md",
-        "\nalice\nexample-server\nexample-pi\naxelhamil\nnixos-forge\nnixos-starter\nthe `example` host and example hosts, example-disk, deploy/example\nThe Starter\n",
+        "\nalice\nexample-server\nexample-pi\naxelhamil\nnixos-forge\nnixos-starter\nFëanor\nfeanor\nthe `example` host and example hosts, example-disk, deploy/example\nThe Starter\n",
     );
 
     assert_snapshot!(fixture.report());

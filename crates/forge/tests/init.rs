@@ -631,7 +631,7 @@ fn another_https_forge_is_a_git_flake() {
 
 #[test]
 fn a_clone_of_upstream_comments_out_the_flake_and_auto_upgrade() {
-    let fork = kept_flake("https://github.com/axelhamil/nixos-forge.git");
+    let fork = kept_flake("https://github.com/axelhamil/feanor.git");
 
     assert_lines(
         &fork,

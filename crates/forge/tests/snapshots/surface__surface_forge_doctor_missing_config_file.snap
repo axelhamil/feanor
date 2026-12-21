@@ -5,4 +5,4 @@ expression: "forge(&[\"doctor\"], &[(\"FORGE_DOCTOR_CONFIG\", \"{TMP}/missing.js
 exit: 1
 --- stdout
 --- stderr
-forge doctor: no [TMP]/missing.json, this machine is not a nixos-forge host
+forge doctor: no [TMP]/missing.json, this machine is not a Fëanor host

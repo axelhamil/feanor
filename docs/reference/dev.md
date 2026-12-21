@@ -16,7 +16,7 @@ Channels are off: `nixpkgs` in `nix shell nixpkgs#hello` and in `NIX_PATH` is th
 
 ## `docker` (opt-in)
 
-Rootless Docker: the daemon runs as your user, and `docker` and `docker compose` work as usual, with data in `~/.local/share/docker` (in `/persist` on a host with `wipe-home`). It uses the containerd image store, the `local` log driver, and a weekly `docker-prune` timer for stopped containers, unused networks, dangling images and build cache older than a week. `--cpus`, `--cpuset-cpus` and IO limits work.
+Rootless Docker: the daemon runs as your user, and `docker` and `docker compose` work as usual, with data in `~/.local/share/docker` (in `/persist` on a host with `wipe-home`). It uses the containerd image store, the `local` log driver, and a weekly `docker-prune` timer (nixpkgs' `virtualisation.docker.rootless.autoPrune`) for stopped containers, unused networks, dangling images and build cache older than a week. `--cpus`, `--cpuset-cpus` and IO limits work.
 
 The daemon stops when you log out, so `--restart` containers only come back at your next login. To keep them running from boot:
 

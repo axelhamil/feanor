@@ -183,11 +183,11 @@ Each check to measure gets its own job, with up to 300 minutes. The job realises
 
 The `report` job writes a table to the run summary: every check, its pass rate and its median time, marked `(not rerun, unchanged)` when it comes from the record. Below it, one sentence names each check under 100 % or without result, or says `Every VM check passed all of its runs.` The job fails only in the first case. On `main`, the `record` job, the only one allowed to write, publishes the new `flaky.json` to the `badges` branch; it runs only when `report` uploaded one, so a report that could not read the record, or stopped before writing it, never replaces it.
 
-A night with no change costs one plan job of about 2 minutes. A night after a lock update changes every derivation and runs all 46 VM tests of upstream, about 1,000 runner minutes: about 180 minutes per round of every test, 5 rounds, plus each job's setup; the longest job, `feature-rollback-secure-boot`, takes about 2 and a half hours.
+A night with no change costs one plan job of about 2 minutes. A night after a lock update changes every derivation and runs all 47 VM tests of upstream, about 1,000 runner minutes: about 180 minutes per round of every test, 5 rounds, plus each job's setup; the longest job, `feature-rollback-secure-boot`, takes about 2 and a half hours.
 
 ## Running the CI scripts locally
 
-The matrix lives in Nix (`modules/flake/ci/`) and the scripts in the `forge-ci` binary (`crates/forge-ci`), wrapped by the packages of `modules/flake/ci/`, so they run the same on your machine.
+The matrix lives in Nix (`modules/flake/ci/`) and the scripts in the `forge-ci` binary (`crates/forge-ci`), wrapped by the packages of `modules/flake/ci/`, apart from `ci-boot-time`, `ci-mirror`, `ci-pin-kernels`, `closure-diff` and `sync-develop`, which are shell scripts of the same folder, so they run the same on your machine.
 
 | Command | What it does |
 |---|---|

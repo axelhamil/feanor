@@ -177,7 +177,7 @@ CI is the heart of the forge. Checks are generated from the registry, so a machi
 | `rust-tests`, `feature-auto-upgrade-signed` | `deploy/<host>` moves only once every check of that host passed, signed by CI, and a machine applies only a commit signed for it, never an older one replayed. |
 | `app-*`, `feature-*`, `profile-*`, `base-*` | Each module with a `check.nix` boots in its own VM test, from the Hyprland session to hibernate and resume, and dual boot with Windows. |
 
-Every PR also gets the package diff of each system ([nvd](https://git.sr.ht/~khumba/nvd)) and its boot time beside the base's. A performance comparison flags regressions without blocking the merge. A nightly workflow rebuilds every system and checks it is reproducible. Every check, with when it runs, is in [docs/reference/ci.md](docs/reference/ci.md#checks).
+Every PR also gets the package diff of each system ([nvd](https://git.sr.ht/~khumba/nvd)) and its boot time beside the base's. A performance comparison flags regressions without blocking the merge. A `refactor` PR must leave the derivation of every host unchanged, or say why with a `Drv-change:` trailer ([docs/how-to/ci.md](docs/how-to/ci.md#declare-a-derivation-change)). A nightly workflow rebuilds every system and checks it is reproducible. Every check, with when it runs, is in [docs/reference/ci.md](docs/reference/ci.md#checks).
 
 ## What your fork gets on day one
 

@@ -21,16 +21,25 @@ jobs:
         with:
           client-id: ${{ vars.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.bot.outputs.token }}
+          fetch-depth: 0
+          persist-credentials: true
+      - id: main
+        shell: bash
+        run: git rev-list --count HEAD..origin/main | sed 's/^/unsynced=/' >> "$GITHUB_OUTPUT"
       - id: release
+        if: steps.main.outputs.unsynced == '0'
         uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         with:
           token: ${{ steps.bot.outputs.token }}
           target-branch: develop
       - if: steps.release.outputs.release_created
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          token: ${{ steps.bot.outputs.token }}
-          fetch-depth: 0
-          persist-credentials: true
-      - if: steps.release.outputs.release_created
         run: git push origin HEAD:refs/heads/main
+      - if: steps.release.outputs.release_created
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - if: steps.release.outputs.release_created
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+        run: nix run .#close-release-pr -- main

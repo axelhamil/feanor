@@ -5,8 +5,8 @@ How upstream (`axelhamil/feanor`) publishes a release. A fork runs none of this:
 ## Branches
 
 - Work lands on `develop` through PRs from `feat/`, `fix/`, `refactor/`, `chore/` and `docs/` branches.
-- `main` moves only through PRs, the release and the weekly lock PR.
-- `sync-develop` merges `main` back into `develop` after every push to `main`, with the App token, so `check` runs on the merged `develop`.
+- `main` moves only through the release and PRs: the weekly lock PR and hotfixes, from `hotfix/` branches that start at `main`.
+- `sync-develop` merges `main` back into `develop` after every push to `main`, through a bridge commit and with the App token, so `check` runs on the merged `develop`.
 
 ## The release flow
 
@@ -15,6 +15,8 @@ The `release` workflow runs on every push to `develop`, only when `github.reposi
 1. [release-please](https://github.com/googleapis/release-please) keeps a release PR against `develop` that bumps the version and `CHANGELOG.md` from the Conventional Commits. Its checks are the last proof before a release.
 2. Merging it tags the release and publishes the GitHub Release. release-please writes the release notes alone.
 3. The workflow then moves `main` to the release with the App token.
+
+A hotfix gets its own patch release from `main`, through a second release PR that `sync-develop` keeps there ([how-to/ci.md](../how-to/ci.md#ship-a-hotfix)). When one branch publishes, the open release PR of the other is closed, since both carry the same version.
 
 Never set a version, edit `.release-please-manifest.json`, `version.txt` or `CHANGELOG.md`, or create a tag by hand. The project stays in `0.x`, every release marked as a pre-release, until the maintainer decides on `1.0.0`.
 

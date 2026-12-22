@@ -1,6 +1,6 @@
 use std::io;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use signal_hook::consts::SIGHUP;
 pub use signal_hook::consts::{SIGINT, SIGTERM};
@@ -21,6 +21,8 @@ impl Coded for Interrupted {
     }
 }
 
+static REGISTERED: OnceLock<Flag> = OnceLock::new();
+
 #[derive(Debug, Clone, Default)]
 pub struct Flag {
     signal: Arc<AtomicUsize>,
@@ -33,6 +35,7 @@ impl Flag {
             let number = usize::try_from(signal).map_err(io::Error::other)?;
             signal_hook::flag::register_usize(signal, Arc::clone(&flag.signal), number)?;
         }
+        let _ = REGISTERED.set(flag.clone());
         Ok(flag)
     }
 
@@ -62,6 +65,10 @@ impl Flag {
         let number = usize::try_from(signal).unwrap_or_default();
         self.signal.store(number, Ordering::SeqCst);
     }
+}
+
+pub(crate) fn stop_requested() -> bool {
+    REGISTERED.get().is_some_and(|flag| flag.raised().is_some())
 }
 
 const SIGNALLED: i32 = 128;

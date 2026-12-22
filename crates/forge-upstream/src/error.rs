@@ -23,6 +23,10 @@ pub enum Error {
     BranchExists(String),
     #[error("commit or stash your changes first")]
     UncommittedChanges,
+    #[error("cannot tell whether this checkout has changes: {0}")]
+    Status(String),
+    #[error("cannot tell whether this checkout has changes: {0}")]
+    StatusNotRun(#[source] RunError),
     #[error("cannot set the git identity of {name}", name = BOT_NAME)]
     Identity,
     #[error("cannot tell which commit HEAD is on")]
@@ -71,6 +75,7 @@ impl Coded for Error {
             Self::FetchRelease { .. } | Self::FetchMain => "UPSTREAM_FETCH_PROVIDER_FAILURE",
             Self::BranchExists(_) => "UPSTREAM_BRANCH_REFUSED",
             Self::UncommittedChanges => "UPSTREAM_CHANGES_REFUSED",
+            Self::Status(_) | Self::StatusNotRun(_) => "UPSTREAM_STATUS_PROVIDER_FAILURE",
             Self::Identity => "UPSTREAM_IDENTITY_PROVIDER_FAILURE",
             Self::Head => "UPSTREAM_HEAD_NOT_FOUND",
             Self::CreateBranch(_) => "UPSTREAM_BRANCH_PROVIDER_FAILURE",
@@ -139,6 +144,12 @@ mod tests {
                 1,
             ),
             (Error::FetchMain, "UPSTREAM_FETCH_PROVIDER_FAILURE", 1),
+            (Error::Status(text()), "UPSTREAM_STATUS_PROVIDER_FAILURE", 1),
+            (
+                Error::StatusNotRun(RunError::TimedOut),
+                "UPSTREAM_STATUS_PROVIDER_FAILURE",
+                1,
+            ),
             (Error::Identity, "UPSTREAM_IDENTITY_PROVIDER_FAILURE", 1),
             (
                 Error::CreateBranch(text()),

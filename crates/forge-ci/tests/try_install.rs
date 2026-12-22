@@ -40,6 +40,7 @@ printf '  %s\n' "$@" >>"$CALLS"
 echo $$ >"$QEMU_PID.new"
 mv "$QEMU_PID.new" "$QEMU_PID"
 [ -z "${QEMU_HANGS:-}" ] || exec sleep 300
+[ -z "${QEMU_KILLED:-}" ] || kill -KILL $$
 exit "${QEMU_EXIT:-0}"
 "#;
 
@@ -313,6 +314,20 @@ fn a_failing_qemu_or_swtpm_forwards_its_code_and_is_cleaned_up() {
         assert_eq!(stderr(&output), "", "{variable}");
         sandbox.assert_cleaned();
     }
+}
+
+#[test]
+fn a_killed_qemu_is_named_and_exits_128_plus_its_signal() {
+    let sandbox = Sandbox::new();
+
+    let output = sandbox.run(&["example"], &[("QEMU_KILLED", "1")]);
+
+    assert_eq!(output.status.code(), Some(137));
+    assert_eq!(
+        stderr(&output),
+        "qemu-system-x86_64 was killed by signal 9\n"
+    );
+    sandbox.assert_cleaned();
 }
 
 #[test]

@@ -418,6 +418,30 @@ mod tests {
     }
 
     #[test]
+    fn an_example_host_is_kept_only_by_an_answer_that_starts_with_y() {
+        let machine = fork();
+        let mut terminal = Typed::new(&[
+            "box", "", "", "bob", "Bob", "", "", "", "", "", "", "", "", "yeah",
+        ]);
+
+        let outcome = run_init(
+            &machine,
+            &mut terminal,
+            &Flag::default(),
+            &environment(),
+            &[],
+        );
+
+        assert_eq!(outcome.code, 0, "{}", outcome.err);
+        let removed = |host: &str| {
+            let command = format!("rm -r -q -- modules/hosts/{host}");
+            machine.ran().iter().any(|line| line.ends_with(&command))
+        };
+        assert!(removed("example-server"));
+        assert!(!removed("example-pi"));
+    }
+
+    #[test]
     fn an_interrupt_at_a_prompt_exits_130_before_any_key_or_file() {
         let machine = fork();
         let mut terminal = Typed::new(&["box"]).then_fail(io::ErrorKind::Interrupted);

@@ -226,7 +226,11 @@ fn format_and_mount(ports: &Ports, settings: &BesideWindowsSettings) -> Result<E
         .commands
         .run(&Invocation::new(&settings.format_mount, &[]).attached());
     ports.checkpoint()?;
-    Ok(Exit::Child(formatted.unwrap_or_default().exit_code()))
+    let formatted = formatted.map_err(|source| Error::CommandNotRun {
+        command: settings.format_mount.clone(),
+        source,
+    })?;
+    Ok(Exit::Child(formatted.exit_code()))
 }
 
 fn list_partitions(ports: &Ports, disk: &str) -> Result<Vec<Partition>, Error> {
@@ -807,6 +811,21 @@ Shrink the Windows partition in Windows Disk Management (Shrink Volume), then ru
         assert_eq!(code, 1);
         assert!(out.ends_with("\nforge dual-boot: the kernel does not show the new partition labels yet: reboot the installer and run again.\n"));
         assert!(!windows.ran().iter().any(|line| line.starts_with("wipefs")));
+    }
+
+    #[test]
+    fn a_format_mount_that_cannot_start_says_why() {
+        let windows = windows().missing("/nix/store/disko", "/nix/store/disko");
+
+        let (code, out) = installed(&windows, "/dev/vdb");
+
+        assert_eq!(code, 1);
+        assert!(
+            out.ends_with(
+                "\nforge dual-boot: /nix/store/disko failed: cannot run /nix/store/disko: No such file or directory (os error 2)\n"
+            ),
+            "{out}"
+        );
     }
 
     #[test]

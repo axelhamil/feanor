@@ -1,5 +1,6 @@
 use std::io::Write;
 
+use forge_contracts::auto_upgrade::promotion_prefix;
 use forge_kit::{Answer, Git, Revision, RunError};
 
 use super::infra::Signing;
@@ -26,15 +27,11 @@ pub(super) fn short(git: &Git, commit: &Revision) -> String {
         .to_owned()
 }
 
-fn subject_prefix(host: &str) -> String {
-    format!("deploy {host}: checks passed for ")
-}
-
 pub(super) fn is_promotion(git: &Git, host: &str, commit: &Revision) -> bool {
     git.quiet(&["log", "-1", "--format=%s", commit.as_str()])
         .unwrap_or_default()
         .line()
-        .starts_with(&subject_prefix(host))
+        .starts_with(&promotion_prefix(host))
 }
 
 pub(super) struct Promoter<'a> {
@@ -163,7 +160,7 @@ impl Promoter<'_> {
             "-p".to_owned(),
             self.sha.to_string(),
             "-m".to_owned(),
-            format!("{}{}", subject_prefix(host), self.short),
+            format!("{}{}", promotion_prefix(host), self.short),
             format!("{}^{{tree}}", self.sha),
         ]);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();

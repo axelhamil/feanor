@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 use forge_testkit::FakeBin;
 use forge_testkit::sandbox::sandboxed;
@@ -28,6 +28,7 @@ case "$*" in
 "eval --json git+file://"*'#nixosConfigurations --apply hosts: hosts ? "example-server"') echo false ;;
 "build --no-link --print-out-paths .#nixosConfigurations."*)
   [ -z "${BUILD_FAIL:-}" ] || exit "$BUILD_FAIL"
+  [ -z "${BUILD_KILL:-}" ] || kill -s "$BUILD_KILL" $$
   echo /nix/store/after
   ;;
 "build --no-link --print-out-paths git+file://"*) echo /nix/store/before ;;
@@ -87,10 +88,15 @@ impl Sandbox {
     }
 
     fn run(&self, args: &[&str], envs: &[(&str, &str)]) -> Output {
+        self.run_into(Stdio::piped(), args, envs)
+    }
+
+    fn run_into(&self, stdout: Stdio, args: &[&str], envs: &[(&str, &str)]) -> Output {
         self.command(Path::new(env!("CARGO_BIN_EXE_forge-ci")))
             .envs(envs.iter().copied())
             .arg("closure-diff")
             .args(args)
+            .stdout(stdout)
             .output()
             .unwrap()
     }
@@ -203,4 +209,36 @@ fn a_failing_nvd_stops_with_its_code_after_the_open_fence() {
 
     assert_eq!(output.status.code(), Some(3));
     assert!(stdout(&output).ends_with("```\n<<< /nix/store/before\n>>> /nix/store/after\n"));
+}
+
+#[test]
+fn a_killed_build_exits_128_plus_the_signal_and_names_it() {
+    let output = Sandbox::new().run(&["main"], &[("BUILD_KILL", "KILL")]);
+
+    assert_eq!(output.status.code(), Some(137));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "nix was killed by signal 9\n"
+    );
+}
+
+#[test]
+fn a_report_that_cannot_be_written_is_an_error() {
+    let full = File::options().write(true).open("/dev/full").unwrap();
+
+    let output = Sandbox::new().run_into(full.into(), &["main", "--no-build"], &[]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "closure-diff: cannot write the report: No space left on device (os error 28)\n"
+    );
+}
+
+#[test]
+fn a_revision_with_spaces_is_accepted_as_git_does() {
+    let output = Sandbox::new().run(&["HEAD@{1 second ago}", "--no-build"], &[]);
+
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_eq!(stdout(&output), NOT_BUILT);
 }

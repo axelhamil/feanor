@@ -294,6 +294,7 @@ dependencies = [
  "base64",
  "clap",
  "fancy-regex",
+ "forge-contracts",
  "forge-kit",
  "forge-testkit",
  "insta",

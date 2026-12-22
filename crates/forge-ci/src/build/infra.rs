@@ -12,21 +12,13 @@ use tempfile::TempDir;
 use super::excerpt::excerpt;
 use super::{BuildResult, Request, boot_time_of};
 
-fn failed(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> ProviderFailure {
-    let path = path.to_path_buf();
-    move |source| ProviderFailure {
-        action,
-        path,
-        source,
-    }
-}
-
 pub(super) struct Work(TempDir);
 
 impl Work {
     pub(super) fn new(temp_dir: &Path, out: &Path) -> Result<Self, ProviderFailure> {
-        let work = tempfile::tempdir_in(temp_dir).map_err(failed("create", temp_dir))?;
-        fs::create_dir_all(out).map_err(failed("create", out))?;
+        let work =
+            tempfile::tempdir_in(temp_dir).map_err(ProviderFailure::of("create", temp_dir))?;
+        fs::create_dir_all(out).map_err(ProviderFailure::of("create", out))?;
         Ok(Self(work))
     }
 
@@ -49,7 +41,7 @@ pub(super) fn write_result(path: &Path, result: &BuildResult) -> Result<(), Prov
     serde_json::to_string_pretty(result)
         .map_err(io::Error::from)
         .and_then(|text| fs::write(path, text + "\n"))
-        .map_err(failed("write", path))
+        .map_err(ProviderFailure::of("write", path))
 }
 
 #[derive(Default)]

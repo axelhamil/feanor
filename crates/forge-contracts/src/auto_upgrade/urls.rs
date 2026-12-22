@@ -115,6 +115,18 @@ mod tests {
     }
 
     #[test]
+    fn every_code_maps_to_its_exit() {
+        let table: &'static serde_json::Error =
+            Box::leak(Box::new(serde_json::from_str::<u8>("").unwrap_err()));
+        let pattern = Pattern::new("(").is_match("").unwrap_err();
+
+        let codes = [UrlsInvalid::Table(table), pattern.into()]
+            .map(|error| (error.code(), error.exit().code()));
+
+        assert_eq!(codes, [("MIRROR_URLS_INVALID", 1), ("PATTERN_INVALID", 1)]);
+    }
+
+    #[test]
     fn a_class_needs_the_whole_url() {
         for url in ["", "/", "https://", "x https://example.org/x.git"] {
             assert_eq!(classify(url).unwrap(), UrlClass::Cleartext, "{url:?}");

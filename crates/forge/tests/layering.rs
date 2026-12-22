@@ -11,11 +11,29 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use syn::visit::{self, Visit};
-use syn::{Attribute, ItemImpl, ItemMod, ItemTrait, ItemUse, Meta, UseTree, Visibility};
+use syn::{
+    Attribute, ItemImpl, ItemMod, ItemTrait, ItemUse, LitStr, Macro, Meta, UseTree, Visibility,
+};
 
 const LOOKAROUND_PATTERNS: &[&str] = &[
     "forge-check-docs/src/domain/model.rs",
     "forge-ci/src/report/causes.rs",
+];
+
+const RUSTIX_OUTSIDE_INFRA: &[&str] = &[
+    "forge-auto-upgrade/src/app/trust.rs",
+    "forge-kit/src/os/space.rs",
+];
+
+const CODE_SUFFIXES: &[&str] = &[
+    "_CHILD_FAILED",
+    "_INTERRUPTED",
+    "_INVALID",
+    "_NOT_FOUND",
+    "_PROVIDER_FAILURE",
+    "_REFUSED",
+    "_UNAVAILABLE",
+    "_USAGE",
 ];
 
 const CI_SHARED: &[&str] = &["badges_branch", "jobs", "model", "results"];
@@ -86,6 +104,7 @@ struct Source {
     allowed_lints: BTreeSet<String>,
     traits: Vec<String>,
     implemented: Vec<String>,
+    codes: Vec<String>,
     test_modules: Vec<String>,
 }
 
@@ -191,6 +210,14 @@ impl<'ast> Visit<'ast> for Imports<'_> {
     }
 }
 
+struct Literals<'a>(&'a mut Vec<String>);
+
+impl<'ast> Visit<'ast> for Literals<'_> {
+    fn visit_lit_str(&mut self, literal: &'ast LitStr) {
+        self.0.push(literal.value());
+    }
+}
+
 struct Items<'a>(&'a mut Source);
 
 impl<'ast> Visit<'ast> for Items<'_> {
@@ -223,6 +250,9 @@ impl<'ast> Visit<'ast> for Items<'_> {
         }
         if let Some((path, _)) = &item.trait_ {
             let name = path.segments.last().unwrap().ident.to_string();
+            if name == "Coded" {
+                Literals(&mut self.0.codes).visit_item_impl(item);
+            }
             self.0.implemented.push(name);
         }
         visit::visit_item_impl(self, item);
@@ -232,6 +262,25 @@ impl<'ast> Visit<'ast> for Items<'_> {
         for attribute in &item.attrs {
             self.visit_attribute(attribute);
         }
+    }
+
+    fn visit_macro(&mut self, item: &'ast Macro) {
+        let text: String = item.tokens.to_string().split_whitespace().collect();
+        let words = text.split(|character: char| {
+            !(character.is_alphanumeric() || character == '_' || character == ':')
+        });
+        for word in words {
+            let segments: Vec<String> = word
+                .split("::")
+                .filter(|segment| !segment.is_empty())
+                .map(str::to_owned)
+                .collect();
+            if segments.len() > 1 {
+                let resolved = self.0.resolved(&segments);
+                self.0.paths.insert(resolved);
+            }
+        }
+        visit::visit_macro(self, item);
     }
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
@@ -362,6 +411,22 @@ fn files_allowing_a_layer_lint_out_of_place() -> BTreeSet<String> {
         .collect()
 }
 
+fn is_an_item_of_the_crate_root(path: &str, modules: &BTreeSet<String>) -> bool {
+    path.strip_prefix("crate::")
+        .and_then(|rest| rest.split("::").next())
+        .is_some_and(|first| !modules.contains(first))
+}
+
+fn is_a_code(literal: &str) -> bool {
+    let upper_snake = literal.split('_').all(|word| {
+        !word.is_empty()
+            && word
+                .bytes()
+                .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+    });
+    upper_snake && CODE_SUFFIXES.iter().any(|suffix| literal.ends_with(suffix))
+}
+
 fn domain_offence(path: &str) -> Option<String> {
     if let Some(banned) = DOMAIN_BANNED
         .iter()
@@ -420,6 +485,74 @@ fn domain_imports_no_io() {
         })
         .collect();
 
+    assert_eq!(offenders, Vec::<String>::new());
+}
+
+#[test]
+fn a_domain_names_the_module_of_what_it_takes_from_its_crate() {
+    let sources = production_sources();
+    let modules_of = |krate: &str| -> BTreeSet<String> {
+        sources
+            .iter()
+            .filter(|source| crate_of(source) == krate)
+            .filter_map(|source| source.module.first().cloned())
+            .collect()
+    };
+
+    let offenders: Vec<String> = sources
+        .iter()
+        .filter(|source| source.module.first().is_some_and(|layer| layer == "domain"))
+        .flat_map(|source| {
+            let modules = modules_of(&crate_of(source));
+            source
+                .paths
+                .iter()
+                .filter(move |path| is_an_item_of_the_crate_root(path, &modules))
+                .map(|path| format!("{} -> {path}", source.file))
+        })
+        .collect();
+
+    assert_eq!(offenders, Vec::<String>::new());
+}
+
+#[test]
+fn rustix_is_called_only_in_infra_or_roots() {
+    let callers: BTreeSet<String> = production_sources()
+        .into_iter()
+        .filter(|source| !source.is_under(INFRA) && !source.is_under(ROOTS))
+        .filter(|source| !source.module.iter().any(|segment| segment == "infra"))
+        .filter(|source| {
+            source
+                .paths
+                .iter()
+                .any(|path| is_or_is_under(path, "rustix"))
+        })
+        .map(|source| source.file)
+        .collect();
+
+    let named = RUSTIX_OUTSIDE_INFRA
+        .iter()
+        .map(|&file| file.to_owned())
+        .collect();
+
+    assert_eq!(callers, named);
+}
+
+#[test]
+fn every_error_code_is_upper_snake_with_a_known_suffix() {
+    let sources = production_sources();
+    let codes: Vec<(&String, &String)> = sources
+        .iter()
+        .flat_map(|source| source.codes.iter().map(move |code| (&source.file, code)))
+        .collect();
+
+    let offenders: Vec<String> = codes
+        .iter()
+        .filter(|(_, code)| !is_a_code(code))
+        .map(|(file, code)| format!("{file}: {code}"))
+        .collect();
+
+    assert_ne!(codes, []);
     assert_eq!(offenders, Vec::<String>::new());
 }
 

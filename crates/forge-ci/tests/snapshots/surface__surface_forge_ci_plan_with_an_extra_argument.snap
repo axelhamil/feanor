@@ -5,4 +5,5 @@ expression: "forge_ci(&[\"plan\", \"push\", \"extra\"])"
 exit: 1
 --- stdout
 --- stderr
-cannot run nix: No such file or directory (os error 2)ci-plan: nix eval --json .#ci.kernels failed
+cannot run nix: No such file or directory (os error 2)
+ci-plan: nix eval --json .#ci.kernels failed

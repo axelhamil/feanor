@@ -35,8 +35,14 @@ impl Session<'_, '_> {
         Ok(answer.unwrap_or_default())
     }
 
+    pub(crate) fn start(&self, invocation: &Invocation) -> Result<Answer, Error> {
+        let ran = self.ports.commands.run(invocation);
+        self.checkpoint()?;
+        ran.map_err(Error::StepNotRun)
+    }
+
     pub(crate) fn succeed(&self, invocation: &Invocation) -> Result<(), Error> {
-        let answer = self.run(invocation)?;
+        let answer = self.start(invocation)?;
         if answer.succeeded() {
             return Ok(());
         }

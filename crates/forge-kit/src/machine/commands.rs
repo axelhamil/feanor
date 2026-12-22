@@ -1,12 +1,13 @@
 #![expect(clippy::disallowed_methods, clippy::print_stderr)]
 
 use std::env;
+use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, ExitStatus};
 use std::time::Duration;
 
 use super::Machine;
 use super::executable::find_in_path;
-use crate::interrupt::Flag;
+use crate::interrupt::{self, Flag};
 use crate::invocation::{Invocation, Output};
 use crate::ports::commands::{Answer, Commands};
 use crate::process::run_error::RunError;
@@ -17,11 +18,7 @@ const COMMAND_TIMEOUT: Duration = Duration::from_secs(60);
 impl Commands for Machine {
     fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
         let answer = answer(invocation, &self.stopping);
-        if let Err(error) = &answer
-            && invocation.output == Output::Shown
-        {
-            eprint!("{error}");
-        }
+        explain(invocation, &answer);
         self.stopping.die_if_stopping();
         answer
     }
@@ -33,12 +30,33 @@ impl Machine {
         invocation: &Invocation,
         interrupt: &Flag,
     ) -> Result<Answer, RunError> {
-        process::status_until_stopped(&mut command(invocation), interrupt)
+        let answer = process::status_until_stopped(&mut command(invocation), interrupt)
             .map(exited)
             .map_err(|source| RunError::Spawn {
                 program: invocation.program.clone(),
                 source,
-            })
+            });
+        explain(&invocation.clone().attached(), &answer);
+        answer
+    }
+}
+
+fn explain(invocation: &Invocation, ran: &Result<Answer, RunError>) {
+    if let Some(reason) = reason(invocation, ran) {
+        eprintln!("{reason}");
+    }
+}
+
+fn reason(invocation: &Invocation, ran: &Result<Answer, RunError>) -> Option<String> {
+    let program = &invocation.program;
+    let on_terminal = matches!(invocation.output, Output::Shown | Output::Attached);
+    match ran {
+        Ok(answer) if on_terminal && !interrupt::stop_requested() => answer.death_of(program),
+        Err(error @ RunError::Spawn { .. }) if invocation.output == Output::Shown => {
+            Some(error.to_string())
+        }
+        Err(error) if invocation.output == Output::Shown => Some(format!("{program}: {error}")),
+        _ => None,
     }
 }
 
@@ -76,15 +94,16 @@ fn answer(invocation: &Invocation, stopping: &Stopping) -> Result<Answer, RunErr
         });
     }
     Ok(Answer {
-        code: captured.status.code(),
         stdout: String::from_utf8_lossy(&captured.stdout).into_owned(),
         stderr: String::from_utf8_lossy(&captured.stderr).into_owned(),
+        ..exited(captured.status)
     })
 }
 
 fn exited(status: ExitStatus) -> Answer {
     Answer {
         code: status.code(),
+        signal: status.signal(),
         ..Answer::default()
     }
 }
@@ -171,6 +190,25 @@ mod tests {
         for invocation in [slow.clone(), slow.discard_output()] {
             assert!(matches!(machine.run(&invocation), Err(RunError::TimedOut)));
         }
+    }
+
+    #[test]
+    fn a_loud_command_that_gives_no_answer_is_named_once() {
+        let loud = Invocation::new("nix", &["build"]).loud();
+        let spawn = RunError::Spawn {
+            program: "nix".to_owned(),
+            source: std::io::Error::from_raw_os_error(2),
+        };
+
+        assert_eq!(
+            reason(&loud, &Err(spawn)).as_deref(),
+            Some("cannot run nix: No such file or directory (os error 2)")
+        );
+        assert_eq!(
+            reason(&loud, &Err(RunError::TimedOut)).as_deref(),
+            Some("nix: timed out")
+        );
+        assert_eq!(reason(&loud.attached(), &Err(RunError::TimedOut)), None);
     }
 
     #[test]

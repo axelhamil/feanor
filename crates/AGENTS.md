@@ -6,7 +6,7 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 
 - **A capability is a crate** (`forge-<capability>`, one per built-in command), so that seeing another one is a compile error and a fork can drop it. It depends on `forge-kit` and `forge-contracts` only, plus `forge-testkit` for its tests; what it needs from another capability is a port that `forge` binds (`ForkDoctors` in `forge/src/commands/doctor.rs`).
 - `forge-ci` is one crate because its subcommands are one pipeline: they share a few modules, not each other (`forge-ci/AGENTS.md`).
-- A new crate carries `[lints] workspace = true`, or no rule below reaches it.
+- A new crate carries `[lints] workspace = true`, or no rule below reaches it: `crate_graph.rs` requires it.
 - Any change to a source, manifest or snapshot here, even in `forge-ci`, rebuilds `forge` and changes every host's toplevel: a `refactor` PR needs its `Drv-change:` trailer.
 - To remove a capability: its crate, its member and `forge` dependency lines, its `forge/src/commands/` file and `Command` variant, the count in `crate_graph.rs`. The compiler finds the rest.
 
@@ -25,7 +25,7 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 - A constant regex is a `forge_kit::Pattern`, listed in the crate's `patterns.rs` test: a broken one is an error, never a silent miss.
 - Errors are `thiserror` enums, never a `String`. One per capability, `forge_<capability>::Error`, which implements `Coded`: its code is never printed, its suffix picks the exit in `forge-kit/src/error/coded.rs` (`_USAGE` 2, the rest 1), and only an interrupt (`Exit::Signal`), a child's code (`Exit::Child`) or a documented code of its own (`Exit::Stated`) or policy overrides `exit()`. `forge-kit/tests/error_codes.rs` freezes the codes of the kit, the test in `error.rs` those of a capability.
 - A capability's `run` returns `Result<Exit, Error>` and prints no final error: the binary root does, through `report` (`forge-ci` prints the error as is). A stop that must print nothing (an interrupt, a child that already spoke) is an `Ok` of its exit.
-- `Commands::run` fails with a `RunError` when a command did not start, timed out or printed too much; a command that ran and failed is an `Answer`. Where the reason was shown, show the `RunError` too; `unwrap_or_default()` is an answer that did not succeed, for a site that tolerates both.
+- `Commands::run` fails with a `RunError` when a command did not start, timed out or printed too much; a command that ran and failed is an `Answer`. Where the reason was shown, show the `RunError` too, attached commands included; `unwrap_or_default()` is an answer that did not succeed, for a site that tolerates both.
 - A newtype carries a rule, or the value stays a string. `Revision` is a commit or ref git cannot take for an option: parse it once, where the text comes in.
 - A command that cleans up after a signal takes `Machine::new(None)` and checks the interrupt after each step; for an attached child that can run for hours, `attach_until_stopped` also passes the stop on to it.
 - Guard clauses; no `unwrap`, `expect`, `panic!` or indexing outside tests.
@@ -35,6 +35,9 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 `forge/tests/crate_graph.rs` holds the crate rules, `clippy.toml` bans the system calls, `forge/tests/layering.rs` says where the ban may be lifted.
 
 - The ban is lifted in the binary roots, the kit's `machine/`, `process/`, `terminal/` and `pattern.rs`, any `infra`, and `forge-ci/src/results.rs`, the one reader of a results dir. Move code there rather than add a place.
+- `rustix` is held to the same places, by path since clippy bans one function at a time. `RUSTIX_OUTSIDE_INFRA` names the two exceptions: `trust.rs`, whose checks and opens must stay interleaved, and `os/space.rs`.
+- A domain names the module of what it takes from its crate (`crate::error::Error`): `crate::X`, re-exported by `lib.rs`, would hide that it comes from `infra`. Paths written inside a macro are read as text; a method called on a value of an `infra` type is not seen.
+- Every string literal of an `impl Coded` must be a code with a suffix of `CODE_SUFFIXES`, so a new variant is checked even when no table lists it.
 - One exception, `LOOKAROUND_PATTERNS`: two files compile a `fancy_regex` themselves, since `Pattern` has no lookaround and their patterns come from a table. Both turn a broken pattern into a typed error, and lift the ban on that function only.
 - `unreachable_pub` is denied: `pub` is what another crate uses, the rest is `pub(crate)`. `cargo machete` (`rust-machete`) refuses a dependency no code uses.
 - Lift a ban with `expect(clippy::...)`, at the top of the file, never `allow`: clippy then reports it once nothing needs it.

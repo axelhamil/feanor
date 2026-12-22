@@ -10,6 +10,7 @@ publish.workspace = true
 base64 = "0.22"
 clap = { version = "4", features = ["derive"] }
 fancy-regex = "0.19"
+forge-contracts = { path = "../forge-contracts" }
 forge-kit = { path = "../forge-kit" }
 rustix = { version = "1", features = ["fs", "process"] }
 serde = { version = "1", features = ["derive"] }

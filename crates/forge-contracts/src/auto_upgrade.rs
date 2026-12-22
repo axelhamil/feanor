@@ -5,6 +5,11 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub const STATE_FILE: &str = "state.json";
 pub const HISTORY_FILE: &str = "history.tsv";
 
+#[must_use]
+pub fn promotion_prefix(host: &str) -> String {
+    format!("deploy {host}: checks passed for ")
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Outcome {
@@ -157,6 +162,14 @@ impl HistoryRow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_promotion_keeps_the_subject_deployed_machines_look_for() {
+        assert_eq!(
+            promotion_prefix("machine"),
+            "deploy machine: checks passed for "
+        );
+    }
 
     fn state() -> State {
         State {

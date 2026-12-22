@@ -19,7 +19,11 @@ impl FromStr for Revision {
     type Err = RevisionInvalid;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        if text.is_empty() || text.starts_with('-') || text.contains(char::is_whitespace) {
+        if text.is_empty()
+            || text.starts_with('-')
+            || text.trim() != text
+            || text.contains(char::is_control)
+        {
             return Err(RevisionInvalid(text.to_owned()));
         }
         Ok(Self(text.to_owned()))
@@ -37,11 +41,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_revision_rejects_empty_whitespace_and_options() {
-        for text in ["", " ", "a b", "a\n", "-d", "--output=/etc/passwd"] {
+    fn a_revision_rejects_empty_control_characters_outer_spaces_and_options() {
+        for text in [
+            "",
+            " ",
+            " a",
+            "a ",
+            "a\n",
+            "a\nb",
+            "a\tb",
+            "-d",
+            "--output=/etc/passwd",
+        ] {
             assert!(text.parse::<Revision>().is_err(), "{text:?}");
         }
-        for text in ["b123456", "v1.2.3", "origin/main", "abc-dirty"] {
+        for text in [
+            "b123456",
+            "v1.2.3",
+            "origin/main",
+            "abc-dirty",
+            "HEAD@{1 second ago}",
+        ] {
             assert_eq!(text.parse::<Revision>().unwrap().as_str(), text);
         }
     }

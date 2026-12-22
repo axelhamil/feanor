@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use forge_kit::interrupt::{Flag, SIGTERM};
 use forge_kit::os::efi::{self, SecureBoot};
 use forge_kit::os::luks::Header;
-use forge_kit::{Answer, Commands, Exit, Files, Invocation, ProviderFailure};
+use forge_kit::{Answer, Commands, Exit, Files, Invocation, ProviderFailure, report};
 
 use crate::app::ports::TpmHost;
 use crate::error::Error;
@@ -13,6 +13,7 @@ use crate::settings::Config;
 
 pub const TEMPORARY_SLOT: u32 = 31;
 
+const COMMAND: &str = "forge enroll tpm2";
 const TPM2_TOKEN: &str = "systemd-tpm2";
 const STOPPED: Exit = Exit::Signal(SIGTERM);
 
@@ -65,7 +66,7 @@ pub fn run(
     let mut header = Header::read(ports.commands, device)?;
 
     if is_leftover(&header) {
-        if let ControlFlow::Break(exit) = wipe_leftover(device, ports, out) {
+        if let ControlFlow::Break(exit) = wipe_leftover(device, ports, out, err) {
             return Ok(exit);
         }
         header = Header::read(ports.commands, device)?;
@@ -101,8 +102,13 @@ fn is_leftover(header: &Header) -> bool {
         && !header.slot_has_token(TEMPORARY_SLOT)
 }
 
-fn wipe_leftover(device: &str, ports: &Ports, out: &mut dyn Write) -> ControlFlow<Exit> {
-    unless_failed(&wipe_temporary_slot(ports.commands, device), ports)?;
+fn wipe_leftover(
+    device: &str,
+    ports: &Ports,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> ControlFlow<Exit> {
+    unless_failed(&wipe_temporary_slot(ports.commands, device, err), ports)?;
     let _ = writeln!(
         out,
         "Wiped the temporary keyslot {TEMPORARY_SLOT} left by an interrupted enrollment"
@@ -110,11 +116,22 @@ fn wipe_leftover(device: &str, ports: &Ports, out: &mut dyn Write) -> ControlFlo
     ControlFlow::Continue(())
 }
 
-fn wipe_temporary_slot(commands: &dyn Commands, device: &str) -> Answer {
-    let wipe = format!("--wipe-slot={TEMPORARY_SLOT}");
+fn attach(commands: &dyn Commands, invocation: Invocation, err: &mut dyn Write) -> Answer {
     commands
-        .run(&Invocation::new("systemd-cryptenroll", &[&wipe, device]).attached())
-        .unwrap_or_default()
+        .run(&invocation.attached())
+        .unwrap_or_else(|error| {
+            report(COMMAND, &error, err);
+            Answer::default()
+        })
+}
+
+fn wipe_temporary_slot(commands: &dyn Commands, device: &str, err: &mut dyn Write) -> Answer {
+    let wipe = format!("--wipe-slot={TEMPORARY_SLOT}");
+    attach(
+        commands,
+        Invocation::new("systemd-cryptenroll", &[&wipe, device]),
+        err,
+    )
 }
 
 fn linked_volume_key(settings: &Settings, commands: &dyn Commands) -> Option<String> {
@@ -167,12 +184,12 @@ fn enroll(
     unless_stopped(ports)?;
 
     let unlock_key = session.unlock_key.display().to_string();
-    let added = add_temporary_key(settings, &unlock_key, ports.commands);
+    let added = add_temporary_key(settings, &unlock_key, ports.commands, err);
     unless_failed(&added, ports)?;
     session.temporary_key_added = true;
     unless_stopped(ports)?;
 
-    let enrolled = enroll_token(settings, &unlock_key, ports.commands);
+    let enrolled = enroll_token(settings, &unlock_key, ports.commands, err);
     unless_failed(&enrolled, ports)?;
     unless_stopped(ports)?;
 
@@ -203,7 +220,12 @@ fn nothing_to_do(device: &str, ports: &Ports, header: &Header) -> Option<String>
     None
 }
 
-fn add_temporary_key(settings: &Settings, unlock_key: &str, commands: &dyn Commands) -> Answer {
+fn add_temporary_key(
+    settings: &Settings,
+    unlock_key: &str,
+    commands: &dyn Commands,
+    err: &mut dyn Write,
+) -> Answer {
     let keyring = format!("%user:{}", settings.volume_key_description);
     let slot = TEMPORARY_SLOT.to_string();
     let add = Invocation::new(
@@ -223,10 +245,15 @@ fn add_temporary_key(settings: &Settings, unlock_key: &str, commands: &dyn Comma
             unlock_key,
         ],
     );
-    commands.run(&add.attached()).unwrap_or_default()
+    attach(commands, add, err)
 }
 
-fn enroll_token(settings: &Settings, unlock_key: &str, commands: &dyn Commands) -> Answer {
+fn enroll_token(
+    settings: &Settings,
+    unlock_key: &str,
+    commands: &dyn Commands,
+    err: &mut dyn Write,
+) -> Answer {
     let unlock_key_file = format!("--unlock-key-file={unlock_key}");
     let pcrs = format!("--tpm2-pcrs={}", settings.pcrs);
     let enroll = Invocation::new(
@@ -238,7 +265,7 @@ fn enroll_token(settings: &Settings, unlock_key: &str, commands: &dyn Commands) 
             settings.device,
         ],
     );
-    commands.run(&enroll.attached()).unwrap_or_default()
+    attach(commands, enroll, err)
 }
 
 fn clean_up(
@@ -248,13 +275,11 @@ fn clean_up(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> bool {
-    let mut cleaned = ports
-        .commands
-        .run(&Invocation::new("keyctl", &["invalidate", &session.volume_key]).attached())
-        .is_ok_and(|answer| answer.succeeded());
+    let invalidate = Invocation::new("keyctl", &["invalidate", &session.volume_key]);
+    let mut cleaned = attach(ports.commands, invalidate, err).succeeded();
 
     if session.temporary_key_added {
-        if wipe_temporary_slot(ports.commands, device).succeeded() {
+        if wipe_temporary_slot(ports.commands, device, err).succeeded() {
             let _ = writeln!(out, "Removed the temporary keyslot {TEMPORARY_SLOT}");
         } else {
             cleaned = false;
@@ -274,7 +299,7 @@ fn say_failed(action: &'static str, path: &Path, source: io::Error, err: &mut dy
         path: path.to_path_buf(),
         source,
     };
-    let _ = writeln!(err, "forge enroll tpm2: {failure}");
+    let _ = writeln!(err, "{COMMAND}: {failure}");
 }
 
 #[cfg(test)]
@@ -501,6 +526,38 @@ mod tests {
 
         assert_eq!(run.code, 5);
         assert!(!shell.ran("keyctl"));
+    }
+
+    #[test]
+    fn a_command_that_cannot_start_says_why_at_every_step() {
+        for (command, program, header) in [
+            (wipe(), "systemd-cryptenroll", LEFTOVER_SLOT_31),
+            (
+                "cryptsetup luksAddKey".to_owned(),
+                "cryptsetup",
+                PASSPHRASE_ONLY,
+            ),
+            (
+                "systemd-cryptenroll --unlock-key-file".to_owned(),
+                "systemd-cryptenroll",
+                PASSPHRASE_ONLY,
+            ),
+        ] {
+            let mut shell = Shell::with_header(header);
+            shell.machine = shell
+                .machine
+                .missing(Expect::starts_with(&command), program);
+
+            let run = enroll(&shell);
+
+            assert_eq!(run.code, 1, "{command}");
+            assert_eq!(
+                run.err,
+                format!(
+                    "forge enroll tpm2: cannot run {program}: No such file or directory (os error 2)\n"
+                )
+            );
+        }
     }
 
     #[test]

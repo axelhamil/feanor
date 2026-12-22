@@ -1,7 +1,6 @@
 #![expect(clippy::disallowed_methods)]
 
 use std::fs;
-use std::io;
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 
@@ -9,15 +8,6 @@ use forge_kit::ProviderFailure;
 use rustix::fs::{Access, Mode, access};
 use rustix::process::{Pid, Signal, kill_process, umask};
 use tempfile::TempDir;
-
-fn failed(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> ProviderFailure {
-    let path = path.to_path_buf();
-    move |source| ProviderFailure {
-        action,
-        path,
-        source,
-    }
-}
 
 pub(super) fn is_writable(path: &Path) -> bool {
     access(path, Access::WRITE_OK).is_ok()
@@ -42,15 +32,16 @@ impl State {
     ) -> Result<Self, ProviderFailure> {
         let state = Self(state_home.join("try-install").join(host));
         if reset && exists(&state.0) {
-            fs::remove_dir_all(&state.0).map_err(failed("erase", &state.0))?;
+            fs::remove_dir_all(&state.0).map_err(ProviderFailure::of("erase", &state.0))?;
         }
 
         umask(Mode::RWXG | Mode::RWXO);
-        fs::create_dir_all(state.tpm()).map_err(failed("create", &state.tpm()))?;
+        fs::create_dir_all(state.tpm()).map_err(ProviderFailure::of("create", &state.tpm()))?;
         let variables = state.variables();
         if !exists(&variables) {
-            let blank = fs::read(firmware_variables).map_err(failed("read", firmware_variables))?;
-            fs::write(&variables, blank).map_err(failed("write", &variables))?;
+            let blank = fs::read(firmware_variables)
+                .map_err(ProviderFailure::of("read", firmware_variables))?;
+            fs::write(&variables, blank).map_err(ProviderFailure::of("write", &variables))?;
         }
         Ok(state)
     }
@@ -80,7 +71,7 @@ impl Runtime {
             .prefix("try-install.")
             .tempdir_in(parent)
             .map(Self)
-            .map_err(failed("create a directory in", parent))
+            .map_err(ProviderFailure::of("create a directory in", parent))
     }
 
     pub(super) fn socket(&self) -> PathBuf {

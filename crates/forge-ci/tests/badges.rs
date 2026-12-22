@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use forge_ci::badges::flaky_history;
+use forge_ci::badges_branch::flaky_history;
 use forge_ci::model::FlakyHistory;
 use forge_kit::Machine;
 use forge_testkit::FakeBin;

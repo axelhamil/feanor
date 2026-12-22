@@ -1,12 +1,13 @@
 #![expect(clippy::print_stderr)]
 
 use std::ffi::OsString;
+use std::io;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use forge_ci::{badges, build, drv_unchanged, flaky, plan, promote, report, reproducibility};
-use forge_kit::Machine;
 use forge_kit::interrupt::Flag;
+use forge_kit::{Coded, Exit, Machine};
 
 #[derive(Parser)]
 #[command(
@@ -144,17 +145,28 @@ fn main() -> ExitCode {
         .inspect_err(|error| eprintln!("forge-ci: cannot watch for signals: {error}"))
         .ok();
     let machine = Machine::new(stop);
-    let code = match command {
-        Command::Plan { args } => plan::run(&args, &machine),
-        Command::Build { args } => build::run(&args, &machine),
-        Command::Report { args } => report::run(&args),
-        Command::Promote { args } => promote::run(&args, &machine),
-        Command::Badges { args } => badges::run(&args, &machine),
-        Command::Reproducibility { args } => reproducibility::run(&args, &machine),
-        Command::DrvUnchanged { args } => drv_unchanged::run(&args, &machine),
-        Command::Flaky { args } => flaky::run::run(&args, &machine),
-        Command::FlakyPlan { args } => flaky::plan::run(&args, &machine),
-        Command::FlakyReport { args } => flaky::report::run(&args, &machine),
-    };
-    ExitCode::from(code)
+    let out = &mut io::stdout();
+    let err = &mut io::stderr();
+    match command {
+        Command::Plan { args } => finish(plan::run(&args, &machine, out)),
+        Command::Build { args } => finish(build::run(&args, &machine, out, err)),
+        Command::Report { args } => finish(report::run(&args, out)),
+        Command::Promote { args } => finish(promote::run(&args, &machine, out, err)),
+        Command::Badges { args } => finish(badges::run(&args, &machine, out, err)),
+        Command::Reproducibility { args } => {
+            finish(reproducibility::run(&args, &machine, out, err))
+        }
+        Command::DrvUnchanged { args } => finish(drv_unchanged::run(&args, &machine, out)),
+        Command::Flaky { args } => finish(flaky::run::run(&args, &machine, out, err)),
+        Command::FlakyPlan { args } => finish(flaky::plan::run(&args, &machine, out, err)),
+        Command::FlakyReport { args } => finish(flaky::report::run(&args, &machine, out, err)),
+    }
+}
+
+fn finish(done: Result<Exit, impl Coded>) -> ExitCode {
+    done.unwrap_or_else(|error| {
+        eprintln!("{error}");
+        error.exit()
+    })
+    .into()
 }

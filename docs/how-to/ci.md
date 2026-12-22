@@ -107,7 +107,7 @@ On a PR, the `perf` job boots the base revision's generation and this one in tur
 - The benchmarks run after the idle RAM and services are read, about 30 s per boot. `sysbench` and `fio` come from this version's `pkgs` on both sides, through the store the VM shares with the runner, so only the system under test differs.
 - The job runs whenever an `x86_64-linux` host boots in a VM here, so a fork whose hosts upstream lacks gets it too. Every such host that also boots in a VM on the base is measured, each boot a fresh VM of 2 GiB and 2 cores.
 - A host absent from the base, or that does not boot in a VM there, is listed under the section as not measured, with the reason; when no host is left, the check writes that list without booting anything.
-- A line under the heading names each metric past both its thresholds: boot, RAM, closure and services when they grow, benchmarks (`better: "higher"`) when they drop. The source of these values is `METRICS` in `crates/forge-ci/src/report/sections.rs`; the benchmark thresholds are twice the worst spread measured between two identical sides on a local machine, and a shared CI runner is noisier, so read their trend over several runs:
+- A line under the heading names each metric past both its thresholds: boot, RAM, closure and services when they grow, benchmarks (`better: "higher"`) when they drop. The source of these values is `METRICS` in `crates/forge-ci/src/report/metrics.rs`; the benchmark thresholds are twice the worst spread measured between two identical sides on a local machine, and a shared CI runner is noisier, so read their trend over several runs:
 
   | Metric | Flagged when it moves the wrong way by more than | and by at least |
   |---|---|---|

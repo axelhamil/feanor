@@ -1,17 +1,20 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr, clippy::print_stdout)]
+#![expect(clippy::disallowed_methods)]
+
+pub mod excerpt;
 
 use std::env;
 use std::ffi::OsString;
 use std::fs::{self, File, Permissions};
-use std::io::{self, BufReader};
+use std::io::{self, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use forge_kit::{Invocation, Machine, Streams};
+use forge_kit::{Coded, Exit, Invocation, Machine, ProviderFailure, Streams};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::excerpt::excerpt;
+use crate::model::Status;
+use excerpt::excerpt;
 
 const USAGE: &str = "usage: ci-build <system> <check> <out-dir> [--base-input <input> --base <flake-ref>]
   BASE_INPUT with BASE_SHA stands for --base-input $BASE_INPUT --base github:$GITHUB_REPOSITORY/$BASE_SHA";
@@ -50,18 +53,36 @@ impl Environment {
 }
 
 #[derive(Debug, thiserror::Error)]
-enum Error {
-    #[error("cannot create {}: {source}", path.display())]
-    Create { path: PathBuf, source: io::Error },
-    #[error("cannot write {}: {source}", path.display())]
-    Write { path: PathBuf, source: io::Error },
+pub enum Error {
+    #[error("{USAGE}")]
+    Usage,
+    #[error("ci-build: {0}")]
+    Files(#[from] ProviderFailure),
+}
+
+impl Coded for Error {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Usage => "CI_BUILD_USAGE",
+            Self::Files(_) => "CI_BUILD_FILES_PROVIDER_FAILURE",
+        }
+    }
+}
+
+fn failed(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> ProviderFailure {
+    let path = path.to_path_buf();
+    move |source| ProviderFailure {
+        action,
+        path,
+        source,
+    }
 }
 
 #[derive(Serialize)]
 struct BuildResult<'a> {
     check: &'a str,
     system: &'a str,
-    outcome: &'a str,
+    outcome: Status,
     excerpt: Vec<String>,
     #[serde(rename = "bootTime")]
     boot_time: Value,
@@ -74,21 +95,18 @@ struct Evidence {
     screenshots: Vec<String>,
 }
 
-#[must_use]
-pub fn run(args: &[OsString], machine: &Machine) -> u8 {
-    let Some(request) = parse(args, &Environment::read()) else {
-        eprintln!("{USAGE}");
-        return 2;
-    };
-
-    match build(machine, &request) {
-        Ok(true) => 0,
-        Ok(false) => 1,
-        Err(error) => {
-            eprintln!("ci-build: {error}");
-            1
-        }
+pub fn run(
+    args: &[OsString],
+    machine: &Machine,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<Exit, Error> {
+    let request = parse(args, &Environment::read()).ok_or(Error::Usage)?;
+    let invocation = request.nix_build(out);
+    if build(machine, &request, &invocation, err)? {
+        return Ok(Exit::Success);
     }
+    Ok(Exit::Failure)
 }
 
 fn parse(args: &[OsString], environment: &Environment) -> Option<Request> {
@@ -139,85 +157,107 @@ fn parse(args: &[OsString], environment: &Environment) -> Option<Request> {
     })
 }
 
-fn build(streams: &dyn Streams, request: &Request) -> Result<bool, Error> {
-    let mut args = vec![
-        "build".to_owned(),
-        "--no-link".to_owned(),
-        "--print-build-logs".to_owned(),
-        "--print-out-paths".to_owned(),
-    ];
-    if let Some(base) = &request.base {
-        if base.flake.ends_with(NO_REVISION) {
-            println!(
-                "{} has no base revision ({}), it runs against its locked {}",
-                request.check, base.flake, base.input
-            );
-        } else {
-            println!(
-                "{} runs against {} as {}",
-                request.check, base.flake, base.input
-            );
-            args.extend([
-                "--override-input".to_owned(),
-                base.input.clone(),
-                base.flake.clone(),
-            ]);
+impl Request {
+    fn nix_build(&self, out: &mut dyn Write) -> Invocation {
+        let mut args = vec![
+            "build",
+            "--no-link",
+            "--print-build-logs",
+            "--print-out-paths",
+        ];
+        if let Some(Base { input, flake }) = &self.base {
+            if flake.ends_with(NO_REVISION) {
+                let _ = writeln!(
+                    out,
+                    "{} has no base revision ({flake}), it runs against its locked {input}",
+                    self.check
+                );
+            } else {
+                let _ = writeln!(out, "{} runs against {flake} as {input}", self.check);
+                args.extend(["--override-input", input, flake]);
+            }
         }
+        let installable = format!(".#checks.{}.{}", self.system, self.check);
+        args.push(&installable);
+        Invocation::new("nix", &args)
     }
-    args.push(format!(".#checks.{}.{}", request.system, request.check));
 
-    let work = tempfile::tempdir().map_err(|source| Error::Create {
-        path: env::temp_dir(),
-        source,
-    })?;
-    fs::create_dir_all(&request.out).map_err(|source| Error::Create {
-        path: request.out.clone(),
-        source,
-    })?;
+    fn result_file(&self) -> PathBuf {
+        self.out
+            .join(format!("{}-{}.json", self.system, self.check))
+    }
+}
+
+fn build(
+    streams: &dyn Streams,
+    request: &Request,
+    nix_build: &Invocation,
+    err: &mut dyn Write,
+) -> Result<bool, ProviderFailure> {
+    let work = tempfile::tempdir().map_err(failed("create", &env::temp_dir()))?;
+    fs::create_dir_all(&request.out).map_err(failed("create", &request.out))?;
 
     let log = work.path().join("log");
     let out_paths = work.path().join("out-paths");
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let invocation = Invocation::new("nix", &args).stdout_to(&out_paths);
-    let passed = match streams.stream(&invocation, &log) {
+    let nix_build = nix_build.clone().stdout_to(&out_paths);
+    let passed = match streams.stream(&nix_build, &log) {
         Ok(streamed) => streamed.succeeded,
         Err(error) => {
-            eprintln!("ci-build: cannot run nix: {error}");
+            let _ = writeln!(err, "ci-build: cannot run nix: {error}");
             false
         }
     };
 
-    let (excerpt, evidence) = if passed {
-        let evidence = keep_evidence(&out_paths, request).unwrap_or_else(|_| {
-            eprintln!(
-                "ci-build: the boot time, measures or screenshots of {} could not be kept, the check still passed",
-                request.check
-            );
-            Evidence::default()
-        });
-        (Vec::new(), evidence)
+    let result = if passed {
+        passed_result(request, &out_paths, err)
     } else {
-        let excerpt = File::open(&log)
-            .and_then(|file| excerpt(BufReader::new(file)))
-            .unwrap_or_default();
-        (excerpt, Evidence::default())
+        failed_result(request, &log)
     };
+    write_result(&request.result_file(), &result)?;
+    Ok(passed)
+}
 
-    let result = BuildResult {
+fn passed_result<'a>(
+    request: &'a Request,
+    out_paths: &Path,
+    err: &mut dyn Write,
+) -> BuildResult<'a> {
+    let evidence = keep_evidence(out_paths, request).unwrap_or_else(|_| {
+        let _ = writeln!(
+            err,
+            "ci-build: the boot time, measures or screenshots of {} could not be kept, the check still passed",
+            request.check
+        );
+        Evidence::default()
+    });
+    BuildResult {
         check: &request.check,
         system: &request.system,
-        outcome: if passed { "passed" } else { "failed" },
-        excerpt,
+        outcome: Status::Passed,
+        excerpt: Vec::new(),
         boot_time: evidence.boot_time,
         screenshots: evidence.screenshots,
-    };
-    let path = request
-        .out
-        .join(format!("{}-{}.json", request.system, request.check));
-    let text = serde_json::to_string_pretty(&result).map_err(io::Error::from);
-    text.and_then(|text| fs::write(&path, text + "\n"))
-        .map_err(|source| Error::Write { path, source })?;
-    Ok(passed)
+    }
+}
+
+fn failed_result<'a>(request: &'a Request, log: &Path) -> BuildResult<'a> {
+    BuildResult {
+        check: &request.check,
+        system: &request.system,
+        outcome: Status::Failed,
+        excerpt: File::open(log)
+            .and_then(|file| excerpt(BufReader::new(file)))
+            .unwrap_or_default(),
+        boot_time: Value::Null,
+        screenshots: Vec::new(),
+    }
+}
+
+fn write_result(path: &Path, result: &BuildResult) -> Result<(), ProviderFailure> {
+    serde_json::to_string_pretty(result)
+        .map_err(io::Error::from)
+        .and_then(|text| fs::write(path, text + "\n"))
+        .map_err(failed("write", path))
 }
 
 fn keep_evidence(out_paths: &Path, request: &Request) -> io::Result<Evidence> {

@@ -1,11 +1,11 @@
 use std::thread;
 use std::time::Duration;
 
-use forge_kit::{Commands, Invocation};
+use forge_kit::{Coded, Commands, Invocation};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-use crate::model::key;
+use crate::model::CheckKey;
 
 pub const EVALUATION_TIMEOUT: Duration = Duration::from_mins(90);
 
@@ -15,7 +15,7 @@ pub const EVALUATION_OUTPUT_LIMIT: u64 = 256 * 1024 * 1024;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct Evaluated {
-    pub attr: String,
+    pub attr: CheckKey,
     #[serde(default, rename = "isCached")]
     pub is_cached: bool,
     #[serde(default, rename = "neededBuilds")]
@@ -28,20 +28,35 @@ pub struct Evaluated {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unevaluated {
-    pub attr: String,
+    pub attr: CheckKey,
     pub error: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, thiserror::Error)]
 pub enum JobsError {
     #[error("{command} failed")]
     Failed { command: String },
-    #[error("{command} printed invalid JSON: {reason}")]
-    Invalid { command: String, reason: String },
+    #[error("{command} printed invalid JSON: {source}")]
+    Invalid {
+        command: String,
+        #[source]
+        source: serde_json::Error,
+    },
     #[error("{}", lines(.0))]
     DoesNotEvaluate(Vec<Unevaluated>),
     #[error("{0} is missing from the evaluation")]
-    Missing(String),
+    Missing(CheckKey),
+}
+
+impl Coded for JobsError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Failed { .. } => "CI_EVALUATION_PROVIDER_FAILURE",
+            Self::Invalid { .. } => "CI_EVALUATION_INVALID",
+            Self::DoesNotEvaluate(_) => "CI_CHECK_INVALID",
+            Self::Missing(_) => "CI_CHECK_NOT_FOUND",
+        }
+    }
 }
 
 fn lines(unevaluated: &[Unevaluated]) -> String {
@@ -63,9 +78,9 @@ pub fn ci<T: DeserializeOwned>(commands: &dyn Commands, attr: &str) -> Result<T,
         .timeout(EVALUATION_TIMEOUT)
         .loud();
     let stdout = output(commands, &invocation)?;
-    serde_json::from_str(&stdout).map_err(|error| JobsError::Invalid {
+    serde_json::from_str(&stdout).map_err(|source| JobsError::Invalid {
         command: invocation.command_line(),
-        reason: error.to_string(),
+        source,
     })
 }
 
@@ -101,9 +116,9 @@ pub fn evaluate(
         .filter(|line| !line.trim().is_empty())
         .map(serde_json::from_str::<Evaluated>)
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| JobsError::Invalid {
+        .map_err(|source| JobsError::Invalid {
             command: invocation.command_line(),
-            reason: error.to_string(),
+            source,
         })?;
 
     let unevaluated: Vec<Unevaluated> = evaluated
@@ -126,7 +141,7 @@ pub fn find<'a>(
     system: &str,
     check: &str,
 ) -> Result<&'a Evaluated, JobsError> {
-    let attr = key(system, check);
+    let attr = CheckKey::new(system, check);
     evaluated
         .iter()
         .rev()

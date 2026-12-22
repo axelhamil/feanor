@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
@@ -9,13 +10,21 @@ use serde_json::{Map, Value};
 
 use crate::model::{BootTime, CheckResult};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Unreadable {
-    pub path: PathBuf,
-    pub reason: String,
+#[derive(Debug, thiserror::Error)]
+pub enum ResultsError {
+    #[error(transparent)]
+    Read(#[from] io::Error),
+    #[error(transparent)]
+    Invalid(#[from] serde_json::Error),
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug)]
+pub struct Unreadable {
+    pub path: PathBuf,
+    pub error: ResultsError,
+}
+
+#[derive(Debug)]
 pub struct Loaded<T> {
     pub values: Vec<T>,
     pub unreadable: Vec<Unreadable>,
@@ -57,15 +66,15 @@ pub fn load<T: DeserializeOwned>(dir: &Path) -> Loaded<T> {
     for path in json_files(dir) {
         match read_json(&path) {
             Ok(value) => loaded.values.push(value),
-            Err(reason) => loaded.unreadable.push(Unreadable { path, reason }),
+            Err(error) => loaded.unreadable.push(Unreadable { path, error }),
         }
     }
     loaded
 }
 
-fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
-    let text = fs::read_to_string(path).map_err(|error| error.to_string())?;
-    serde_json::from_str(&text).map_err(|error| error.to_string())
+fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, ResultsError> {
+    let text = fs::read_to_string(path)?;
+    Ok(serde_json::from_str(&text)?)
 }
 
 #[must_use]
@@ -74,12 +83,12 @@ pub fn check_results(dir: &Path) -> Loaded<CheckResult> {
 }
 
 #[must_use]
-pub fn perf(dir: &Path) -> BTreeMap<String, Map<String, Value>> {
+pub fn perf<T: DeserializeOwned>(dir: &Path) -> BTreeMap<String, T> {
     json_files(&dir.join("perf"))
         .into_iter()
         .filter_map(|path| {
             let system = path.file_stem()?.to_string_lossy().into_owned();
-            let measures = read_json::<Map<String, Value>>(&path).ok()?;
+            let measures = read_json(&path).ok()?;
             Some((system, measures))
         })
         .collect()
@@ -140,10 +149,9 @@ mod tests {
     #[test]
     fn a_missing_results_dir_loads_nothing() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(
-            check_results(&dir.path().join("results")),
-            Loaded::default()
-        );
+        let loaded = check_results(&dir.path().join("results"));
+        assert_eq!(loaded.values, []);
+        assert_eq!(loaded.unreadable.len(), 0);
     }
 
     #[test]
@@ -157,7 +165,7 @@ mod tests {
         write(dir.path(), "perf/aarch64-linux.json", "[1]");
         write(dir.path(), "perf/riscv64-linux.json", "{");
 
-        let perf = perf(dir.path());
+        let perf = perf::<Map<String, Value>>(dir.path());
 
         assert_eq!(perf.keys().collect::<Vec<_>>(), ["x86_64-linux"]);
         assert_eq!(perf["x86_64-linux"]["example"]["boot"], 1);

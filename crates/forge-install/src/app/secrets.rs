@@ -1,11 +1,11 @@
 use std::mem;
 use std::path::Path;
 
-use forge_kit::{Coded, Invocation};
+use forge_kit::{Coded, Invocation, ProviderFailure};
 use zeroize::Zeroizing;
 
 use crate::app::ports::Session;
-use crate::app::run::Stop;
+use crate::error::Error;
 
 const PASSWORDS: &str = "/mnt/persist/passwords";
 
@@ -13,24 +13,29 @@ pub fn read_file(
     session: &Session,
     path: &Path,
     holding: &str,
-) -> Result<Zeroizing<Vec<u8>>, Stop> {
-    let Ok(content) = session.ports.files.read(path) else {
-        return Err(Stop::Refused(format!("cannot read {}.", path.display())));
-    };
+) -> Result<Zeroizing<Vec<u8>>, Error> {
+    let content = session
+        .ports
+        .files
+        .read(path)
+        .map_err(|source| Error::SecretUnreadable {
+            path: path.to_owned(),
+            source,
+        })?;
     let mut content = Zeroizing::new(content);
     while content.last() == Some(&b'\n') {
         content.pop();
     }
     if content.is_empty() {
-        return Err(Stop::Refused(format!(
-            "{} is empty: it must hold {holding}.",
-            path.display()
-        )));
+        return Err(Error::SecretEmpty {
+            path: path.to_owned(),
+            holding: holding.to_owned(),
+        });
     }
     Ok(content)
 }
 
-pub fn ask_twice(session: &mut Session, prompt: &str) -> Result<Zeroizing<Vec<u8>>, Stop> {
+pub fn ask_twice(session: &mut Session, prompt: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
     loop {
         let mut first = session.secret(prompt)?;
         let second = session.secret("Same again")?;
@@ -44,34 +49,43 @@ pub fn ask_twice(session: &mut Session, prompt: &str) -> Result<Zeroizing<Vec<u8
     }
 }
 
-pub fn hash(session: &mut Session, password: &[u8]) -> Result<String, Stop> {
-    let hashed = session
-        .run(&Invocation::new("mkpasswd", &["--method=yescrypt", "--stdin"]).input(password))?;
+pub fn hash(session: &mut Session, password: &[u8]) -> Result<String, Error> {
+    let mkpasswd = Invocation::new("mkpasswd", &["--method=yescrypt", "--stdin"]).input(password);
+    let hashed = session.ports.commands.run(&mkpasswd);
+    session.checkpoint()?;
     let hashed = match hashed {
         Ok(hashed) => hashed,
         Err(error) => {
             session.print(&error.to_string());
-            return Err(Stop::Quit(error.exit().code()));
+            return Err(Error::ChildFailed(error.exit().code()));
         }
     };
     if !hashed.succeeded() {
         session.print(&hashed.stderr);
-        return Err(Stop::failed(&hashed));
+        return Err(Error::ChildFailed(hashed.exit_code()));
     }
     Ok(hashed.stdout.trim_end_matches('\n').to_owned())
 }
 
-pub fn write(session: &Session, hashes: &[(String, String)]) -> Result<(), Stop> {
+pub fn write(session: &Session, hashes: &[(String, String)]) -> Result<(), ProviderFailure> {
     let storage = session.ports.storage;
     let directory = Path::new(PASSWORDS);
     storage
         .install_dir(directory, 0o700)
-        .map_err(|error| Stop::Refused(format!("cannot create {PASSWORDS}: {error}")))?;
+        .map_err(|source| ProviderFailure {
+            action: "create",
+            path: directory.to_owned(),
+            source,
+        })?;
     for (user, hash) in hashes {
         let file = directory.join(user);
         storage
             .install_file(&file, format!("{hash}\n").as_bytes(), 0o600)
-            .map_err(|error| Stop::Refused(format!("cannot write {}: {error}", file.display())))?;
+            .map_err(|source| ProviderFailure {
+                action: "write",
+                path: file,
+                source,
+            })?;
     }
     Ok(())
 }

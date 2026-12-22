@@ -60,10 +60,6 @@ const PENDING_DOMAIN: &[&str] = &[
     "forge-check-docs/src/domain/links.rs -> crate::infra",
     "forge-check-docs/src/domain/sections.rs -> std::fs",
     "forge-doctor/src/domain/history.rs -> crate::app",
-    "forge-init/src/domain/answers.rs -> crate::app",
-    "forge-init/src/domain/answers.rs -> forge_kit::interrupt",
-    "forge-install/src/domain/disks.rs -> crate::app",
-    "forge-install/src/domain/disks.rs -> forge_kit::os",
 ];
 
 const PENDING_CI: &[&str] = &[
@@ -133,6 +129,7 @@ const DOMAIN_KIT_VALUES: &[&str] = &[
     "forge_kit::Pattern",
     "forge_kit::PatternInvalid",
     "forge_kit::git::remote",
+    "forge_kit::os::partitions::Partition",
 ];
 
 const NOT_PORTS: &[&str] = &["Coded", "Settings"];

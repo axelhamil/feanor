@@ -6,6 +6,7 @@ use forge_kit::os::{efi, firmware};
 use forge_kit::{Commands, Files, Invocation, Mounts, Storage};
 
 use crate::domain::esp::BOOT_MANAGER;
+use crate::error::SyncError;
 use crate::settings::SyncSettings;
 
 const COPY_MARK: &str = "EFI/Microsoft/Boot/copied-by-nixos";
@@ -35,22 +36,16 @@ struct Esp<'s> {
     mark: PathBuf,
 }
 
-pub fn sync(settings: &SyncSettings, ports: &mut Ports) {
+pub fn sync(settings: &SyncSettings, ports: &mut Ports) -> Result<(), SyncError> {
     let mount = settings.esp_mount.as_path();
     let Some(our_esp) = mounted_esp(ports, mount) else {
         ports.say(&format!(
             "no ESP is mounted on {}, nothing to do.",
             mount.display()
         ));
-        return;
+        return Ok(());
     };
-    let partitions = match partitions::list(ports.commands, None) {
-        Ok(partitions) => partitions,
-        Err(error) => {
-            ports.say(&format!("cannot list the partitions: {error}"));
-            return;
-        }
-    };
+    let partitions = partitions::list(ports.commands, None)?;
     let esp = Esp {
         mount,
         copy: mount.join(BOOT_MANAGER),
@@ -63,14 +58,12 @@ pub fn sync(settings: &SyncSettings, ports: &mut Ports) {
         scan(ports, &esp, &partitions, &our_esp)
     };
     let Some(windows_esp) = windows_esp else {
-        return;
+        return Ok(());
     };
     if !efi::is_uefi(ports.files) {
-        return;
+        return Ok(());
     }
-    if order_entries(ports, &partitions, &our_esp, &windows_esp).is_none() {
-        ports.say("could not set the firmware boot entries: pick Windows in the menu once its firmware entry exists.");
-    }
+    order_entries(ports, &partitions, &our_esp, &windows_esp).ok_or(SyncError::BootEntries)
 }
 
 fn mounted_esp(ports: &Ports, mount: &Path) -> Option<String> {
@@ -252,8 +245,8 @@ mod tests {
     use std::io;
     use std::path::PathBuf;
 
-    use forge_kit::Answer;
     use forge_kit::os::mount::ReadOnlyMount;
+    use forge_kit::{Answer, report};
     use forge_testkit::FakeMachine;
 
     use super::*;
@@ -360,7 +353,9 @@ mod tests {
             mounts: esps,
             out: &mut out,
         };
-        sync(&settings(), &mut ports);
+        if let Err(error) = sync(&settings(), &mut ports) {
+            assert_eq!(report("forge dual-boot", &error, &mut out).code(), 0);
+        }
         String::from_utf8(out).unwrap()
     }
 

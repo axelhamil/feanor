@@ -22,7 +22,7 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 - The consumer declares the port. A port has one production adapter: the kit's `Machine` or the crate's `infra/`. `Machine` is built in a binary root and handed down.
 - A constant regex is a `forge_kit::Pattern`, listed in the crate's `patterns.rs` test: a broken one is an error, never a silent miss.
 - Errors are `thiserror` enums, never a `String`. One per capability, `forge_<capability>::Error`, which implements `Coded`: its code is never printed, its suffix picks the exit in `forge-kit/src/error/coded.rs` (`_USAGE` 2, the rest 1), and only an interrupt, a child's code or a stated policy overrides `exit()`. `forge-kit/tests/error_codes.rs` freezes the codes of the kit.
-- A capability's `run` returns `Result<Exit, Error>` and prints no final error: the binary root does, through `report`.
+- A capability's `run` returns `Result<Exit, Error>` and prints no final error: the binary root does, through `report`. A stop that must print nothing (an interrupt, a child that already spoke) is an `Ok` of its exit.
 - `Commands::run` fails with a `RunError` when a command did not start, timed out or printed too much; a command that ran and failed is an `Answer`. Where the reason was shown, show the `RunError` too; `unwrap_or_default()` is an answer that did not succeed, for a site that tolerates both.
 - Guard clauses; no `unwrap`, `expect`, `panic!` or indexing outside tests.
 

@@ -4,9 +4,9 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use forge_kit::interrupt::{Flag, Interrupted};
+use forge_kit::interrupt::Flag;
 use forge_kit::os::privilege;
-use forge_kit::{Answer, Coded, Console, Exit, Machine, load_settings};
+use forge_kit::{Coded, Console, Exit, Machine, load_settings};
 
 use crate::app::install::install;
 use crate::app::ports::Ports;
@@ -111,40 +111,6 @@ Every value not given on the command line is asked for, unless --yes is set.
     )
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum Stop {
-    #[error("{0}")]
-    Refused(String),
-    #[error("stopped with exit code {0}")]
-    Quit(u8),
-    #[error(transparent)]
-    Interrupted(#[from] Interrupted),
-}
-
-impl Coded for Stop {
-    fn code(&self) -> &'static str {
-        match self {
-            Self::Refused(_) => "INSTALL_REFUSED",
-            Self::Quit(_) => "INSTALL_STEP_CHILD_FAILED",
-            Self::Interrupted(interrupted) => interrupted.code(),
-        }
-    }
-
-    fn exit(&self) -> Exit {
-        match self {
-            Self::Refused(_) => Exit::of_code(self.code()),
-            Self::Quit(code) => Exit::Child(*code),
-            Self::Interrupted(interrupted) => interrupted.exit(),
-        }
-    }
-}
-
-impl Stop {
-    pub(crate) fn failed(answer: &Answer) -> Self {
-        Self::Quit(answer.exit_code())
-    }
-}
-
 pub fn run(
     args: &[OsString],
     config_path: Option<&Path>,
@@ -179,7 +145,7 @@ pub fn run(
         interrupt: &interrupt,
         out: &mut stderr,
     };
-    Ok(install(&config, &options, &mut ports))
+    install(&config, &options, &mut ports)
 }
 
 #[cfg(test)]
@@ -281,18 +247,5 @@ mod tests {
         assert!(usage.starts_with("Usage: forge install [--disk DEVICE]"));
         assert!(usage.contains("Installs example on a whole disk"));
         assert!(usage.ends_with("once the install is done\n"));
-    }
-
-    #[test]
-    fn an_interrupt_exits_130_and_a_stop_request_143() {
-        assert_eq!(Stop::from(Interrupted(2)).exit().code(), 130);
-        assert_eq!(Stop::from(Interrupted(15)).exit().code(), 143);
-        assert_eq!(Stop::from(Interrupted(1)).exit().code(), 129);
-    }
-
-    #[test]
-    fn a_failed_step_exits_with_its_own_code() {
-        assert_eq!(Stop::failed(&Answer::exited(4)).exit().code(), 4);
-        assert_eq!(Stop::failed(&Answer::failed("killed")).exit().code(), 1);
     }
 }

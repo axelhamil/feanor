@@ -1,27 +1,27 @@
 use std::time::Duration;
 
-use forge_kit::{Coded, Commands, Exit, Invocation, Storage};
+use forge_kit::interrupt::Interrupted;
+use forge_kit::{Coded, Commands, Exit, Invocation, ProviderFailure, Storage};
 use zeroize::Zeroizing;
 
 use crate::app::ports::{Ports, Session};
-use crate::app::run::{Options, Stop};
-use crate::app::secrets;
-use crate::domain::disks;
+use crate::app::run::Options;
+use crate::app::{disks, secrets};
+use crate::error::Error;
 use crate::settings::Config;
 
 const UNMOUNT_TIMEOUT: Duration = Duration::from_secs(600);
 
-pub fn install(config: &Config, options: &Options, ports: &mut Ports) -> Exit {
+pub fn install(config: &Config, options: &Options, ports: &mut Ports) -> Result<Exit, Error> {
     let mut session = Session { config, ports };
-    match steps(&mut session, options) {
-        Ok(()) => Exit::Success,
-        Err(stop) => {
-            if let Stop::Refused(message) = &stop {
-                let _ = write!(session.ports.out, "\nforge install: {message}\n");
-            }
-            stop.exit()
-        }
+    let Err(error) = steps(&mut session, options) else {
+        return Ok(Exit::Success);
+    };
+    if error.is_silent() {
+        return Ok(error.exit());
     }
+    session.print("\n");
+    Err(error)
 }
 
 struct Plan {
@@ -31,7 +31,7 @@ struct Plan {
     hashes: Vec<(String, String)>,
 }
 
-fn steps(session: &mut Session, options: &Options) -> Result<(), Stop> {
+fn steps(session: &mut Session, options: &Options) -> Result<(), Error> {
     refuse_conflicts(session.config, options)?;
     introduce(session, options);
     let plan = prepare(session, options)?;
@@ -39,23 +39,23 @@ fn steps(session: &mut Session, options: &Options) -> Result<(), Stop> {
     finish(session, options, &plan.disk, report_saved)
 }
 
-fn refuse_conflicts(config: &Config, options: &Options) -> Result<(), Stop> {
-    let host = config.host_name.as_str();
+fn refuse_conflicts(config: &Config, options: &Options) -> Result<(), Error> {
     if let Some((user, _)) = options
         .password_files
         .iter()
         .find(|(user, _)| !config.has_user(user))
     {
-        return Err(Stop::Refused(format!(
-            "{user} is not a user of {host} ({}).",
-            config.user_list()
-        )));
+        return Err(Error::UnknownUser {
+            user: user.clone(),
+            host: config.host_name.clone(),
+            users: config.user_list(),
+        });
     }
 
     if options.beside_windows && !config.dual_boot {
-        return Err(Stop::Refused(format!(
-            "{host} does not import the dual-boot feature, so Windows would be missing from its boot menu. Add \"dual-boot\" to its features, rebuild the installer, then run again."
-        )));
+        return Err(Error::WithoutDualBoot {
+            host: config.host_name.clone(),
+        });
     }
     Ok(())
 }
@@ -72,11 +72,11 @@ fn introduce(session: &mut Session, options: &Options) {
     }
 }
 
-fn prepare(session: &mut Session, options: &Options) -> Result<Plan, Stop> {
+fn prepare(session: &mut Session, options: &Options) -> Result<Plan, Error> {
     let config = session.config;
     let disk = match &options.disk {
         Some(disk) => disk.clone(),
-        None if options.yes => return Err(Stop::Refused("--yes needs --disk.".to_owned())),
+        None if options.yes => return Err(Error::UnansweredByYes("--disk".to_owned())),
         None => choose_disk(session)?,
     };
     let target = check_disk(session, &disk)?;
@@ -84,7 +84,7 @@ fn prepare(session: &mut Session, options: &Options) -> Result<Plan, Stop> {
     let passphrase = match &options.passphrase_file {
         Some(file) => secrets::read_file(session, file, "the disk passphrase")?,
         None if options.yes => {
-            return Err(Stop::Refused("--yes needs --passphrase-file.".to_owned()));
+            return Err(Error::UnansweredByYes("--passphrase-file".to_owned()));
         }
         None => secrets::ask_twice(session, "Disk passphrase, asked at boot to unlock it")?,
     };
@@ -94,8 +94,8 @@ fn prepare(session: &mut Session, options: &Options) -> Result<Plan, Stop> {
         let password = match options.password_file(user) {
             Some(file) => secrets::read_file(session, file, &format!("the password of {user}"))?,
             None if options.yes => {
-                return Err(Stop::Refused(format!(
-                    "--yes needs --password-file {user}=FILE."
+                return Err(Error::UnansweredByYes(format!(
+                    "--password-file {user}=FILE"
                 )));
             }
             None => secrets::ask_twice(session, &format!("Login password of {user}"))?,
@@ -114,40 +114,47 @@ fn prepare(session: &mut Session, options: &Options) -> Result<Plan, Stop> {
     })
 }
 
-fn apply(session: &mut Session, options: &Options, plan: &Plan) -> Result<bool, Stop> {
-    let config = session.config;
-    let Plan {
-        disk,
-        target,
-        passphrase,
-        hashes,
-    } = plan;
+fn apply(session: &mut Session, options: &Options, plan: &Plan) -> Result<bool, Error> {
     let release = Release {
         commands: session.ports.commands,
         storage: session.ports.storage,
-        config,
+        config: session.config,
     };
     release.target();
     session.checkpoint()?;
+    hand_over(session, plan)?;
+    create_layout(session, options.beside_windows, plan)?;
+    secrets::write(session, &plan.hashes)?;
+    let report_saved = record_hardware(session)?;
+    install_system(session)?;
+    release.target();
+    session.checkpoint()?;
+    Ok(report_saved)
+}
+
+fn hand_over(session: &Session, plan: &Plan) -> Result<(), ProviderFailure> {
+    let config = session.config;
     let storage = session.ports.storage;
     storage
-        .link(target.as_ref(), &config.target_link)
-        .map_err(|error| {
-            Stop::Refused(format!(
-                "cannot link {}: {error}",
-                config.target_link.display()
-            ))
+        .link(plan.target.as_ref(), &config.target_link)
+        .map_err(|source| ProviderFailure {
+            action: "link",
+            path: config.target_link.clone(),
+            source,
         })?;
     storage
-        .install_file(&config.passphrase_file, passphrase, 0o600)
-        .map_err(|error| {
-            Stop::Refused(format!(
-                "cannot write {}: {error}",
-                config.passphrase_file.display()
-            ))
-        })?;
+        .install_file(&config.passphrase_file, &plan.passphrase, 0o600)
+        .map_err(|source| ProviderFailure {
+            action: "write",
+            path: config.passphrase_file.clone(),
+            source,
+        })
+}
 
-    let layout = if options.beside_windows {
+fn create_layout(session: &mut Session, beside_windows: bool, plan: &Plan) -> Result<(), Error> {
+    let config = session.config;
+    let Plan { disk, target, .. } = plan;
+    let layout = if beside_windows {
         session.say(&format!(
             "Creating the encrypted layout beside Windows on {disk}"
         ));
@@ -164,35 +171,32 @@ fn apply(session: &mut Session, options: &Options, plan: &Plan) -> Result<bool, 
         session.say(&format!("Erasing {disk} and creating the encrypted layout"));
         Invocation::new(&config.disko, &["--yes-wipe-all-disks"])
     };
-    succeed(session, &layout.attached())?;
+    session.succeed(&layout.attached())
+}
 
-    secrets::write(session, hashes)?;
-
+fn record_hardware(session: &mut Session) -> Result<bool, Interrupted> {
     session.say("Recording the hardware report in /persist/facter.json");
     let report = session
         .run(&Invocation::new("nixos-facter", &["-o", "/mnt/persist/facter.json"]).attached())?;
-    let report_saved = report.is_ok_and(|report| report.succeeded());
-    if !report_saved {
+    if !report.succeeded() {
         session.print("No hardware report: nixos-facter failed, the install goes on.\n");
     }
+    Ok(report.succeeded())
+}
 
+fn install_system(session: &mut Session) -> Result<(), Error> {
+    let config = session.config;
     session.say(&format!("Installing {}", config.host_name));
-    succeed(
-        session,
-        &Invocation::new(
-            "nixos-install",
-            &[
-                "--system",
-                &config.system,
-                "--no-root-passwd",
-                "--no-channel-copy",
-            ],
-        )
-        .attached(),
-    )?;
-    release.target();
-    session.checkpoint()?;
-    Ok(report_saved)
+    let nixos_install = Invocation::new(
+        "nixos-install",
+        &[
+            "--system",
+            &config.system,
+            "--no-root-passwd",
+            "--no-channel-copy",
+        ],
+    );
+    session.succeed(&nixos_install.attached())
 }
 
 fn finish(
@@ -200,7 +204,7 @@ fn finish(
     options: &Options,
     disk: &str,
     report_saved: bool,
-) -> Result<(), Stop> {
+) -> Result<(), Error> {
     let host = session.config.host_name.clone();
     session.say(&format!("{host} is installed on {disk}."));
     if report_saved {
@@ -217,26 +221,13 @@ fn finish(
             return Ok(());
         }
     }
-    succeed(
-        session,
-        &Invocation::new("systemctl", &["reboot"]).attached(),
-    )
+    session.succeed(&Invocation::new("systemctl", &["reboot"]).attached())
 }
 
-fn succeed(session: &Session, invocation: &Invocation) -> Result<(), Stop> {
-    let answer = session.run(invocation)?.unwrap_or_default();
-    if answer.succeeded() {
-        return Ok(());
-    }
-    Err(Stop::failed(&answer))
-}
-
-fn choose_disk(session: &mut Session) -> Result<String, Stop> {
+fn choose_disk(session: &mut Session) -> Result<String, Error> {
     let disks = disks::list(session)?;
     if disks.is_empty() {
-        return Err(Stop::Refused(
-            "no disk to install on: plug one in and run forge install again.".to_owned(),
-        ));
+        return Err(Error::NoDisk);
     }
 
     session.say("Disks:");
@@ -261,9 +252,9 @@ fn choose_disk(session: &mut Session) -> Result<String, Stop> {
     }
 }
 
-fn check_disk(session: &Session, disk: &str) -> Result<String, Stop> {
+fn check_disk(session: &Session, disk: &str) -> Result<String, Error> {
     if !session.ports.storage.is_block_device(disk.as_ref()) {
-        return Err(Stop::Refused(format!("{disk} is not a block device.")));
+        return Err(Error::NotABlockDevice(disk.to_owned()));
     }
     let target = session
         .ports
@@ -272,24 +263,20 @@ fn check_disk(session: &Session, disk: &str) -> Result<String, Stop> {
         .display()
         .to_string();
     if !disks::list(session)?.contains(&target) {
-        return Err(Stop::Refused(format!(
-            "{disk} is not a whole writable disk, or it holds this installer."
-        )));
+        return Err(Error::NotACandidate(disk.to_owned()));
     }
 
-    let others = disks::others_with_layout(session, &target)?;
-    if !others.is_empty() {
-        let named = others
-            .iter()
-            .fold(String::new(), |named, other| named + other + " ");
-        return Err(Stop::Refused(format!(
-            "{named}already carries this layout's partition labels, so the install could format it instead of {disk}. Unplug that disk or erase its partitions (wipefs -a), then run forge install again."
-        )));
+    let holders = disks::others_with_layout(session, &target)?;
+    if !holders.is_empty() {
+        return Err(Error::LayoutElsewhere {
+            holders,
+            disk: disk.to_owned(),
+        });
     }
     Ok(target)
 }
 
-fn confirm(session: &mut Session, disk: &str, beside_windows: bool) -> Result<(), Stop> {
+fn confirm(session: &mut Session, disk: &str, beside_windows: bool) -> Result<(), Error> {
     let fate = if beside_windows {
         "Windows kept, NixOS in its free space"
     } else {
@@ -305,9 +292,7 @@ fn confirm(session: &mut Session, disk: &str, beside_windows: bool) -> Result<()
     ));
     let typed = session.line(&format!("Type {disk} to install on it: "))?;
     if typed != disk {
-        return Err(Stop::Refused(
-            "the name did not match, nothing was changed.".to_owned(),
-        ));
+        return Err(Error::Unconfirmed);
     }
     Ok(())
 }
@@ -345,7 +330,7 @@ mod tests {
     use std::path::PathBuf;
 
     use forge_kit::interrupt::Flag;
-    use forge_kit::{Answer, Console, Terminal};
+    use forge_kit::{Answer, Console, Terminal, report};
     use forge_testkit::{Change, FakeMachine, Typed};
 
     use super::*;
@@ -453,7 +438,10 @@ mod tests {
             interrupt: flag,
             out: &mut out,
         };
-        let code = install(config, &options(args), &mut ports).code();
+        let done = install(config, &options(args), &mut ports);
+        let code = done
+            .unwrap_or_else(|error| report("forge install", &error, &mut out))
+            .code();
         Outcome {
             code,
             printed: String::from_utf8(out).unwrap(),
@@ -1048,6 +1036,18 @@ mod tests {
             "nixos-install --system /nix/store/system --no-root-passwd --no-channel-copy"
         ));
         assert!(disk.changes().ends_with(&cleanup()));
+    }
+
+    #[test]
+    fn a_failed_step_exits_with_its_own_code() {
+        let layout = "/nix/store/disko --yes-wipe-all-disks";
+        let ran = |answer: Answer| {
+            let machine = installer().answer(layout, answer);
+            run(&UNATTENDED, &machine, &with_files(), &mut Typed::new(&[])).code
+        };
+
+        assert_eq!(ran(Answer::exited(4)), 4);
+        assert_eq!(ran(Answer::failed("killed")), 1);
     }
 
     #[test]

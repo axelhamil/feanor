@@ -1,10 +1,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use forge_kit::Invocation;
+use forge_kit::{Invocation, ProviderFailure};
 
 use crate::app::ports::Ports;
-use crate::app::run::{Environment, Stop};
+use crate::app::run::Environment;
+use crate::error::Error;
 
 const PRIVATE: u32 = 0o700;
 
@@ -12,21 +13,6 @@ const PRIVATE: u32 = 0o700;
 pub struct DeployKey {
     pub file: PathBuf,
     pub signer: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KeyFailure {
-    pub stop: Stop,
-    pub file: Option<PathBuf>,
-}
-
-impl KeyFailure {
-    fn before_key(message: String) -> Self {
-        Self {
-            stop: Stop::Refused(message),
-            file: None,
-        }
-    }
 }
 
 #[must_use]
@@ -39,17 +25,18 @@ pub fn key_dir(ports: &Ports, env: &Environment) -> PathBuf {
     base.join(format!("deploy-key.{}", env.unique))
 }
 
-pub fn create(ports: &Ports, env: &Environment) -> Result<DeployKey, KeyFailure> {
+pub fn create(ports: &Ports, env: &Environment) -> Result<DeployKey, Error> {
     let dir = key_dir(ports, env);
     ports
         .storage
         .create_new_dir(&dir, PRIVATE)
-        .map_err(|error| match error.kind() {
-            io::ErrorKind::AlreadyExists => KeyFailure::before_key(format!(
-                "cannot create {}: it already exists",
-                dir.display()
-            )),
-            _ => KeyFailure::before_key(format!("cannot create {}: {error}", dir.display())),
+        .map_err(|source| match source.kind() {
+            io::ErrorKind::AlreadyExists => Error::KeyFolderExists(dir.clone()),
+            _ => Error::System(ProviderFailure {
+                action: "create",
+                path: dir.clone(),
+                source,
+            }),
         })?;
 
     let file = dir.join("deploy");
@@ -59,32 +46,33 @@ pub fn create(ports: &Ports, env: &Environment) -> Result<DeployKey, KeyFailure>
     ports.storage.remove(&public);
     match signer {
         Ok(signer) => Ok(DeployKey { file, signer }),
-        Err(stop) => Err(KeyFailure {
-            stop,
-            file: ports.storage.exists(&file).then_some(file),
+        Err(error) if ports.storage.exists(&file) => Err(error.keeping_key(&file)),
+        Err(error) => Err(error),
+    }
+}
+
+fn generate(ports: &Ports, file: &Path) -> Result<(), Error> {
+    let path = file.display().to_string();
+    let answer = ports.commands.run(&Invocation::new(
+        "ssh-keygen",
+        &["-q", "-t", "ed25519", "-N", "", "-C", "deploy", "-f", &path],
+    ));
+    ports.checkpoint()?;
+    match answer {
+        Ok(answer) if answer.succeeded() => Ok(()),
+        Ok(answer) => Err(Error::KeygenFailed {
+            path: file.to_owned(),
+            complaint: answer.stderr.trim_end().to_owned(),
+        }),
+        Err(source) => Err(Error::KeygenNotRun {
+            path: file.to_owned(),
+            source,
         }),
     }
 }
 
-fn generate(ports: &Ports, file: &Path) -> Result<(), Stop> {
-    let path = file.display().to_string();
-    let invocation = Invocation::new(
-        "ssh-keygen",
-        &["-q", "-t", "ed25519", "-N", "", "-C", "deploy", "-f", &path],
-    );
-    let reason = match ports.run(&invocation)? {
-        Ok(answer) if answer.succeeded() => return Ok(()),
-        Ok(answer) => answer.stderr,
-        Err(error) => error.to_string(),
-    };
-    Err(Stop::Refused(format!(
-        "ssh-keygen cannot write {path}: {}",
-        reason.trim_end()
-    )))
-}
-
-fn read_signer(ports: &Ports, public: &Path) -> Result<String, Stop> {
-    let unreadable = || Stop::Refused(format!("cannot read the public key {}", public.display()));
+fn read_signer(ports: &Ports, public: &Path) -> Result<String, Error> {
+    let unreadable = || Error::PublicKey(public.to_owned());
     let bytes = ports.files.read(public).map_err(|_| unreadable())?;
     let text = String::from_utf8_lossy(&bytes);
     let mut fields = text.split_whitespace();
@@ -105,7 +93,7 @@ mod tests {
     use super::*;
     use crate::app::fake::{environment, fork};
 
-    fn created(machine: &FakeMachine, env: &Environment) -> Result<DeployKey, KeyFailure> {
+    fn created(machine: &FakeMachine, env: &Environment) -> Result<DeployKey, Error> {
         let mut terminal = Typed::new(&[]);
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let enter = |_: &Path| Ok(PathBuf::from(crate::app::fake::ROOT));
@@ -158,9 +146,12 @@ mod tests {
         let machine = fork().missing(Expect::starts_with("ssh-keygen "), "ssh-keygen");
 
         let failure = created(&machine, &environment()).unwrap_err();
+        let Error::KeyKept { source, .. } = failure else {
+            panic!("the key file is not named: {failure}");
+        };
 
         assert_eq!(
-            failure.stop.to_string(),
+            source.to_string(),
             "ssh-keygen cannot write /run/user/1000/deploy-key.42-7/deploy: cannot run ssh-keygen: No such file or directory (os error 2)"
         );
     }
@@ -171,7 +162,7 @@ mod tests {
 
         let failure = created(&machine, &environment()).unwrap_err();
 
-        assert_eq!(failure.file, None);
+        assert!(matches!(failure, Error::KeyFolderExists(_)), "{failure}");
         assert_eq!(machine.ran(), Vec::<String>::new());
     }
 }

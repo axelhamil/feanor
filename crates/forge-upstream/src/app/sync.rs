@@ -11,25 +11,12 @@ use crate::domain::notes::{
     breaking_lines, changelog_lines, latest_tag, merged_release, notes, pull_request_body,
     source_url, starter,
 };
+use crate::error::Error;
 
-const BASE: &str = "origin/main";
+pub const BASE: &str = "origin/main";
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(600);
-const BOT_NAME: &str = "github-actions[bot]";
+pub const BOT_NAME: &str = "github-actions[bot]";
 const BOT_EMAIL: &str = "41898282+github-actions[bot]@users.noreply.github.com";
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct Failed(String);
-
-impl From<PatternInvalid> for Failed {
-    fn from(error: PatternInvalid) -> Self {
-        Self(error.to_string())
-    }
-}
-
-fn failed(message: impl Into<String>) -> Failed {
-    Failed(message.into())
-}
 
 struct Release {
     url: String,
@@ -39,52 +26,22 @@ struct Release {
     notes: String,
 }
 
-pub fn sync(options: &Options, context: &Context, ports: &mut Ports) -> Result<(), Failed> {
+pub fn sync(options: &Options, context: &Context, ports: &mut Ports) -> Result<(), Error> {
     let git = Git::new(ports.commands, ".");
     if !git
         .quiet(&["rev-parse", "--git-dir"])
         .is_ok_and(|answer| answer.succeeded())
     {
-        return Err(failed("run it inside your fork's checkout"));
+        return Err(Error::NotACheckout);
     }
 
-    let source = options.source.clone().unwrap_or_else(|| {
-        git.quiet(&["remote", "get-url", "upstream"])
-            .ok()
-            .filter(Answer::succeeded)
-            .map_or_else(starter, |upstream| upstream.line().to_owned())
-    });
-    let url = source_url(&source)?;
-
-    let tags =
-        network(&git, &["ls-remote", "--tags", &url, "refs/tags/v[0-9]*"]).unwrap_or_default();
-    if !tags.succeeded() {
-        return Err(failed(format!("cannot read the tags of {url}")));
-    }
-    let Some(tag) = latest_tag(&tags.stdout) else {
+    let url = source_url(&chosen_source(&git, options))?;
+    let Some(tag) = latest_release(&git, &url)? else {
         say(ports.out, &format!("{url} has no release yet."));
         return Ok(());
     };
-
-    let tag_ref = format!("+refs/tags/{tag}:refs/tags/{tag}");
-    if !git
-        .attached(&["fetch", "-q", "--no-tags", &url, &tag_ref])
-        .is_ok_and(|answer| answer.succeeded())
-    {
-        return Err(failed(format!("cannot fetch {tag} from {url}")));
-    }
-    let main_ref = "+refs/heads/main:refs/remotes/origin/main";
-    if !git
-        .attached(&["fetch", "-q", "--no-tags", "origin", main_ref])
-        .is_ok_and(|answer| answer.succeeded())
-    {
-        return Err(failed("cannot fetch the main branch of origin"));
-    }
-
-    if git
-        .quiet(&["merge-base", "--is-ancestor", &tag, BASE])
-        .is_ok_and(|answer| answer.succeeded())
-    {
+    fetch(&git, &url, &tag)?;
+    if is_merged(&git, &tag) {
         say(ports.out, &format!("Already up to date with {tag}."));
         return Ok(());
     }
@@ -110,6 +67,49 @@ pub fn sync(options: &Options, context: &Context, ports: &mut Ports) -> Result<(
     prepare(&git, &release, context, ports)
 }
 
+fn chosen_source(git: &Git, options: &Options) -> String {
+    options.source.clone().unwrap_or_else(|| {
+        git.quiet(&["remote", "get-url", "upstream"])
+            .ok()
+            .filter(Answer::succeeded)
+            .map_or_else(starter, |upstream| upstream.line().to_owned())
+    })
+}
+
+fn latest_release(git: &Git, url: &str) -> Result<Option<String>, Error> {
+    let tags = network(git, &["ls-remote", "--tags", url, "refs/tags/v[0-9]*"]).unwrap_or_default();
+    if !tags.succeeded() {
+        return Err(Error::Tags(url.to_owned()));
+    }
+    Ok(latest_tag(&tags.stdout))
+}
+
+fn fetch(git: &Git, url: &str, tag: &str) -> Result<(), Error> {
+    let tag_ref = format!("+refs/tags/{tag}:refs/tags/{tag}");
+    if !git
+        .attached(&["fetch", "-q", "--no-tags", url, &tag_ref])
+        .is_ok_and(|answer| answer.succeeded())
+    {
+        return Err(Error::FetchRelease {
+            tag: tag.to_owned(),
+            url: url.to_owned(),
+        });
+    }
+    let main_ref = "+refs/heads/main:refs/remotes/origin/main";
+    if !git
+        .attached(&["fetch", "-q", "--no-tags", "origin", main_ref])
+        .is_ok_and(|answer| answer.succeeded())
+    {
+        return Err(Error::FetchMain);
+    }
+    Ok(())
+}
+
+fn is_merged(git: &Git, tag: &str) -> bool {
+    git.quiet(&["merge-base", "--is-ancestor", tag, BASE])
+        .is_ok_and(|answer| answer.succeeded())
+}
+
 fn release_notes(git: &Git, tag: &str) -> Result<String, PatternInvalid> {
     let log = git
         .quiet(&["log", "--format=%B", &format!("{BASE}..{tag}")])
@@ -123,7 +123,7 @@ fn release_notes(git: &Git, tag: &str) -> Result<String, PatternInvalid> {
     ))
 }
 
-fn ready(git: &Git, release: &Release, yes: bool, ports: &mut Ports) -> Result<bool, Failed> {
+fn ready(git: &Git, release: &Release, yes: bool, ports: &mut Ports) -> Result<bool, Error> {
     let branch = &release.branch;
     let on_origin = git.run(
         &git.invocation(&["ls-remote", "--exit-code", "--heads", "origin", branch])
@@ -143,9 +143,7 @@ fn ready(git: &Git, release: &Release, yes: bool, ports: &mut Ports) -> Result<b
         .quiet(&["rev-parse", "--verify", "-q", &local])
         .is_ok_and(|answer| answer.succeeded())
     {
-        return Err(failed(format!(
-            "{branch} already exists here: push it, or delete it with git branch -D {branch} to prepare it again"
-        )));
+        return Err(Error::BranchExists(branch.clone()));
     }
 
     if !git
@@ -154,7 +152,7 @@ fn ready(git: &Git, release: &Release, yes: bool, ports: &mut Ports) -> Result<b
         .stdout
         .is_empty()
     {
-        return Err(failed("commit or stash your changes first"));
+        return Err(Error::UncommittedChanges);
     }
 
     if yes || accepted(branch, ports) {
@@ -180,73 +178,87 @@ fn prepare(
     release: &Release,
     context: &Context,
     ports: &mut Ports,
-) -> Result<(), Failed> {
-    let Release {
-        tag, branch, title, ..
-    } = release;
-
+) -> Result<(), Error> {
+    let branch = &release.branch;
     if context.ci {
-        let named = git
-            .loud(&["config", "user.name", BOT_NAME])
-            .is_ok_and(|answer| answer.succeeded())
-            && git
-                .loud(&["config", "user.email", BOT_EMAIL])
-                .is_ok_and(|answer| answer.succeeded());
-        if !named {
-            return Err(failed(format!("cannot set the git identity of {BOT_NAME}")));
-        }
+        identify_bot(git)?;
     }
-
     let start = current_position(git)?;
     if !git
         .loud(&["switch", "-q", "-c", branch, BASE])
         .is_ok_and(|answer| answer.succeeded())
     {
-        return Err(failed(format!("cannot create {branch} from {BASE}")));
+        return Err(Error::CreateBranch(branch.clone()));
     }
-    let give_up = |message: String| abandon(git, &start, branch, message);
-
-    let merged = git.quiet(&["merge", "--no-ff", "--no-edit", "-m", title, tag]);
-    let complaint = match merged {
-        Ok(merged) if merged.succeeded() => None,
-        Ok(merged) => Some(combined(&merged)),
-        Err(error) => Some(error.to_string()),
-    };
-    if let Some(complaint) = complaint {
-        let conflicts = git
-            .quiet(&["diff", "--name-only", "--diff-filter=U"])
-            .unwrap_or_default();
-        let conflicts = conflicts.stdout.lines().collect::<Vec<_>>().join(" ");
-        if conflicts.is_empty() {
-            return Err(give_up(format!(
-                "cannot merge {tag} into {BASE}: {complaint}"
-            )));
-        }
-        return Err(give_up(format!(
-            "{tag} conflicts with the main branch of this fork in: {conflicts}. Merge it by hand: git switch -c {branch} {BASE} && git merge --no-ff {tag}, resolve the conflicts and commit, then git push -u origin {branch} and open its pull request against main"
-        )));
-    }
-
-    let origin = git
-        .quiet(&["remote", "get-url", "origin"])
-        .unwrap_or_default();
-    if !origin.succeeded() {
-        return Err(give_up("cannot read the URL of origin".to_owned()));
-    }
-    let repository = repository_of(origin.line()).map_err(|error| give_up(error.to_string()))?;
-
-    if !git
-        .attached(&["push", "-q", "-u", "origin", branch])
-        .is_ok_and(|answer| answer.succeeded())
-    {
-        return Err(give_up(format!("cannot push {branch} to origin")));
-    }
+    let repository = merge_and_push(git, release).inspect_err(|_| abandon(git, &start, branch))?;
 
     let body_file = write_body(git, release, ports)?;
     open_pull_request(context, &repository, release, &body_file, ports)
 }
 
-fn current_position(git: &Git) -> Result<String, Failed> {
+fn identify_bot(git: &Git) -> Result<(), Error> {
+    for (key, value) in [("user.name", BOT_NAME), ("user.email", BOT_EMAIL)] {
+        if !git
+            .loud(&["config", key, value])
+            .is_ok_and(|answer| answer.succeeded())
+        {
+            return Err(Error::Identity);
+        }
+    }
+    Ok(())
+}
+
+fn merge_and_push(git: &Git, release: &Release) -> Result<String, Error> {
+    merge(git, release)?;
+    let origin = git
+        .quiet(&["remote", "get-url", "origin"])
+        .unwrap_or_default();
+    if !origin.succeeded() {
+        return Err(Error::Origin);
+    }
+    let repository = repository_of(origin.line())?;
+
+    let branch = &release.branch;
+    if !git
+        .attached(&["push", "-q", "-u", "origin", branch])
+        .is_ok_and(|answer| answer.succeeded())
+    {
+        return Err(Error::Push(branch.clone()));
+    }
+    Ok(repository)
+}
+
+fn merge(git: &Git, release: &Release) -> Result<(), Error> {
+    let Release {
+        tag, branch, title, ..
+    } = release;
+    let refused = match git.quiet(&["merge", "--no-ff", "--no-edit", "-m", title, tag]) {
+        Ok(merged) if merged.succeeded() => return Ok(()),
+        Ok(merged) => Error::Merge {
+            tag: tag.clone(),
+            complaint: combined(&merged),
+        },
+        Err(source) => Error::MergeNotRun {
+            tag: tag.clone(),
+            source,
+        },
+    };
+
+    let conflicts = git
+        .quiet(&["diff", "--name-only", "--diff-filter=U"])
+        .unwrap_or_default();
+    let files = conflicts.stdout.lines().collect::<Vec<_>>().join(" ");
+    if files.is_empty() {
+        return Err(refused);
+    }
+    Err(Error::Conflicts {
+        tag: tag.clone(),
+        files,
+        branch: branch.clone(),
+    })
+}
+
+fn current_position(git: &Git) -> Result<String, Error> {
     let branch = git
         .quiet(&["symbolic-ref", "-q", "--short", "HEAD"])
         .unwrap_or_default();
@@ -257,10 +269,10 @@ fn current_position(git: &Git) -> Result<String, Failed> {
     if commit.succeeded() {
         return Ok(commit.line().to_owned());
     }
-    Err(failed("cannot tell which commit HEAD is on"))
+    Err(Error::Head)
 }
 
-fn abandon(git: &Git, start: &str, branch: &str, message: String) -> Failed {
+fn abandon(git: &Git, start: &str, branch: &str) {
     if git
         .quiet(&["rev-parse", "-q", "--verify", "MERGE_HEAD"])
         .is_ok_and(|answer| answer.succeeded())
@@ -277,7 +289,6 @@ fn abandon(git: &Git, start: &str, branch: &str, message: String) -> Failed {
         let _ = git.loud(&["switch", "-q", "--detach", start]);
     }
     let _ = git.loud(&["branch", "-q", "-D", branch]);
-    Failed(message)
 }
 
 fn combined(answer: &Answer) -> String {
@@ -288,17 +299,20 @@ fn combined(answer: &Answer) -> String {
         .join("\n")
 }
 
-fn write_body(git: &Git, release: &Release, ports: &Ports) -> Result<String, Failed> {
+fn write_body(git: &Git, release: &Release, ports: &Ports) -> Result<String, Error> {
     let Release {
         url, tag, notes, ..
     } = release;
-    let cannot_write = || failed(format!("cannot write the pull request body of {tag}"));
+    let cannot_write = |source| Error::Body {
+        tag: tag.clone(),
+        source,
+    };
 
     let git_dir = git
         .quiet(&["rev-parse", "--absolute-git-dir"])
         .unwrap_or_default();
     if !git_dir.succeeded() {
-        return Err(cannot_write());
+        return Err(cannot_write(None));
     }
     let body_file = format!("{}/upstream-{tag}.md", git_dir.line());
     let commits = git
@@ -313,7 +327,7 @@ fn write_body(git: &Git, release: &Release, ports: &Ports) -> Result<String, Fai
     ports
         .storage
         .write(Path::new(&body_file), body.as_bytes())
-        .map_err(|_| cannot_write())?;
+        .map_err(|source| cannot_write(Some(source)))?;
     Ok(body_file)
 }
 
@@ -323,7 +337,7 @@ fn open_pull_request(
     release: &Release,
     body_file: &str,
     ports: &mut Ports,
-) -> Result<(), Failed> {
+) -> Result<(), Error> {
     let Release { branch, title, .. } = release;
     let logged_in = context.gh.as_deref().filter(|gh| {
         ports
@@ -365,9 +379,7 @@ fn open_pull_request(
     if created.is_ok_and(|created| created.succeeded()) {
         return Ok(());
     }
-    Err(failed(format!(
-        "gh pr create failed: {branch} is on origin, open its pull request by hand"
-    )))
+    Err(Error::PullRequest(branch.clone()))
 }
 
 fn network(git: &Git, args: &[&str]) -> Result<Answer, RunError> {

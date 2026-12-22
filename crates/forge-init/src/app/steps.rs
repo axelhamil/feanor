@@ -1,70 +1,44 @@
 use std::fmt::Write as _;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use forge_kit::git::remote::{fork_flake, github_repository, is_upstream};
-use forge_kit::{Answer, Coded, Exit, Git, Invocation};
+use forge_kit::interrupt::Interrupted;
+use forge_kit::{Answer, Coded, Exit, Git, Invocation, ProviderFailure};
 
 use crate::app::key::{self, DeployKey};
 use crate::app::ports::Ports;
-use crate::app::run::{Environment, Stop};
-use crate::domain::answers::{Answers, Asker, EXAMPLE_PERSON, PERSON_TEMPLATE, TEMPLATE};
+use crate::app::questions::Asker;
+use crate::app::run::Environment;
+use crate::domain::answers::{Answers, EXAMPLE_PERSON, PERSON_TEMPLATE, TEMPLATE};
 use crate::domain::options::Flags;
 use crate::domain::render::{point_readme, render_host, render_person, update_kept_example};
+use crate::error::Error;
 
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(600);
 const KEPT_EXAMPLES: [&str; 2] = ["example-server", "example-pi"];
 const CHECKOUT: &str = ".";
 
-pub fn init(flags: &Flags, env: &Environment, ports: &mut Ports) -> Exit {
+pub fn init(flags: &Flags, env: &Environment, ports: &mut Ports) -> Result<Exit, Error> {
     match steps(flags, env, ports) {
-        Ok(()) => Exit::Success,
-        Err(stop) => stop.exit(),
+        Ok(()) => Ok(Exit::Success),
+        Err(error) if error.is_silent() => Ok(error.exit()),
+        Err(error) => Err(error),
     }
 }
 
-fn refuse(ports: &mut Ports, stop: &Stop) {
-    if let Stop::Refused(message) = stop {
-        ports.warn(&format!("forge init: {message}"));
-    }
-}
-
-fn steps(flags: &Flags, env: &Environment, ports: &mut Ports) -> Result<(), Stop> {
-    let prepared = prepare(flags, env, ports);
-    let (root, answers, templates) = prepared.inspect_err(|stop| refuse(ports, stop))?;
-
-    let key = match key::create(ports, env) {
-        Ok(key) => key,
-        Err(failure) => {
-            refuse(ports, &failure.stop);
-            if let Some(file) = &failure.file {
-                keep_message(ports, file);
-            }
-            return Err(failure.stop);
-        }
-    };
-
+fn steps(flags: &Flags, env: &Environment, ports: &mut Ports) -> Result<(), Error> {
+    let (root, answers, templates) = prepare(flags, env, ports)?;
+    let key = key::create(ports, env)?;
     let fork = Fork {
         root: &root,
         answers: &answers,
         key: &key,
         env,
     };
-    match fork.write(ports, &templates) {
-        Ok(()) => Ok(()),
-        Err(stop) => {
-            refuse(ports, &stop);
-            keep_message(ports, &key.file);
-            Err(stop)
-        }
-    }
-}
-
-fn keep_message(ports: &mut Ports, file: &Path) {
-    ports.warn(&format!(
-        "forge init: the deploy signing key is kept in {}, its public key may already be in the signers of your hosts",
-        file.display()
-    ));
+    fork.write(ports, &templates)
+        .map_err(|error| error.keeping_key(&key.file))
 }
 
 struct Templates {
@@ -76,17 +50,17 @@ fn prepare(
     flags: &Flags,
     env: &Environment,
     ports: &mut Ports,
-) -> Result<(PathBuf, Answers, Templates), Stop> {
+) -> Result<(PathBuf, Answers, Templates), Error> {
     let root = checkout(ports)?;
-    let read = |ports: &Ports, relative: &str, what: &str| {
+    let read = |ports: &Ports, template: &'static str, example: &'static str| {
         ports
             .files
-            .read(&root.join(relative))
+            .read(&root.join(template))
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-            .map_err(|_| {
-                Stop::Refused(format!(
-                    "{relative} is missing: init starts from the {what}, which a previous run already replaced"
-                ))
+            .map_err(|source| Error::TemplateMissing {
+                template,
+                example,
+                source,
             })
     };
     let templates = Templates {
@@ -99,23 +73,20 @@ fn prepare(
     Ok((root, answers, templates))
 }
 
-fn checkout(ports: &mut Ports) -> Result<PathBuf, Stop> {
-    let outside = || Stop::Refused("run it inside a git checkout of your fork".to_owned());
-    let answer = ports
-        .run(&Invocation::new(
-            "git",
-            &["rev-parse", "--is-inside-work-tree", "--show-cdup"],
-        ))?
-        .unwrap_or_default();
+fn checkout(ports: &mut Ports) -> Result<PathBuf, Error> {
+    let answer = ports.run(&Invocation::new(
+        "git",
+        &["rev-parse", "--is-inside-work-tree", "--show-cdup"],
+    ))?;
     let mut lines = answer.stdout.lines();
     if !answer.succeeded() || lines.next() != Some("true") {
-        return Err(outside());
+        return Err(Error::NotACheckout);
     }
     let top = match lines.next().unwrap_or_default() {
         "" => Path::new(CHECKOUT),
         up => Path::new(up),
     };
-    (ports.enter)(top).map_err(|_| outside())
+    (ports.enter)(top).map_err(|_| Error::NotACheckout)
 }
 
 #[must_use]
@@ -136,22 +107,30 @@ pub fn shell_quoted(text: &str) -> String {
     })
 }
 
-fn git(ports: &Ports, args: &[&str]) -> Result<(), Stop> {
+fn git(ports: &Ports, args: &[&str]) -> Result<(), Error> {
     let answer = Git::new(ports.commands, CHECKOUT).loud(args);
     ports.checkpoint()?;
     if answer.is_ok_and(|answer| answer.succeeded()) {
         return Ok(());
     }
-    Err(Stop::Refused(format!("git {} failed", args.join(" "))))
+    Err(Error::Git(args.join(" ")))
 }
 
-fn origin(ports: &Ports) -> Result<Option<String>, Stop> {
+fn origin(ports: &Ports) -> Result<Option<String>, Interrupted> {
     let answer = Git::new(ports.commands, CHECKOUT).quiet(&["remote", "get-url", "origin"]);
     ports.checkpoint()?;
     Ok(answer
         .ok()
         .filter(Answer::succeeded)
         .map(|answer| answer.line().to_owned()))
+}
+
+fn cannot_write(relative: &str, source: io::Error) -> ProviderFailure {
+    ProviderFailure {
+        action: "write",
+        path: PathBuf::from(relative),
+        source,
+    }
 }
 
 struct Fork<'f> {
@@ -170,7 +149,7 @@ impl Fork<'_> {
         format!("modules/users/{}/default.nix", self.answers.login)
     }
 
-    fn write(&self, ports: &mut Ports, templates: &Templates) -> Result<(), Stop> {
+    fn write(&self, ports: &mut Ports, templates: &Templates) -> Result<(), Error> {
         let (target, person) = (self.target(), self.person());
         let host = render_host(&templates.host, self.answers, &self.key.signer)?;
         let you = render_person(&templates.person, self.answers)?;
@@ -196,12 +175,12 @@ impl Fork<'_> {
             .out
             .write_all(steps.as_bytes())
             .and_then(|()| ports.out.flush())
-            .map_err(|error| Stop::Refused(format!("cannot print the next steps: {error}")))
+            .map_err(Error::NextSteps)
     }
 
-    fn install(&self, ports: &Ports, relative: &str, text: &str) -> Result<(), Stop> {
+    fn install(&self, ports: &Ports, relative: &str, text: &str) -> Result<(), ProviderFailure> {
         let path = self.root.join(relative);
-        let cannot = |error| Stop::Refused(format!("cannot write {relative}: {error}"));
+        let cannot = |source| cannot_write(relative, source);
         if let Some(parent) = path.parent() {
             ports.storage.create_dirs(parent).map_err(cannot)?;
         }
@@ -211,11 +190,11 @@ impl Fork<'_> {
             .map_err(cannot)
     }
 
-    fn rewrite(&self, ports: &Ports, relative: &str, text: &str) -> Result<(), Stop> {
+    fn rewrite(&self, ports: &Ports, relative: &str, text: &str) -> Result<(), ProviderFailure> {
         ports
             .storage
             .write(&self.root.join(relative), text.as_bytes())
-            .map_err(|error| Stop::Refused(format!("cannot write {relative}: {error}")))
+            .map_err(|source| cannot_write(relative, source))
     }
 
     fn read(&self, ports: &Ports, relative: &str) -> Option<String> {
@@ -223,7 +202,7 @@ impl Fork<'_> {
         Some(String::from_utf8_lossy(&bytes).into_owned())
     }
 
-    fn format(&self, ports: &mut Ports, files: &[&str]) -> Result<(), Stop> {
+    fn format(&self, ports: &mut Ports, files: &[&str]) -> Result<(), Interrupted> {
         if !self.env.nix_on_path {
             return Ok(());
         }
@@ -234,16 +213,13 @@ impl Fork<'_> {
         let invocation = Invocation::new("nix", &args)
             .timeout(FORMAT_TIMEOUT)
             .discard_output();
-        if !ports
-            .run(&invocation)?
-            .is_ok_and(|answer| answer.succeeded())
-        {
+        if !ports.run(&invocation)?.succeeded() {
             ports.warn("forge init: nix fmt failed, run it yourself");
         }
         Ok(())
     }
 
-    fn remove_examples(&self, ports: &Ports) -> Result<Vec<&'static str>, Stop> {
+    fn remove_examples(&self, ports: &Ports) -> Result<Vec<&'static str>, Error> {
         let answers = self.answers;
         let mut removed = vec!["example"];
         if !answers.keep_server {
@@ -280,7 +256,7 @@ impl Fork<'_> {
         ports: &Ports,
         removed: &[&str],
         kept_flake: &str,
-    ) -> Result<(), Stop> {
+    ) -> Result<(), Error> {
         for example in KEPT_EXAMPLES {
             if removed.contains(&example) || example == self.answers.host {
                 continue;
@@ -297,7 +273,7 @@ impl Fork<'_> {
         Ok(())
     }
 
-    fn point_readme(&self, ports: &Ports) -> Result<(), Stop> {
+    fn point_readme(&self, ports: &Ports) -> Result<(), Error> {
         let Some(text) = self.read(ports, "README.md") else {
             return Ok(());
         };

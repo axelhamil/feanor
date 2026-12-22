@@ -1,10 +1,6 @@
-use forge_kit::Invocation;
-use forge_kit::os::partitions::{self, Partition};
+use forge_kit::os::partitions::Partition;
 use serde::Deserialize;
 use serde_json::Value;
-
-use crate::app::ports::Session;
-use crate::app::run::Stop;
 
 const LAYOUT_PREFIX: &str = "disk-main-";
 const EXCLUDED_PREFIXES: [&str; 2] = ["/dev/fd", "/dev/zram"];
@@ -70,84 +66,10 @@ pub fn layout_holders(partitions: &[Partition], target: &str) -> Vec<String> {
         .collect()
 }
 
-fn live_media(session: &Session) -> Result<Vec<String>, Stop> {
-    let mounted = session
-        .run(&Invocation::new("findmnt", &["-no", "SOURCE", "/iso"]))?
-        .unwrap_or_default();
-    if !mounted.succeeded() {
-        return Ok(Vec::new());
-    }
-    let mut source = mounted.line().to_owned();
-
-    let backing = session
-        .run(&Invocation::new("losetup", &["-nO", "BACK-FILE", &source]))?
-        .unwrap_or_default();
-    if backing.succeeded() && !backing.line().is_empty() {
-        let holder = session
-            .run(&Invocation::new(
-                "findmnt",
-                &["-no", "SOURCE", "-T", backing.line()],
-            ))?
-            .unwrap_or_default();
-        if !holder.succeeded() {
-            return Ok(Vec::new());
-        }
-        holder.line().clone_into(&mut source);
-    }
-
-    if !session.ports.storage.is_block_device(source.as_ref()) {
-        return Ok(Vec::new());
-    }
-    let chain = session
-        .run(&Invocation::new("lsblk", &["-nprs", "-o", "NAME", &source]))?
-        .unwrap_or_default();
-    Ok(chain.stdout.lines().map(str::to_owned).collect())
-}
-
-pub fn list(session: &Session) -> Result<Vec<String>, Stop> {
-    let live = live_media(session)?;
-    let listing = session
-        .run(&Invocation::new(
-            "lsblk",
-            &["-J", "-d", "-p", "-b", "-o", "NAME,TYPE,SIZE,RO"],
-        ))?
-        .unwrap_or_default();
-    Ok(candidates(&listing.stdout, &live))
-}
-
-pub fn others_with_layout(session: &Session, target: &str) -> Result<Vec<String>, Stop> {
-    let listed = partitions::list(session.ports.commands, None);
-    session.checkpoint()?;
-    let listed = listed
-        .map_err(|error| Stop::Refused(format!("cannot list the partition labels: {error}")))?;
-    Ok(layout_holders(&listed, target))
-}
-
-pub fn describe(session: &Session, disk: &str) -> Result<String, Stop> {
-    let size = session
-        .run(&Invocation::new("lsblk", &["-dno", "SIZE", disk]))?
-        .unwrap_or_default();
-    let model = session
-        .run(&Invocation::new("lsblk", &["-dno", "MODEL", disk]))?
-        .unwrap_or_default();
-    let size = size.line().replace(' ', "");
-    let model = model
-        .stdout
-        .lines()
-        .map(|line| line.trim_end_matches(' '))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let model = model.trim_end_matches('\n');
-    let model = if model.is_empty() {
-        "unknown model"
-    } else {
-        model
-    };
-    Ok(format!("{size}, {model}"))
-}
-
 #[cfg(test)]
 mod tests {
+    use forge_kit::os::partitions;
+
     use super::*;
 
     const LSBLK: &str = r#"{

@@ -1,16 +1,17 @@
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use forge_kit::interrupt::{Flag, Interrupted};
 use forge_kit::os::partitions::{self, Partition};
-use forge_kit::{Answer, Coded, Commands, Exit, Files, Invocation, Mounts, Sizes, Storage};
+use forge_kit::{
+    Answer, Coded, Commands, Exit, Files, Invocation, Mounts, ProviderFailure, Sizes, Storage,
+};
 
-use crate::domain::esp::BOOT_MANAGER;
+use crate::domain::esp::{BOOT_MANAGER, GENERATIONS, MIB};
+use crate::error::BesideWindowsError as Error;
 use crate::settings::BesideWindowsSettings;
 
-const MIB: u64 = 1024 * 1024;
-const GENERATIONS: u64 = 3;
 const MARGIN: u64 = 32 * MIB;
 const STORE_MARGIN: u64 = 1024 * MIB;
 const REUSED_ON_THE_ESP: [&str; 3] = ["EFI/nixos", "EFI/Linux", "loader"];
@@ -32,14 +33,9 @@ impl Ports<'_> {
         let _ = writeln!(self.out, "{text}");
     }
 
-    fn checkpoint(&self) -> Result<(), Stop> {
-        self.interrupt.checkpoint().map_err(Stop::Interrupted)
+    fn checkpoint(&self) -> Result<(), Interrupted> {
+        self.interrupt.checkpoint()
     }
-}
-
-enum Stop {
-    Refused(String),
-    Interrupted(Interrupted),
 }
 
 pub struct Labels {
@@ -66,16 +62,15 @@ pub fn install(
     disk: &str,
     system: &str,
     ports: &mut Ports,
-) -> Exit {
-    let labels = Labels::of(settings);
-    match steps(settings, &labels, disk, system, ports) {
-        Ok(exit) => exit,
-        Err(Stop::Refused(message)) => {
-            let _ = writeln!(ports.out, "\nforge dual-boot: {message}");
-            Exit::Failure
-        }
-        Err(Stop::Interrupted(interrupted)) => interrupted.exit(),
+) -> Result<Exit, Error> {
+    let installed = steps(settings, disk, system, ports);
+    if let Err(Error::Interrupted(interrupted)) = installed {
+        return Ok(interrupted.exit());
     }
+    if installed.is_err() {
+        let _ = writeln!(ports.out);
+    }
+    installed
 }
 
 #[must_use]
@@ -95,83 +90,138 @@ SYSTEM is the system to install: it sets the room needed on the ESP and the disk
 
 fn steps(
     settings: &BesideWindowsSettings,
-    labels: &Labels,
     disk_arg: &str,
     system: &str,
     ports: &mut Ports,
-) -> Result<Exit, Stop> {
+) -> Result<Exit, Error> {
+    let labels = Labels::of(settings);
+    let disk = whole_disk(ports, disk_arg)?;
+    let system = System::at(ports, system)?;
+
+    let partitions = list_partitions(ports, &disk)?;
+    refuse_a_partition(&disk, &partitions)?;
+    let esp = only_esp(&disk, &partitions)?;
+    let generation = size_of(ports, &system.kernel)? + size_of(ports, &system.initrd)?;
+    check_esp_room(ports, &disk, &esp.name, generation)?;
+
+    make_room(ports, &disk, system.path, &labels.luks, &partitions)?;
+    name_esp(ports, &disk, esp, &labels.esp)?;
+    reread_partitions(ports, &disk, settings)?;
+
+    let luks_device = settings.luks_device.display().to_string();
+    succeed(ports, &Invocation::new("wipefs", &["-a", &luks_device]))?;
+    format_and_mount(ports, settings)
+}
+
+fn whole_disk(ports: &Ports, disk_arg: &str) -> Result<String, Error> {
     let disk = ports
         .files
         .canonicalize(Path::new(disk_arg))
         .display()
         .to_string();
     if !ports.storage.is_block_device(Path::new(&disk)) {
-        return Err(Stop::Refused(format!("{disk_arg} is not a block device.")));
+        return Err(Error::NotABlockDevice(disk_arg.to_owned()));
     }
-    let kernel = Path::new(system).join("kernel");
-    let initrd = Path::new(system).join("initrd");
-    if !ports.storage.exists(&kernel) || !ports.storage.exists(&initrd) {
-        return Err(Stop::Refused(format!("{system} is not a NixOS system.")));
-    }
+    Ok(disk)
+}
 
-    let partitions = list_partitions(ports, &disk)?;
-    if let Some(parent) = partitions
+struct System<'s> {
+    path: &'s str,
+    kernel: PathBuf,
+    initrd: PathBuf,
+}
+
+impl<'s> System<'s> {
+    fn at(ports: &Ports, path: &'s str) -> Result<Self, Error> {
+        let kernel = Path::new(path).join("kernel");
+        let initrd = Path::new(path).join("initrd");
+        if !ports.storage.exists(&kernel) || !ports.storage.exists(&initrd) {
+            return Err(Error::NotASystem(path.to_owned()));
+        }
+        Ok(Self {
+            path,
+            kernel,
+            initrd,
+        })
+    }
+}
+
+fn refuse_a_partition(disk: &str, partitions: &[Partition]) -> Result<(), Error> {
+    let parent = partitions
         .iter()
-        .find_map(|partition| partition.disk.as_deref().filter(|parent| *parent != disk))
-    {
-        return Err(Stop::Refused(format!(
-            "{disk} is a partition of {parent}: name the whole disk that holds Windows."
-        )));
+        .find_map(|partition| partition.disk.as_deref().filter(|parent| *parent != disk));
+    match parent {
+        Some(parent) => Err(Error::APartition {
+            disk: disk.to_owned(),
+            parent: parent.to_owned(),
+        }),
+        None => Ok(()),
     }
-    let esp = only_esp(&disk, &partitions)?;
-    let generation_size = size_of(ports, &kernel)? + size_of(ports, &initrd)?;
-    check_esp_room(ports, &disk, &esp.name, generation_size)?;
+}
 
-    match partitions
+fn make_room(
+    ports: &mut Ports,
+    disk: &str,
+    system: &str,
+    luks_label: &str,
+    partitions: &[Partition],
+) -> Result<(), Error> {
+    let previous = partitions
         .iter()
-        .find(|partition| partition.label.as_deref() == Some(labels.luks.as_str()))
-    {
-        Some(luks) => ports.say(&format!(
-            "Reusing {}, the NixOS partition of a previous install: its content is erased.",
-            luks.name
-        )),
-        None => create_partition(ports, &disk, system, &labels.luks)?,
-    }
+        .find(|partition| partition.label.as_deref() == Some(luks_label));
+    let Some(luks) = previous else {
+        return create_partition(ports, disk, system, luks_label);
+    };
+    ports.say(&format!(
+        "Reusing {}, the NixOS partition of a previous install: its content is erased.",
+        luks.name
+    ));
+    Ok(())
+}
 
-    if esp.label.as_deref() != Some(labels.esp.as_str()) {
-        let number = esp.number.ok_or_else(|| {
-            Stop::Refused(format!("cannot read the partition number of {}.", esp.name))
-        })?;
-        succeed(
-            ports,
-            &Invocation::new(
-                "sgdisk",
-                &[&format!("--change-name={number}:{}", labels.esp), &disk],
-            ),
-        )?;
-        ports.say(&format!(
-            "Named the ESP {} {} in the partition table.",
-            esp.name, labels.esp
-        ));
+fn name_esp(ports: &mut Ports, disk: &str, esp: &Partition, label: &str) -> Result<(), Error> {
+    if esp.label.as_deref() == Some(label) {
+        return Ok(());
     }
+    let number = esp
+        .number
+        .ok_or_else(|| Error::UnnumberedEsp(esp.name.clone()))?;
+    succeed(
+        ports,
+        &Invocation::new(
+            "sgdisk",
+            &[&format!("--change-name={number}:{label}"), disk],
+        ),
+    )?;
+    ports.say(&format!(
+        "Named the ESP {} {label} in the partition table.",
+        esp.name
+    ));
+    Ok(())
+}
 
-    succeed(ports, &Invocation::new("partprobe", &[&disk]))?;
+fn reread_partitions(
+    ports: &Ports,
+    disk: &str,
+    settings: &BesideWindowsSettings,
+) -> Result<(), Error> {
+    succeed(ports, &Invocation::new("partprobe", &[disk]))?;
     succeed(
         ports,
         &Invocation::new("udevadm", &["settle"]).timeout(SETTLE_TIMEOUT),
     )?;
-    if !ports.storage.exists(&settings.luks_device) || !ports.storage.exists(&settings.esp_device) {
-        return Err(Stop::Refused(
-            "the kernel does not show the new partition labels yet: reboot the installer and run again.".to_owned(),
-        ));
+    let links = [&settings.luks_device, &settings.esp_device];
+    if links.iter().any(|link| !ports.storage.exists(link)) {
+        return Err(Error::LabelsNotShown);
     }
-    let relisted = list_partitions(ports, &disk)?;
-    for link in [&settings.luks_device, &settings.esp_device] {
-        on_disk(ports, link, &disk, &relisted)?;
+    let relisted = list_partitions(ports, disk)?;
+    for link in links {
+        on_disk(ports, link, disk, &relisted)?;
     }
-    let luks_device = settings.luks_device.display().to_string();
-    succeed(ports, &Invocation::new("wipefs", &["-a", &luks_device]))?;
+    Ok(())
+}
 
+fn format_and_mount(ports: &Ports, settings: &BesideWindowsSettings) -> Result<Exit, Error> {
     let formatted = ports
         .commands
         .run(&Invocation::new(&settings.format_mount, &[]).attached());
@@ -179,13 +229,16 @@ fn steps(
     Ok(Exit::Child(formatted.unwrap_or_default().exit_code()))
 }
 
-fn list_partitions(ports: &Ports, disk: &str) -> Result<Vec<Partition>, Stop> {
+fn list_partitions(ports: &Ports, disk: &str) -> Result<Vec<Partition>, Error> {
     let listed = partitions::list(ports.commands, Some(disk));
     ports.checkpoint()?;
-    listed.map_err(|error| Stop::Refused(format!("cannot list the partitions of {disk}: {error}")))
+    listed.map_err(|source| Error::Partitions {
+        disk: disk.to_owned(),
+        source,
+    })
 }
 
-fn on_disk(ports: &Ports, link: &Path, disk: &str, partitions: &[Partition]) -> Result<(), Stop> {
+fn on_disk(ports: &Ports, link: &Path, disk: &str, partitions: &[Partition]) -> Result<(), Error> {
     let device = ports.files.canonicalize(link).display().to_string();
     if partitions
         .iter()
@@ -193,56 +246,60 @@ fn on_disk(ports: &Ports, link: &Path, disk: &str, partitions: &[Partition]) -> 
     {
         return Ok(());
     }
-    Err(Stop::Refused(format!(
-        "{} points to {device}, not a partition of {disk}: remove the old forge labels on the other disk, then run again.",
-        link.display()
-    )))
+    Err(Error::LabelElsewhere {
+        link: link.to_owned(),
+        device,
+        disk: disk.to_owned(),
+    })
 }
 
-fn only_esp<'p>(disk: &str, partitions: &'p [Partition]) -> Result<&'p Partition, Stop> {
+fn only_esp<'p>(disk: &str, partitions: &'p [Partition]) -> Result<&'p Partition, Error> {
     let esps: Vec<&Partition> = partitions
         .iter()
         .filter(|partition| partition.is_esp())
         .collect();
     match esps.as_slice() {
         [esp] => Ok(esp),
-        [] => Err(Stop::Refused(format!(
-            "{disk} has no EFI system partition, so no Windows to install beside. Install on a whole disk instead, or check the disk name."
-        ))),
-        _ => Err(Stop::Refused(format!(
-            "{disk} has {} EFI system partitions ({}): keep one, then run again.",
-            esps.len(),
-            esps.iter()
-                .map(|esp| esp.name.as_str())
-                .collect::<Vec<_>>()
-                .join(" ")
-        ))),
+        [] => Err(Error::NoEsp(disk.to_owned())),
+        _ => Err(Error::SeveralEsps {
+            disk: disk.to_owned(),
+            esps: esps.iter().map(|esp| esp.name.clone()).collect(),
+        }),
     }
 }
 
-fn size_of(ports: &Ports, path: &Path) -> Result<u64, Stop> {
-    ports.sizes.file_size(path).map_err(|error| {
-        Stop::Refused(format!(
-            "cannot read the size of {}: {error}",
-            path.display()
-        ))
-    })
+fn size_of(ports: &Ports, path: &Path) -> Result<u64, ProviderFailure> {
+    ports
+        .sizes
+        .file_size(path)
+        .map_err(|source| ProviderFailure {
+            action: "read the size of",
+            path: path.to_owned(),
+            source,
+        })
 }
 
-fn check_esp_room(ports: &Ports, disk: &str, esp: &str, generation_size: u64) -> Result<(), Stop> {
+fn check_esp_room(ports: &Ports, disk: &str, esp: &str, generation: u64) -> Result<(), Error> {
     let mounted = ports.mounts.mount_read_only(esp, "ro");
     ports.checkpoint()?;
-    let mounted = mounted.map_err(|_| Stop::Refused(format!("cannot mount the ESP {esp}.")))?;
-    if !ports.storage.exists(&mounted.path().join(BOOT_MANAGER)) {
-        return Err(Stop::Refused(format!(
-            "the ESP {esp} holds no {BOOT_MANAGER}: Windows is not installed on {disk}."
-        )));
-    }
-    let available = ports.sizes.available(mounted.path()).map_err(|error| {
-        Stop::Refused(format!(
-            "cannot read the free space of the ESP {esp}: {error}"
-        ))
+    let mounted = mounted.map_err(|source| Error::EspNotMounted {
+        esp: esp.to_owned(),
+        source,
     })?;
+    if !ports.storage.exists(&mounted.path().join(BOOT_MANAGER)) {
+        return Err(Error::NoWindows {
+            esp: esp.to_owned(),
+            disk: disk.to_owned(),
+        });
+    }
+    let available = ports
+        .sizes
+        .available(mounted.path())
+        .map_err(|source| ProviderFailure {
+            action: "read the free space of the ESP",
+            path: PathBuf::from(esp),
+            source,
+        })?;
     let reused: u64 = REUSED_ON_THE_ESP
         .iter()
         .map(|dir| ports.sizes.tree_size(&mounted.path().join(dir)))
@@ -250,19 +307,17 @@ fn check_esp_room(ports: &Ports, disk: &str, esp: &str, generation_size: u64) ->
     ports.checkpoint()?;
     drop(mounted);
 
-    let needed = GENERATIONS * generation_size + MARGIN;
+    let needed = GENERATIONS * generation + MARGIN;
     let free = available.saturating_add(reused);
     if free >= needed {
         return Ok(());
     }
-    Err(Stop::Refused(format!(
-        "the ESP {esp} has {} MiB free, and this system needs {} MiB to keep {GENERATIONS} generations ({} MiB each).
-Grow the ESP to 1 GiB first: shrink the Windows partition in Windows Disk Management, then move it and grow the ESP with GParted from a live USB.
-Otherwise install NixOS on its own disk, which gets its own ESP.",
-        free / MIB,
-        needed / MIB,
-        generation_size / MIB
-    )))
+    Err(Error::SmallEsp {
+        esp: esp.to_owned(),
+        free,
+        needed,
+        generation,
+    })
 }
 
 fn create_partition(
@@ -270,7 +325,7 @@ fn create_partition(
     disk: &str,
     system: &str,
     luks_label: &str,
-) -> Result<(), Stop> {
+) -> Result<(), Error> {
     let needed_space = closure_size(ports, system)? + STORE_MARGIN;
     let start = last_number(
         ports,
@@ -287,12 +342,11 @@ fn create_partition(
         0
     };
     if start >= end || largest < needed_space {
-        return Err(Stop::Refused(format!(
-            "{disk} has {} MiB of free space in one block, and NixOS needs at least {} MiB.
-Shrink the Windows partition in Windows Disk Management (Shrink Volume), then run again.",
-            largest / MIB,
-            needed_space / MIB
-        )));
+        return Err(Error::SmallDisk {
+            disk: disk.to_owned(),
+            free: largest,
+            needed: needed_space,
+        });
     }
 
     let printed = succeed(ports, &Invocation::new("sgdisk", &["--print", disk]))?;
@@ -322,7 +376,7 @@ Shrink the Windows partition in Windows Disk Management (Shrink Volume), then ru
     Ok(())
 }
 
-fn closure_size(ports: &Ports, system: &str) -> Result<u64, Stop> {
+fn closure_size(ports: &Ports, system: &str) -> Result<u64, Error> {
     let requisites = succeed(
         ports,
         &Invocation::new("nix-store", &["--query", "--requisites", system]),
@@ -337,7 +391,7 @@ fn closure_size(ports: &Ports, system: &str) -> Result<u64, Stop> {
         .sum())
 }
 
-fn last_number(ports: &Ports, invocation: &Invocation) -> Result<u64, Stop> {
+fn last_number(ports: &Ports, invocation: &Invocation) -> Result<u64, Error> {
     let answer = succeed(ports, invocation)?;
     answer
         .stdout
@@ -345,37 +399,35 @@ fn last_number(ports: &Ports, invocation: &Invocation) -> Result<u64, Stop> {
         .rev()
         .find(|line| !line.trim().is_empty())
         .and_then(|line| line.trim().parse().ok())
-        .ok_or_else(|| {
-            Stop::Refused(format!(
-                "cannot read a number from {}: {}",
-                invocation.command_line(),
-                answer.stdout.trim()
-            ))
+        .ok_or_else(|| Error::NotANumber {
+            command: invocation.command_line(),
+            printed: answer.stdout.trim().to_owned(),
         })
 }
 
-fn succeed(ports: &Ports, invocation: &Invocation) -> Result<Answer, Stop> {
+fn succeed(ports: &Ports, invocation: &Invocation) -> Result<Answer, Error> {
     let ran = ports.commands.run(invocation);
     ports.checkpoint()?;
-    let reason = match ran {
-        Ok(answer) if answer.succeeded() => return Ok(answer),
-        Ok(answer) => answer.stderr,
-        Err(error) => error.to_string(),
-    };
-    Err(Stop::Refused(format!(
-        "{} failed: {}",
-        invocation.command_line(),
-        reason.trim()
-    )))
+    let command = || invocation.command_line();
+    match ran {
+        Ok(answer) if answer.succeeded() => Ok(answer),
+        Ok(answer) => Err(Error::CommandFailed {
+            command: command(),
+            complaint: answer.stderr.trim().to_owned(),
+        }),
+        Err(source) => Err(Error::CommandNotRun {
+            command: command(),
+            source,
+        }),
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
     use std::time::Duration;
 
     use forge_kit::interrupt::Flag;
-    use forge_kit::{Answer, Output};
+    use forge_kit::{Answer, Output, report};
     use forge_testkit::FakeMachine;
 
     use super::*;
@@ -509,7 +561,10 @@ mod tests {
             interrupt,
             out: &mut out,
         };
-        let code = install(&settings(), disk, "/nix/store/system", &mut ports).code();
+        let done = install(&settings(), disk, "/nix/store/system", &mut ports);
+        let code = done
+            .unwrap_or_else(|error| report("forge dual-boot", &error, &mut out))
+            .code();
         for invocation in windows.calls.borrow().iter() {
             if invocation.program == "/nix/store/disko" {
                 assert_eq!(invocation.output, Output::Attached);

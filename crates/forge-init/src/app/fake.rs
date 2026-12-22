@@ -2,7 +2,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use forge_kit::interrupt::Flag;
-use forge_kit::{Answer, Invocation, Storage};
+use forge_kit::{Answer, Invocation, Storage, report};
 use forge_testkit::{Expect, FakeMachine, Typed};
 
 use crate::app::ports::Ports;
@@ -118,7 +118,7 @@ pub fn run_init_into(
     };
     let mut err = Vec::new();
     let enter = |_: &Path| Ok(PathBuf::from(ROOT));
-    let code = {
+    let done = {
         let mut ports = Ports {
             commands: machine,
             files: machine,
@@ -129,8 +129,11 @@ pub fn run_init_into(
             out,
             err: &mut err,
         };
-        steps::init(&flags, env, &mut ports).code()
+        steps::init(&flags, env, &mut ports)
     };
+    let code = done
+        .unwrap_or_else(|error| report("forge init", &error, &mut err))
+        .code();
     Outcome {
         code,
         out: String::new(),

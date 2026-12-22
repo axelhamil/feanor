@@ -1,9 +1,12 @@
 # Secrets (`secrets`)
 
-Keep a Wi-Fi password, an API token or a user's password hash in your fork, encrypted, and have each machine decrypt its own at boot. A host that adds `secrets` to its features decrypts [sops](https://github.com/getsops/sops) files with [sops-nix](https://github.com/Mic92/sops-nix), using an age key that stays on the machine.
+Keep a Wi-Fi password, an API token or a user's password hash in your fork, encrypted, and have each machine decrypt its own at boot. A host that imports `forge.features.secrets` decrypts [sops](https://github.com/getsops/sops) files with [sops-nix](https://github.com/Mic92/sops-nix), using an age key that stays on the machine.
 
 ```nix
-features = [ "disk" "secrets" ];
+imports = [
+  forge.features.disk
+  forge.features.secrets
+];
 ```
 
 This page creates the keys, writes `.sops.yaml`, encrypts a file, uses a secret from a module, and adds a machine later. Run every command on your workstation from `nix develop` in your fork, which provides `sops` and `age` at the versions the flake pins, unless the step says it runs on the machine.
@@ -79,13 +82,11 @@ The same command edits the file later. The values are encrypted, the key names s
 
 ## Use a secret from a module
 
-Declare the file and each secret in the host's `module` (`modules/hosts/laptop/default.nix`):
+Declare the file and each secret in the host (`modules/hosts/laptop/default.nix`):
 
 ```nix
-module = {
-  sops.defaultSopsFile = ./secrets.yaml;
-  sops.secrets.wifi-password = { };
-};
+sops.defaultSopsFile = ./secrets.yaml;
+sops.secrets.wifi-password = { };
 ```
 
 At activation, sops-nix decrypts each declared secret to `/run/secrets/<name>`, owned by root with mode `0400`. The encrypted file is copied to the Nix store; the decrypted value never is. Point a service at that path, or at `config.sops.secrets.wifi-password.path`.

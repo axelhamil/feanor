@@ -1,14 +1,14 @@
 {
   lib,
   inputs,
-  config,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../../lib/testing { inherit lib inputs config; }) baseCheck;
+  inherit (import ../../../../lib/testing { inherit lib inputs forge; }) baseCheck;
 
-  inherit (config) features;
+  inherit (forge) features;
 
   forkCheck =
     pkgs: name: check:

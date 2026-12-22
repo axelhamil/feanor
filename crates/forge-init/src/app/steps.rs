@@ -11,16 +11,16 @@ use crate::app::key::{self, DeployKey};
 use crate::app::ports::{Environment, Ports};
 use crate::app::questions::Asker;
 use crate::domain::answers::{
-    Answers, EXAMPLE_PERSON, HOSTS_INDEX, PEOPLE_INDEX, PERSON_TEMPLATE, TEMPLATE,
+    Answers, EXAMPLE_PERSON, Example, HOSTS_INDEX, PEOPLE_INDEX, PERSON_TEMPLATE,
 };
 use crate::domain::options::Flags;
 use crate::domain::render::{
-    point_readme, render_host, render_index, render_person, update_kept_example,
+    point_readme, render_host, render_index, render_person, update_example,
 };
 use crate::error::Error;
 
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(600);
-const KEPT_EXAMPLES: [&str; 2] = ["example-server", "example-pi"];
+const KEPT_EXAMPLES: [Example; 2] = [Example::Server, Example::Pi];
 const CHECKOUT: &str = ".";
 
 pub fn init(flags: &Flags, env: &Environment, ports: &mut Ports) -> Result<Exit, Error> {
@@ -87,20 +87,27 @@ fn prepare(
                 source,
             })
     };
-    let host = read(ports, TEMPLATE, "example host")?;
+    read(ports, Example::Desktop.file(), "example host")?;
     let person = read(ports, PERSON_TEMPLATE, "example person")?;
     let hosts_index = read_index(ports, &root, HOSTS_INDEX)?;
     let people_index = read_index(ports, &root, PEOPLE_INDEX)?;
 
-    let answers = Asker::new(ports, &root, env, &host, flags.yes)?.collect(flags)?;
+    let answers = Asker {
+        ports: &mut *ports,
+        root: &root,
+        env,
+        yes: flags.yes,
+    }
+    .collect(flags)?;
     ports.checkpoint()?;
+    let host = read(ports, answers.example.file(), "example host")?;
 
     let sources = Sources {
         host,
         person,
-        hosts_index: render_index(&hosts_index, &dropped_hosts(&answers), &answers.host)
+        hosts_index: render_index(&hosts_index, &dropped_hosts(&answers), &answers.host)?
             .ok_or(Error::IndexInvalid(HOSTS_INDEX))?,
-        people_index: render_index(&people_index, dropped_people(&answers), &answers.login)
+        people_index: render_index(&people_index, dropped_people(&answers), &answers.login)?
             .ok_or(Error::IndexInvalid(PEOPLE_INDEX))?,
     };
     Ok((root, answers, sources))
@@ -192,7 +199,9 @@ impl Fork<'_> {
 
     fn write(&self, ports: &mut Ports, sources: &Sources) -> Result<(), Error> {
         let (target, person) = (self.target(), self.person());
-        let host = render_host(&sources.host, self.answers, &self.key.signer)?;
+        let origin = origin(ports)?;
+        let flake = fork_flake(origin.as_deref(), &self.env.upstream)?;
+        let host = render_host(&sources.host, self.answers, &flake, &self.key.signer)?;
         let you = render_person(&sources.person, self.answers)?;
         self.install(ports, &target, &host)?;
         self.install(ports, &person, &you)?;
@@ -206,9 +215,7 @@ impl Fork<'_> {
 
         let removed = dropped_hosts(self.answers);
         self.remove_examples(ports, &removed)?;
-        let origin = origin(ports)?;
-        let kept_flake = fork_flake(origin.as_deref(), &self.env.upstream)?;
-        self.update_kept_examples(ports, &removed, &kept_flake)?;
+        self.update_kept_examples(ports, &removed, &flake)?;
         self.point_readme(ports)?;
 
         let repository = origin
@@ -287,20 +294,19 @@ impl Fork<'_> {
         &self,
         ports: &Ports,
         removed: &[&str],
-        kept_flake: &str,
+        flake: &str,
     ) -> Result<(), Error> {
         for example in KEPT_EXAMPLES {
-            if removed.contains(&example) || example == self.answers.host {
+            if removed.contains(&example.name()) || example.name() == self.answers.host {
                 continue;
             }
-            let file = format!("modules/hosts/{example}/default.nix");
-            let Some(text) = self.read(ports, &file) else {
+            let file = example.file();
+            let Some(text) = self.read(ports, file) else {
                 continue;
             };
-            let updated =
-                update_kept_example(&text, &self.answers.login, kept_flake, &self.key.signer)?;
-            self.rewrite(ports, &file, &updated)?;
-            git(ports, &["add", "--", &file])?;
+            let updated = update_example(&text, &self.answers.login, flake, &self.key.signer)?;
+            self.rewrite(ports, file, &updated)?;
+            git(ports, &["add", "--", file])?;
         }
         Ok(())
     }
@@ -316,7 +322,13 @@ impl Fork<'_> {
 
     fn next_steps(&self, repository: Option<&str>) -> String {
         let (target, person) = (self.target(), self.person());
-        let Answers { host, login, .. } = self.answers;
+        let Answers {
+            host,
+            login,
+            example,
+            ..
+        } = self.answers;
+        let example = example.name();
         let key_file = self.key.file.display().to_string();
         let quoted = shell_quoted(&key_file);
         let repo =
@@ -327,7 +339,16 @@ impl Fork<'_> {
             text,
             "
 {target} and {person} are ready and staged; the example hosts you did not
-keep are removed. Read them top to bottom: every line you may want is there, commented out.
+keep are removed.
+
+Edit them first: {host} is a copy of {example} with your values.
+  {target}
+                       comment out the imports your machine does not need, its hardware
+                       first, and uncomment the ones it does: every shipped module has a line.
+                       wipe-home (an empty /home at every boot) is off: uncomment it to turn
+                       it on (docs/how-to/wipe-home.md)
+  {person}
+                       your apps, your shell and your SSH keys
 
 Next steps:
   nix develop          installs the pre-push hook
@@ -433,11 +454,11 @@ mod tests {
 
         assert_eq!(
             machine.text("modules/hosts/default.nix").unwrap(),
-            "{\n  imports = [\n    ./box\n  ];\n}\n"
+            "{\n  box = ./box;\n}\n"
         );
         assert_eq!(
             machine.text("modules/users/default.nix").unwrap(),
-            "{\n  imports = [\n    ./bob\n  ];\n}\n"
+            "{\n  bob = ./bob;\n}\n"
         );
         assert!(machine.ran().contains(
             &"git -C . add -- modules/hosts/box/default.nix modules/users/bob/default.nix modules/hosts/default.nix modules/users/default.nix".to_owned()
@@ -447,14 +468,14 @@ mod tests {
     #[test]
     fn an_unreadable_index_stops_before_anything_is_written() {
         let path = |index: &str| std::path::Path::new(ROOT).join(index);
-        let invalid = fork().file(path(PEOPLE_INDEX), "{ imports = [ ./alice ]; }\n");
+        let invalid = fork().file(path(PEOPLE_INDEX), "{ alice = ./alice; }\n");
         let missing = fork();
         missing.remove(&path(HOSTS_INDEX));
 
         for (machine, expected) in [
             (
                 invalid,
-                "forge init: modules/users/default.nix has no `imports = [` list with one folder per line, so init cannot add yours\n",
+                "forge init: modules/users/default.nix is not a set with one `name = ./folder;` per line, so init cannot add yours\n",
             ),
             (
                 missing,

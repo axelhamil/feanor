@@ -1,24 +1,30 @@
 ---
-source: forge/src/init/render.rs
-expression: "render_person(PERSON, &laptop())"
+source: forge-init/src/domain/render.rs
+expression: "render_person(PERSON, &laptop()).unwrap()"
 ---
-# One person, one folder. A host gives them an account with `users.bob`
-# (modules/hosts/example), and `nix run .#init` writes your own person from this file.
+# One person, one file. A host gives them an account by importing `forge.users.bob`.
+{ forge, pkgs, ... }:
+
 {
-  users.bob = {
-    fullName = "Bob \"the\" Builder \${x}";
+  imports = [ forge.apps.zsh.system ];
 
-    email = "bob@example.net";
+  users.users.bob = {
+    isNormalUser = true;
+    description = "Bob \"the\" Builder \${x}";
+    extraGroups = [ "wheel" ];
+    shell = pkgs.zsh;
+    openssh.authorizedKeys.keys = [ ]; # such as "ssh-ed25519 AAAA... bob@laptop"
+  };
 
-    # Public SSH keys allowed to log in as bob.
-    sshKeys = [ ];
-
-    apps = [
-      "zsh" # zsh with suggestions
-      "git" # git, the person's name and email are the author
+  home-manager.users.bob = {
+    imports = [
+      forge.apps.zsh.home # zsh with suggestions
+      forge.apps.git.home # git
     ];
 
-    # Any other file of modules/users/bob may set part of it.
-    # module = { pkgs, ... }: { home.packages = [ pkgs.gimp ]; };
+    programs.git.settings.user = {
+      name = "Bob \"the\" Builder \${x}";
+      email = "bob@example.net";
+    };
   };
 }

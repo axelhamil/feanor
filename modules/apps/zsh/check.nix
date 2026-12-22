@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  config,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs config; }) appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs forge; }) appCheck;
 in
 {
   perSystem = appCheck "zsh" {

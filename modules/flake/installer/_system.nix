@@ -2,7 +2,7 @@
   lib,
   inputs,
   self,
-  config,
+  accountsOf,
 }:
 
 let
@@ -11,7 +11,7 @@ let
   targetLink = "/run/install-host/disk";
 
   isoModule =
-    target: users:
+    target:
     {
       lib,
       pkgs,
@@ -29,7 +29,8 @@ let
           disko = lib.getExe chosenDisk.config.system.build.destroyFormatMount;
           besideWindows = lib.getExe target.config.system.build.installBesideWindows;
           dualBoot = target.options ? dualBoot;
-          inherit targetLink users;
+          inherit targetLink;
+          users = accountsOf target;
           passphraseFile = target.config.disk.passphraseFile;
           luksName = target.config.disko.devices.disk.main.content.partitions.luks.content.name;
         }
@@ -62,14 +63,11 @@ let
     };
 in
 target: modules:
-let
-  host = config.configurations.nixos.${target.config.networking.hostName};
-in
 inputs.nixpkgs.lib.nixosSystem {
   modules = [
     "${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
-    (isoModule target (lib.attrNames host.users))
-    { nixpkgs.hostPlatform = host.system; }
+    (isoModule target)
+    { nixpkgs.hostPlatform = target.config.nixpkgs.hostPlatform.system; }
   ]
   ++ modules;
 }

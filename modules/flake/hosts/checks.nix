@@ -2,11 +2,13 @@
   lib,
   inputs,
   config,
+  hosts,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib { inherit lib; }) moduleArgs;
+  inherit (import ../../../lib { inherit lib; }) hostArgs hostModule;
   inherit (import ../../../lib/testing { inherit lib; }) testRevision diskTest;
   inherit (import ./_queries.nix { inherit lib config; }) hostsOn hasDisk;
 in
@@ -15,7 +17,7 @@ in
     { pkgs, system, ... }:
     {
       checks = lib.concatMapAttrs (
-        name: host:
+        name: _:
         let
           nixos = config.flake.nixosConfigurations.${name}.config;
           tested =
@@ -23,6 +25,7 @@ in
           homeManagerUnits = lib.filter (lib.hasPrefix "home-manager-") (
             lib.attrNames nixos.systemd.services
           );
+          ownTest = hosts.${name} + "/test.py";
           hasSdImage = nixos.system.build ? sdImage;
           waitForUnit = unit: "machine.wait_for_unit(${builtins.toJSON unit})";
 
@@ -30,7 +33,7 @@ in
             { options, ... }:
             {
               imports = [
-                host.module
+                (hostModule forge name hosts.${name})
                 testRevision
               ];
               config = lib.optionalAttrs (options ? disko) { disko.enableConfig = false; };
@@ -55,7 +58,7 @@ in
                 name = "${name}-boots";
                 globalTimeout = 800;
                 node.pkgsReadOnly = false;
-                node.specialArgs = moduleArgs inputs;
+                node.specialArgs = hostArgs inputs forge;
                 nodes.machine = withoutDisko;
                 testScript = lib.concatLines (
                   [ (waitForUnit "multi-user.target") ]
@@ -63,8 +66,8 @@ in
                   ++ [
                     (builtins.readFile ./measure-boot.py)
                     (builtins.readFile ./boot-time.py)
-                    host.testScript
                   ]
+                  ++ lib.optional (lib.pathExists ownTest) (builtins.readFile ownTest)
                 );
               };
             }

@@ -2,14 +2,14 @@
 
 A Raspberry Pi 4 or 5 runs the same modules as any other host: same `base`, users and opt-in modules, plus a board module and the `pi` profile. Board support comes from [nixos-raspberrypi](https://github.com/nvmd/nixos-raspberrypi) (vendor kernel, firmware, `config.txt`, bootloader). The host builds an SD card image.
 
-This page takes a Pi from a host entry to a flashed card, then keeps it up to date without making it compile anything.
+This page takes a Pi from a host file to a flashed card, then keeps it up to date without making it compile anything.
 
 ## Use it
 
-A Pi host is a registry entry like any other, with `system = "aarch64-linux"`, `profile = "pi"`, the hardware `raspberry-pi-5` (or `raspberry-pi-4`), the feature `ssh`, and a user. Give your person an SSH key in `modules/users/<you>/default.nix`: a Pi starts headless, and SSH refuses passwords.
+A Pi host is a module like any other, with `nixpkgs.hostPlatform = "aarch64-linux"`, and imports `forge.profiles.pi`, `forge.hardware.raspberry-pi-5` (or `raspberry-pi-4`), `forge.features.ssh` and a person. `nix run .#init -- --system aarch64-linux` writes one. Give your person an SSH key in `modules/users/<you>/default.nix`: a Pi starts headless, and SSH refuses passwords.
 
 ```nix
-users.<you>.sshKeys = [ "ssh-ed25519 AAAA... you@laptop" ];
+users.users.<you>.openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAA... you@laptop" ];
 ```
 
 A fork without a Pi can delete the `nixos-raspberrypi` input together with `modules/features/hardware/raspberry-pi`, its only reader: the input otherwise fetches its own nixpkgs at every evaluation.

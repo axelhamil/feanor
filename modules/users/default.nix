@@ -1,5 +1,3 @@
 {
-  imports = [
-    ./alice
-  ];
+  alice = ./alice;
 }

@@ -1,93 +1,77 @@
 ---
-source: forge/src/init/render.rs
-expression: "format!(\"{}\\n{}\\n{}\", render_host(HOST, &answers, SIGNER),\nrender_person(PERSON, &answers), point_readme(README, \"rec\", \"in\"))"
+source: forge-init/src/domain/render.rs
+expression: "format!(\"{}\\n{}\\n{}\", render_host(HOST, &answers, \"\", SIGNER).unwrap(),\nrender_person(PERSON, &answers).unwrap(), point_readme(README, \"rec\", \"in\"))"
 ---
-# One machine, one file: `nix run .#init` writes your own host from this file.
+# One machine, one file, named by its line in modules/hosts/default.nix.
+{ inputs, forge, ... }:
+
 {
-  configurations.nixos."rec" = {
-    system = "x86_64-linux";
+  imports = [
+    forge.profiles.desktop # NetworkManager, latest kernel
+    # forge.profiles.laptop # desktop with a power-aware scheduler
 
-    profile = "laptop";
+    forge.features.disk # LUKS and btrfs, `/` wiped at every boot
+    # forge.features.wipe-home # an empty /home at every boot, needs disk (docs/how-to/wipe-home.md)
+    # forge.features.fido2 # a security key logs in and runs sudo
+    forge.features.auto-upgrade # daily, the version CI validated
 
-    features = [
-      "disk" # LUKS and btrfs, `/` wiped at every boot
-      # "secure-boot" # lanzaboote with its own keys
-      # "fido2" # a security key logs in and runs sudo
-      # "wipe-home" # an empty /home at every boot, needs disk
-      # "plymouth" # graphical boot splash
-      # "greetd" # the tuigreet login screen
-      "docker" # rootless Docker
-      # "libvirt" # virtual machines with virt-manager
-      # "nix-ld" # run binaries not built for NixOS
-      # "ssh" # key-only SSH server
-      # "printing" # CUPS with driverless network printers
-      # "auto-upgrade" # daily, the version CI validated
-    ];
+    inputs.nixos-hardware.nixosModules.common-pc-ssd # weekly TRIM
+    forge.hardware.nvidia # NVIDIA GPU with the open kernel module
 
-    hardware = [
-      # "common-pc-ssd" # nixos-hardware: weekly TRIM
-      # "firmware" # redistributable firmware
-      # "audio" # PipeWire
-      # "bluetooth" # Bluetooth, powered on at boot
-      "nvidia" # NVIDIA GPU with the open kernel module
-      # "raspberry-pi-5" # Raspberry Pi 5, aarch64-linux
-      "framework-13-7040-amd"
-    ];
+    # Shell tools usually go in the person's file (modules/users/in).
+    forge.apps.firefox # Firefox with telemetry off
+    # forge.apps.zsh # zsh with suggestions
 
-    apps = [
-      # "hyprland" # Hyprland through uwsm
-      # "waybar" # a top bar
-      # "fuzzel" # an app launcher
-      # "kitty" # a terminal
-      # "mako" # a notification daemon
-      # "lock" # a lock screen
-      # "upgrade-notify" # a notification after an auto-upgrade
-      # "direnv" # per-project dev shells
-      "firefox" # Firefox with telemetry off
-      # "zsh" # zsh with suggestions
-      "vlc"
-    ];
+    forge.users."in"
+  ];
 
-    flake = "/home/in/nixos";
-    # mirrors = [ "https://codeberg.org/in/nixos.git" ]; # other copies of your fork
-    signers = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy"
-    ]; # keys signing deploy/<host>; init writes yours
+  nixpkgs.hostPlatform = "x86_64-linux";
+  system.stateVersion = "26.05";
 
-    timeZone = "Europe/Paris"; # such as "UTC"
-    locale = "fr_FR.UTF-8"; # such as "en_US.UTF-8"
-    keyboard = "fr"; # such as "us"
+  time.timeZone = "Europe/Paris"; # such as "UTC"
+  i18n.defaultLocale = "fr_FR.UTF-8"; # such as "en_US.UTF-8"
+  services.xserver.xkb.layout = "fr"; # such as "us"
+  console.keyMap = "fr"; # such as "us"
 
-    users."in" = {
-      # admin = false; # true by default: may run sudo
-    };
-  };
+  update.flake = "/home/in/nixos";
+  # update.mirrors = [ "https://codeberg.org/in/nixos.git" ]; # other copies of your fork
+  update.signers = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy"
+  ]; # keys signing deploy/<host>; init writes yours
+
+  # users.users."in".extraGroups = [ "libvirtd" ]; # one more group
 }
 
-# One person, one folder. A host gives them an account with `users."in"`
-# (modules/hosts/example), and `nix run .#init` writes your own person from this file.
+# One person, one file. A host gives them an account by importing `forge.users."in"`.
+{ forge, pkgs, ... }:
+
 {
-  users."in" = {
-    fullName = "Bob \"the\" Builder \${x}";
+  imports = [ forge.apps.zsh.system ];
 
-    email = "bob@example.net";
+  users.users."in" = {
+    isNormalUser = true;
+    description = "Bob \"the\" Builder \${x}";
+    extraGroups = [ "wheel" ];
+    shell = pkgs.zsh;
+    openssh.authorizedKeys.keys = [ ]; # such as "ssh-ed25519 AAAA... in@laptop"
+  };
 
-    # Public SSH keys allowed to log in as in.
-    sshKeys = [ ];
-
-    apps = [
-      "zsh" # zsh with suggestions
-      "git" # git, the person's name and email are the author
+  home-manager.users."in" = {
+    imports = [
+      forge.apps.zsh.home # zsh with suggestions
+      forge.apps.git.home # git
     ];
 
-    # Any other file of modules/users/in may set part of it.
-    # module = { pkgs, ... }: { home.packages = [ pkgs.gimp ]; };
+    programs.git.settings.user = {
+      name = "Bob \"the\" Builder \${x}";
+      email = "bob@example.net";
+    };
   };
 }
 
 # A fork
 
-Your [`rec`](modules/hosts/rec/default.nix) host lists every profile, feature, hardware module and app upstream shipped when you ran `nix run .#init`, one line each, commented out when you did not pick it. Read it top to bottom and keep what you like.
+Your [`rec`](modules/hosts/rec/default.nix) host has one line for every profile, feature, hardware module and app upstream shipped when you ran `nix run .#init`, commented out when the example does not use it. Read it top to bottom and keep what you like.
 
 1. Run `nix run .#init`, which:
    - writes your host, [`modules/hosts/rec/default.nix`](modules/hosts/rec/default.nix), from the example host and your person, [`modules/users/in/default.nix`](modules/users/in/default.nix), from the example person;

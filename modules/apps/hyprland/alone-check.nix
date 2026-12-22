@@ -1,29 +1,16 @@
 {
   lib,
   inputs,
-  config,
-  options,
+  forge,
   ...
 }:
 
 let
-  inherit
-    (import ../../../lib/testing {
-      inherit
-        lib
-        inputs
-        config
-        options
-        ;
-    })
-    appMachine
-    ;
+  inherit (import ../../../lib/testing { inherit lib inputs forge; }) hostMachine;
 
-  person = lib.head (lib.attrNames config.users);
+  machineOf = hostMachine "hyprland-alone";
 
-  machineOf = host: appMachine "hyprland-alone" host [ ];
-
-  homeOf = machine: machine.home-manager.users.${person};
+  homeOf = machine: machine.home-manager.users.tester;
 
   bindsOf = machine: builtins.toJSON (homeOf machine).wayland.windowManager.hyprland.settings.bind;
 
@@ -31,19 +18,19 @@ let
 
   hasTerminalWarning = machine: lib.any (lib.hasInfix "no default terminal") (warningsOf machine);
 
-  alone = machineOf { apps = [ "hyprland" ]; };
+  alone = machineOf forge.apps.hyprland;
   silent = machineOf {
-    apps = [ "hyprland" ];
-    module.services.pipewire.enable = false;
+    imports = [ forge.apps.hyprland ];
+    services.pipewire.enable = false;
   };
   desktop = machineOf {
-    apps = [
-      "hyprland"
-      "kitty"
-      "fuzzel"
-      "lock"
+    imports = [
+      forge.apps.hyprland
+      forge.apps.kitty
+      forge.apps.fuzzel
+      forge.apps.lock
+      forge.hardware.audio
     ];
-    hardware = [ "audio" ];
   };
 
   bindsNeeding = machine: {
@@ -66,25 +53,23 @@ let
   );
 in
 {
-  evalChecks = lib.mkIf (config.users != { }) {
-    hyprland-alone = {
-      text = "hyprland works alone, warns without a terminal and binds only the apps and audio it has";
-      expect = {
-        "hyprland alone binds a key to a program it lacks: ${toString (strayBinds alone)}" =
-          strayBinds alone == [ ];
-        "hyprland without PipeWire binds a key to a program it lacks: ${toString (strayBinds silent)}" =
-          strayBinds silent == [ ] && !lib.hasInfix "wpctl" (bindsOf silent);
-        "the terminal key does not go through xdg-terminal-exec" =
-          !lib.hasInfix "kitty" (bindsOf alone) && lib.hasInfix "xdg-terminal-exec" (bindsOf alone);
-        "xdg-terminal-exec is not installed" = (homeOf alone).xdg.terminal-exec.enable;
-        "hyprland alone does not warn that Super+Return opens nothing" = hasTerminalWarning alone;
-        "with fuzzel, lock and audio, hyprland lacks the binds for ${toString missingBinds}" =
-          missingBinds == [ ];
-        "with kitty, hyprland still warns that no terminal is registered" = !hasTerminalWarning desktop;
-        "kitty is not the default terminal of xdg-terminal-exec" =
-          lib.hasInfix "kitty.desktop"
-            (homeOf desktop).xdg.configFile."xdg-terminals.list".text;
-      };
+  evalChecks.hyprland-alone = {
+    text = "hyprland works alone, warns without a terminal and binds only the apps and audio it has";
+    expect = {
+      "hyprland alone binds a key to a program it lacks: ${toString (strayBinds alone)}" =
+        strayBinds alone == [ ];
+      "hyprland without PipeWire binds a key to a program it lacks: ${toString (strayBinds silent)}" =
+        strayBinds silent == [ ] && !lib.hasInfix "wpctl" (bindsOf silent);
+      "the terminal key does not go through xdg-terminal-exec" =
+        !lib.hasInfix "kitty" (bindsOf alone) && lib.hasInfix "xdg-terminal-exec" (bindsOf alone);
+      "xdg-terminal-exec is not installed" = (homeOf alone).xdg.terminal-exec.enable;
+      "hyprland alone does not warn that Super+Return opens nothing" = hasTerminalWarning alone;
+      "with fuzzel, lock and audio, hyprland lacks the binds for ${toString missingBinds}" =
+        missingBinds == [ ];
+      "with kitty, hyprland still warns that no terminal is registered" = !hasTerminalWarning desktop;
+      "kitty is not the default terminal of xdg-terminal-exec" =
+        lib.hasInfix "kitty.desktop"
+          (homeOf desktop).xdg.configFile."xdg-terminals.list".text;
     };
   };
 }

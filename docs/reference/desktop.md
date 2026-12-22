@@ -2,30 +2,45 @@
 
 Two features and a handful of apps turn a host into a graphical machine: a text login screen, a boot splash, and Hyprland with a bar, a launcher, a terminal, notifications and a lock screen.
 
-This page shows how to list them, what each one brings, the keybinds and how to make it look like yours.
+This page shows how to import them, what each one brings, the keybinds and how to make it look like yours.
 
-Each piece is its own module with its tool's own look, and you list every one you want: Hyprland without kitty is `kitty` left out of the list. Another desktop plugs in as a sibling of `hyprland`.
+Each piece is its own module with its tool's own look, and you import every one you want: Hyprland without kitty is the kitty line left out. Another desktop plugs in as a sibling of `hyprland`.
 
 ## Use it
 
-A host turns it on with the `desktop` profile and these lists:
+A host turns it on with the `desktop` profile and these imports:
 
 ```nix
-profile = "desktop";
-hardware = [ "firmware" "audio" "bluetooth" ];
-features = [ "greetd" "plymouth" "printing" ];
-apps = [ "hyprland" "waybar" "fuzzel" "kitty" "mako" "lock" "upgrade-notify" ];
+imports = [
+  forge.profiles.desktop
+
+  forge.features.greetd
+  forge.features.plymouth
+  forge.features.printing
+
+  forge.hardware.firmware
+  forge.hardware.audio
+  forge.hardware.bluetooth
+
+  forge.apps.hyprland
+  forge.apps.waybar
+  forge.apps.fuzzel
+  forge.apps.kitty
+  forge.apps.mako
+  forge.apps.lock
+  forge.apps.upgrade-notify
+];
 ```
 
-`hyprland` brings only what it cannot run without: uwsm, its portal, a polkit agent, fonts, a cursor and its keybinds. Everything else is listed, and fits in when it is there:
+`hyprland` brings only what it cannot run without: uwsm, its portal, a polkit agent, fonts, a cursor and its keybinds. Everything else is an import of its own, and fits in when it is there:
 
 - `greetd` starts Hyprland by default when both are there.
 - `kitty` becomes the terminal of `Super + Return`. Any terminal does, through `xdg-terminal-exec`; with none registered, the build warns that the key opens nothing.
 - The keys of the launcher, the clipboard history and the lock exist only with `fuzzel` and `lock`, the volume keys only with PipeWire on.
-- Named in the host's `apps`, every user of the host gets them. Named in your person's `apps` or in the host's `users.<you>.apps`, only you get their home config, while their NixOS part (Hyprland, fonts, the hyprlock PAM service) is on for the whole machine ([apps.md](apps.md)).
+- Imported by the host, every user of the host gets them. Imported by a person (`.home`, and `.system` when the app has one), only that person gets their home config, while their NixOS part (Hyprland, fonts, the hyprlock PAM service) is on for the whole machine ([apps.md](apps.md)).
 - `plymouth` is independent: import it on any host, with or without a desktop.
 
-The `desktop` profile brings NetworkManager and the performance tuning only ([performance.md](performance.md)): sound, Bluetooth and firmware are listed in `hardware`, printing in `features`.
+The `desktop` profile brings NetworkManager and the performance tuning only ([performance.md](performance.md)): sound, Bluetooth and firmware are hardware modules, printing is a feature.
 
 ## What is in it
 
@@ -50,7 +65,7 @@ The boot splash, with the `bgrt` theme (the firmware logo, a `mkDefault`), a qui
 
 | Keys | Action |
 |---|---|
-| `Super + Return` | terminal, the default of `xdg-terminal-exec` (kitty when listed) |
+| `Super + Return` | terminal, the default of `xdg-terminal-exec` (kitty when it is there) |
 | `Super + D` | launcher, with `fuzzel` |
 | `Super + Q` | close the window |
 | `Super + F` | fullscreen |
@@ -64,11 +79,11 @@ The boot splash, with the `bgrt` theme (the firmware logo, a `mkDefault`), a qui
 | `Print`, `Shift + Print` | screenshot of an area, of the screen, saved to `Screenshots` in the pictures directory (`xdg.userDirs.pictures`, `~/Pictures` by default), kept with `wipe-home`, and copied |
 | media and brightness keys | volume and mute (with PipeWire, which nixpkgs turns on for a graphical session), brightness, player, also on the lock screen; volume and brightness repeat while held |
 
-The keyboard layout comes from the host's `keyboard` field (`services.xserver.xkb`).
+The keyboard layout comes from the host's `services.xserver.xkb.layout`.
 
 ## Make it yours
 
-Every value is a default: set the same option in your person's `module` to change it ([apps.md](apps.md#change-a-default)).
+Every value is a default: set the same option in your person's home-manager config to change it ([apps.md](apps.md#change-a-default)).
 
 ```nix
 programs.kitty.settings.font_size = 12;
@@ -109,7 +124,7 @@ wayland.windowManager.hyprland.settings = {
 
 ## Apps
 
-An app with its config lives in `modules/apps/<name>` and is named in a host's or user's `apps` (any other name resolves to a nixpkgs package). [`modules/apps/firefox`](../../modules/apps/firefox/home.nix) is the example. Telemetry, studies and sponsored content are off and tracking protection is on. Every policy is a default you override, and the profile is persisted with `wipe-home`. Copy it for another browser or app.
+An app with its config lives in `modules/apps/<name>` and is imported by a host or a person. [`modules/apps/firefox`](../../modules/apps/firefox/home.nix) is the example. Telemetry, studies and sponsored content are off and tracking protection is on. Every policy is a default you override, and the profile is persisted with `wipe-home`. Copy it for another browser or app.
 
 ## VM
 

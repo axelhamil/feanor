@@ -1,10 +1,19 @@
 ---
-source: forge/src/init/steps.rs
+source: forge-init/src/app/steps.rs
 expression: outcome.out
 ---
 
 modules/hosts/box/default.nix and modules/users/bob/default.nix are ready and staged; the example hosts you did not
-keep are removed. Read them top to bottom: every line you may want is there, commented out.
+keep are removed.
+
+Edit them first: box is a copy of example with your values.
+  modules/hosts/box/default.nix
+                       comment out the imports your machine does not need, its hardware
+                       first, and uncomment the ones it does: every shipped module has a line.
+                       wipe-home (an empty /home at every boot) is off: uncomment it to turn
+                       it on (docs/how-to/wipe-home.md)
+  modules/users/bob/default.nix
+                       your apps, your shell and your SSH keys
 
 Next steps:
   nix develop          installs the pre-push hook

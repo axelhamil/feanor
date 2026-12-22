@@ -9,7 +9,6 @@
     ./migration-check.nix
     ./namespaces-check.nix
     ./namespaces.nix
-    ./nixos.nix
     ./options.nix
     ./perf-check.nix
     ./specialisations-check.nix

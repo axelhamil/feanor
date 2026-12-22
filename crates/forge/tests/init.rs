@@ -171,19 +171,17 @@ fn assert_lines(fork: &Fork, file: &str, patterns: &[&str]) {
 fn signer(text: &str) -> Option<String> {
     let line = text
         .lines()
-        .skip_while(|line| *line != "    signers = [")
+        .skip_while(|line| *line != "  update.signers = [")
         .nth(1)?;
-    let regex = Regex::new(r#"^      "(ssh-ed25519 [A-Za-z0-9+/]*=* deploy)"$"#).unwrap();
+    let regex = Regex::new(r#"^    "(ssh-ed25519 [A-Za-z0-9+/]*=* deploy)"$"#).unwrap();
     let captures = regex.captures(line).ok()??;
     Some(captures.get(1)?.as_str().to_owned())
 }
 
-const LAPTOP: [&str; 24] = [
+const DESKTOP: [&str; 16] = [
     "--yes",
     "--host",
     "my-box",
-    "--profile",
-    "laptop",
     "--login",
     "bob",
     "--full-name",
@@ -196,46 +194,35 @@ const LAPTOP: [&str; 24] = [
     "fr",
     "--locale",
     "fr_FR.UTF-8",
-    "--features",
-    "disk,docker",
-    "--hardware",
-    "nvidia framework-13-7040-amd",
-    "--apps",
-    "firefox,vlc",
     "--keep-pi",
 ];
 
 #[test]
-fn a_laptop_fork_gets_its_host_person_and_signing_key_and_loses_the_examples() {
+fn a_fork_gets_its_host_person_and_signing_key_and_loses_the_examples() {
     let fork = Fork::new();
-    fork.initialised(&LAPTOP);
+    fork.initialised(&DESKTOP);
 
     let host = "modules/hosts/my-box/default.nix";
     assert_lines(
         &fork,
         host,
         &[
-            r"  configurations\.nixos\.my-box = \{",
-            r#"    system = "x86_64-linux";.*"#,
-            r#"    profile = "laptop";.*"#,
-            r#"    flake = "/home/bob/nixos";"#,
-            r#"    # mirrors = \[ "https://codeberg.org/bob/nixos.git" \]; # .*"#,
-            r#"    timeZone = "Europe/Paris";.*"#,
-            r#"    keyboard = "fr";.*"#,
-            r#"    locale = "fr_FR\.UTF-8";.*"#,
-            r"    users\.bob = \{",
-            r#"      "disk" # .*"#,
-            r#"      "docker" # .*"#,
-            r#"      # "secure-boot" # .*"#,
-            r#"      # "libvirt" # .*"#,
-            r#"      "nvidia" # .*"#,
-            r#"      "framework-13-7040-amd""#,
-            r#"      # "common-pc-ssd" # .*"#,
-            r#"      "firefox" # .*"#,
-            r#"      "vlc""#,
-            r#"      # "hyprland" # .*"#,
-            r#"      # "direnv" # .*"#,
-            r"    signers = \[.*",
+            r#"  nixpkgs\.hostPlatform = "x86_64-linux";.*"#,
+            r"    forge\.profiles\.desktop # .*",
+            r"    # forge\.profiles\.laptop # .*",
+            r"    forge\.features\.disk # .*",
+            r"    forge\.features\.auto-upgrade # .*",
+            r"    # forge\.features\.fido2 # .*",
+            r"    forge\.hardware\.nvidia # .*",
+            r"    forge\.apps\.firefox # .*",
+            r"    forge\.users\.bob",
+            r#"  time\.timeZone = "Europe/Paris";.*"#,
+            r#"  i18n\.defaultLocale = "fr_FR\.UTF-8";.*"#,
+            r#"  services\.xserver\.xkb\.layout = "fr";.*"#,
+            r#"  console\.keyMap = "fr";.*"#,
+            r#"  update\.flake = "/home/bob/nixos";"#,
+            r#"  # update\.mirrors = \[ "https://codeberg.org/bob/nixos.git" \]; # .*"#,
+            r"  update\.signers = \[.*",
         ],
     );
     assert!(
@@ -246,7 +233,7 @@ fn a_laptop_fork_gets_its_host_person_and_signing_key_and_loses_the_examples() {
     assert!(
         fork.read(pi)
             .lines()
-            .any(|line| line == "    users.bob = {")
+            .any(|line| line == "    forge.users.bob")
     );
 
     let person = "modules/users/bob/default.nix";
@@ -254,9 +241,11 @@ fn a_laptop_fork_gets_its_host_person_and_signing_key_and_loses_the_examples() {
         &fork,
         person,
         &[
-            r"  users\.bob = \{",
-            r#"    fullName = "Bob \\"the\\" Builder \\\$\{x\}";.*"#,
-            r#"    email = "bob@example\.net";.*"#,
+            r"  users\.users\.bob = \{",
+            r"  home-manager\.users\.bob = \{",
+            r#"    description = "Bob \\"the\\" Builder \\\$\{x\}";.*"#,
+            r#"      name = "Bob \\"the\\" Builder \\\$\{x\}";.*"#,
+            r#"      email = "bob@example\.net";.*"#,
         ],
     );
     assert!(!fork.read(person).contains("alice"));
@@ -298,7 +287,7 @@ fn a_laptop_fork_gets_its_host_person_and_signing_key_and_loses_the_examples() {
 #[test]
 fn the_private_key_stays_outside_the_fork_readable_by_its_owner_and_matches_the_signers() {
     let fork = Fork::new();
-    let printed = fork.initialised(&LAPTOP);
+    let printed = fork.initialised(&DESKTOP);
 
     let signing_key = signer(&fork.read("modules/hosts/my-box/default.nix"))
         .expect("the host holds no deploy signing key");
@@ -396,8 +385,8 @@ fn refused_answers_leave_the_checkout_untouched() {
         ],
     );
     fork.refuses(
-        "--features: unknown feature \"nope\"; known: disk secure-boot fido2",
-        &with(&["--host", "box", "--login", "bob", "--features", "disk,nope"]),
+        "--example: the example is one of: example example-server example-pi",
+        &with(&["--host", "box", "--login", "bob", "--example", "nope"]),
     );
     fs::create_dir_all(fork.root.join("modules/users/carol")).unwrap();
     fork.refuses(
@@ -456,10 +445,10 @@ fn outside_a_git_checkout_init_says_where_to_run_it() {
 }
 
 #[test]
-fn an_aarch64_fork_defaults_to_the_pi_profile_and_gets_a_key_of_its_own() {
-    let laptop = Fork::new();
-    laptop.initialised(&LAPTOP);
-    let laptop_key = signer(&laptop.read("modules/hosts/my-box/default.nix"));
+fn an_aarch64_fork_copies_the_pi_and_gets_a_key_of_its_own() {
+    let desktop = Fork::new();
+    desktop.initialised(&DESKTOP);
+    let desktop_key = signer(&desktop.read("modules/hosts/my-box/default.nix"));
 
     let fork = Fork::new();
     fork.initialised(&[
@@ -478,24 +467,23 @@ fn an_aarch64_fork_defaults_to_the_pi_profile_and_gets_a_key_of_its_own() {
 
     let host = "modules/hosts/pi-box/default.nix";
     let key = signer(&fork.read(host));
-    assert!(key.is_some() && key != laptop_key);
+    assert!(key.is_some() && key != desktop_key);
     assert_lines(
         &fork,
         host,
         &[
-            r#"    system = "aarch64-linux";.*"#,
-            r#"    profile = "pi";.*"#,
-            r#"      "ssh" # .*"#,
-            r#"      # "disk" # .*"#,
-            r#"      "raspberry-pi-5" # .*"#,
-            r#"      # "firefox" # .*"#,
-            r#"      # "hyprland" # .*"#,
+            r#"  nixpkgs\.hostPlatform = "aarch64-linux";.*"#,
+            r"    forge\.profiles\.pi # .*",
+            r"    forge\.hardware\.raspberry-pi-5 # .*",
+            r"    forge\.users\.bob",
+            r#"  time\.timeZone = ".+";.*"#,
+            r#"  # update\.flake = "github:bob/nixos";"#,
         ],
     );
     assert_lines(
         &fork,
         "modules/users/bob/default.nix",
-        &[r#"    # email = "bob@example\.org";.*"#],
+        &[r#"      # email = "bob@example\.org";.*"#],
     );
     assert!(!fork.exists("modules/hosts/example-pi"));
 }
@@ -519,29 +507,25 @@ fn nix_keywords_are_quoted_and_the_readme_points_at_the_new_host_and_person() {
         &fork,
         "modules/hosts/rec/default.nix",
         &[
-            r#"  configurations\.nixos\."rec" = \{"#,
-            r#"    users\."in" = \{"#,
-            r#"      "hyprland" # .*"#,
-            r#"      "kitty" # .*"#,
-            r#"      "lock" # .*"#,
-            r#"      "direnv" # .*"#,
-            r#"      "nix-ld" # .*"#,
-            r#"      "greetd" # .*"#,
-            r#"      "printing" # .*"#,
-            r#"      "firmware" # .*"#,
-            r#"      "audio" # .*"#,
-            r#"      "bluetooth" # .*"#,
+            r#"    forge\.users\."in""#,
+            r#"  # users\.users\."in"\.extraGroups = .*"#,
         ],
     );
     assert_lines(
         &fork,
         "modules/users/in/default.nix",
         &[
-            r#"      "zsh" # .*"#,
-            r#"  users\."in" = \{"#,
-            r#".* an account with .users\."in".*"#,
+            r#"  users\.users\."in" = \{"#,
+            r#"  home-manager\.users\."in" = \{"#,
+            r#".* by importing .forge\.users\."in".*"#,
         ],
     );
+    assert_lines(
+        &fork,
+        "modules/hosts/default.nix",
+        &[r#"  "rec" = \./rec;"#],
+    );
+    assert_lines(&fork, "modules/users/default.nix", &[r#"  "in" = \./in;"#]);
     let readme = fork.read("README.md");
     assert!(readme.contains("Your [`rec`](modules/hosts/rec/default.nix) host"));
     assert!(readme.contains("[`modules/users/in/default.nix`](modules/users/in/default.nix)"));
@@ -566,15 +550,56 @@ fn keeping_alice_keeps_her_account_on_the_kept_server() {
     assert_lines(
         &fork,
         "modules/users/alice/default.nix",
-        &[r#"    fullName = "Alice Fork";.*"#],
+        &[r#"    description = "Alice Fork";.*"#],
     );
     assert_lines(
         &fork,
         "modules/hosts/example-server/default.nix",
         &[
-            r"    users\.alice = \{",
-            r#"      # "auto-upgrade" # .*"#,
-            r#"    # flake = "github:alice/nixos";"#,
+            r"    forge\.users\.alice",
+            r"    # forge\.features\.auto-upgrade # .*",
+            r#"  # update\.flake = "github:alice/nixos";"#,
+        ],
+    );
+}
+
+#[test]
+fn a_server_copy_follows_the_fork_like_a_kept_example() {
+    let args = [
+        "--yes",
+        "--host",
+        "box",
+        "--example",
+        "example-server",
+        "--login",
+        "bob",
+        "--full-name",
+        "Bob",
+        "--email",
+        "",
+    ];
+    let host = "modules/hosts/box/default.nix";
+
+    let alone = Fork::new();
+    alone.initialised(&args);
+    assert_lines(
+        &alone,
+        host,
+        &[
+            r"    forge\.profiles\.server # .*",
+            r"    # forge\.features\.auto-upgrade # .*",
+            r#"  # update\.flake = "github:bob/nixos";"#,
+        ],
+    );
+
+    let published = Fork::with_origin("git@github.com:bob/my-nixos.git");
+    published.initialised(&args);
+    assert_lines(
+        &published,
+        host,
+        &[
+            r"    forge\.features\.auto-upgrade # .*",
+            r#"  update\.flake = "github:bob/my-nixos";"#,
         ],
     );
 }
@@ -607,14 +632,14 @@ fn a_github_fork_becomes_the_flake_of_the_kept_examples() {
         &fork,
         SERVER,
         &[
-            r#"      "auto-upgrade" # .*"#,
-            r#"    flake = "github:bob/my-nixos";"#,
+            r"    forge\.features\.auto-upgrade # .*",
+            r#"  update\.flake = "github:bob/my-nixos";"#,
         ],
     );
     assert_lines(
         &fork,
         "modules/hosts/example-pi/default.nix",
-        &[r#"    # flake = "github:bob/my-nixos";"#],
+        &[r#"  # update\.flake = "github:bob/my-nixos";"#],
     );
 }
 
@@ -626,8 +651,8 @@ fn another_https_forge_is_a_git_flake() {
         &fork,
         SERVER,
         &[
-            r#"      "auto-upgrade" # .*"#,
-            r#"    flake = "git\+https://git\.example\.org/bob/nixos\.git";"#,
+            r"    forge\.features\.auto-upgrade # .*",
+            r#"  update\.flake = "git\+https://git\.example\.org/bob/nixos\.git";"#,
         ],
     );
 }
@@ -640,8 +665,8 @@ fn a_clone_of_upstream_comments_out_the_flake_and_auto_upgrade() {
         &fork,
         SERVER,
         &[
-            r#"      # "auto-upgrade" # .*"#,
-            r#"    # flake = "github:alice/nixos";"#,
+            r"    # forge\.features\.auto-upgrade # .*",
+            r#"  # update\.flake = "github:bob/nixos";"#,
         ],
     );
 }
@@ -672,7 +697,7 @@ fn the_repo_of_a_github_fork_is_named_in_the_secret_command() {
 fn a_checkout_whose_path_is_not_utf8_is_initialised() {
     let fork = Fork::named(OsStr::from_bytes(b"fork-\xff"));
 
-    fork.initialised(&LAPTOP);
+    fork.initialised(&DESKTOP);
 
     assert!(fork.exists("modules/hosts/my-box/default.nix"));
     assert!(
@@ -686,7 +711,7 @@ fn a_failure_after_the_key_exists_keeps_it_and_says_where_once() {
     let fork = Fork::new();
     fs::write(fork.root.join(".git/index.lock"), "").unwrap();
 
-    let output = fork.init(&LAPTOP);
+    let output = fork.init(&DESKTOP);
 
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
@@ -708,7 +733,7 @@ fn a_failure_after_the_key_exists_keeps_it_and_says_where_once() {
 fn interactive_answers_are_asked_in_order_and_a_wrong_one_is_asked_again() {
     let fork = Fork::new();
     let typed = [
-        "-bad", "box", "", "", "bob", "Bob", "", "UTC", "", "", "disk", "", "", "n", "y",
+        "-bad", "box", "", "", "bob", "Bob", "", "UTC", "", "", "n", "y",
     ];
 
     let mut child = fork
@@ -734,29 +759,19 @@ fn interactive_answers_are_asked_in_order_and_a_wrong_one_is_asked_again() {
         stderr.contains("  a host name has 1 to 63 letters"),
         "{stderr}"
     );
-    assert!(
-        stderr.contains("Features (each one is described in modules/hosts/example/default.nix):")
-    );
-    assert!(
-        stderr.contains("  [x] disk           LUKS and btrfs"),
-        "{stderr}"
-    );
     assert_lines(
         &fork,
         "modules/hosts/box/default.nix",
         &[
-            r#"    profile = "desktop";.*"#,
-            r#"    timeZone = "UTC";.*"#,
-            r#"    keyboard = "us";.*"#,
-            r#"      "disk" # .*"#,
-            r#"      # "secure-boot" # .*"#,
-            r#"      "hyprland" # .*"#,
+            r"    forge\.profiles\.desktop # .*",
+            r#"  time\.timeZone = "UTC";.*"#,
+            r#"  console\.keyMap = "us";.*"#,
         ],
     );
     assert_lines(
         &fork,
         "modules/users/bob/default.nix",
-        &[r#"    # email = "bob@example\.org";.*"#],
+        &[r#"      # email = "bob@example\.org";.*"#],
     );
     assert!(fork.exists("modules/hosts/example-pi"));
     assert!(!fork.exists("modules/hosts/example-server"));
@@ -771,7 +786,7 @@ fn input_that_ends_before_an_answer_names_the_flag_to_pass() {
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
-        "forge init: no answer for System (x86_64-linux aarch64-linux): pass --system, or --yes for the defaults\n"
+        "forge init: no answer for Example to copy (example example-server example-pi): pass --example, or --yes for the defaults\n"
     );
     assert_eq!(fork.status(), Vec::<String>::new());
 }

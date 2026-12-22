@@ -214,7 +214,7 @@ fn finish(
     let host = session.config.host_name.clone();
     session.title(&format!("{host} is installed on {disk}."));
     if report_saved {
-        session.print("Its hardware report is in /persist/facter.json: copy it next to the host file, git add it and add facter = ./facter.json; to the host.\n");
+        session.print("Its hardware report is in /persist/facter.json: copy it next to the host file, git add it and add hardware.facter.reportPath = ./facter.json; to the host.\n");
     }
     if !options.reboot {
         return Ok(());
@@ -665,7 +665,7 @@ mod tests {
         );
 
         assert_eq!(outcome.code, 1);
-        assert!(outcome.printed.contains("forge install: example does not import the dual-boot feature, so Windows would be missing from its boot menu. Add \"dual-boot\" to its features, rebuild the installer, then run again.\n"));
+        assert!(outcome.printed.contains("forge install: example does not import the dual-boot feature, so Windows would be missing from its boot menu. Add forge.features.dual-boot to its imports, rebuild the installer, then run again.\n"));
     }
 
     #[test]

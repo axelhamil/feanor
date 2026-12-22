@@ -25,7 +25,7 @@ in
       example = {
         alice = [ ":owBYz...,pSJ7...,es256,+presence" ];
       };
-      description = "Security keys that log each user in and run `sudo` without a password, as printed by `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge`. The registry fills it from each person's `u2fKeys`.";
+      description = "Security keys that log each user in and run `sudo` without a password, as printed by `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge`. Filled from the `users.users.<name>.u2fKeys` of each account.";
     };
 
     unlockLuks = mkOption {
@@ -44,6 +44,8 @@ in
   };
 
   config = {
+    fido2.u2fKeys = lib.mapAttrs (_: user: user.u2fKeys) config.users.users;
+
     security.pam.u2f = {
       enable = true;
       control = lib.mkDefault "sufficient";

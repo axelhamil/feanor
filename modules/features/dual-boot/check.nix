@@ -1,18 +1,18 @@
 {
   lib,
   inputs,
-  config,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs config; })
+  inherit (import ../../../lib/testing { inherit lib inputs forge; })
     testRevision
     secureMachineScript
     diskTest
     layerMachine
     ;
-  inherit (config) features;
+  inherit (forge) features;
 
   dualBootTest =
     case: secure:

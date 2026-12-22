@@ -55,19 +55,16 @@ fresh_fork "$TMPDIR/first"
 cd "$TMPDIR/first"
 init --yes \
   --host my-box \
-  --profile laptop \
   --login bob \
   --full-name "Bob \"the\" Builder \${x}" \
   --email bob@example.net \
-  --features disk,docker \
-  --hardware 'nvidia framework-13-7040-amd' \
-  --apps firefox,vlc \
   --keep-pi >"$TMPDIR/init.out"
 parses_and_is_formatted modules/hosts/my-box/default.nix modules/users/bob/default.nix modules/hosts/example-pi/default.nix
 key_command=$(grep -E '^  gh secret set DEPLOY_SIGNING_KEY --env deploy < [^ ]+ && shred -u [^ ]+$' "$TMPDIR/init.out") || fail "init does not print the command storing the private key: $(cat "$TMPDIR/init.out")"
 key_file=${key_command##* }
 public_key=$(ssh-keygen -y -f "$key_file" | cut -d' ' -f1,2) || fail "init printed no readable key file: $key_file"
-grep -qxF "      \"$public_key deploy\"" modules/hosts/my-box/default.nix || fail "the signers of my-box do not hold the public key of $key_file"
+grep -qxF "    \"$public_key deploy\"" modules/hosts/my-box/default.nix || fail "the signers of my-box do not hold the public key of $key_file"
+grep -q "^    # forge\.features\.wipe-home " modules/hosts/my-box/default.nix || fail "my-box does not leave wipe-home commented out"
 fork_evaluates '["example-pi","my-box"]'
 
 fresh_fork "$TMPDIR/second"
@@ -101,25 +98,24 @@ docs_pass
 
 fresh_fork "$TMPDIR/sixth"
 cd "$TMPDIR/sixth"
-init --yes --host typo --profile server --login dan --full-name Dan --email "" --apps nope-not-a-package >/dev/null
-fork_fails 'configurations.nixos.typo.apps: unknown name "nope-not-a-package"'
-git reset -q --hard
-git clean -q -fd
-init --yes --host typo --profile server --login dan --full-name Dan --email "" >/dev/null
+init --yes --host typo --example example-server --login dan --full-name Dan --email "" >/dev/null
+host_file=modules/hosts/typo/default.nix
 person_file=modules/users/dan/default.nix
 fork_evaluates '["typo"]'
 
-sed -i 's/^    fullName = .*/    fullName = 3;/' "$person_file"
-fork_fails "is not of type"
-git checkout -q -- "$person_file"
+breaks() {
+  local file=$1 edit=$2 expected=$3
+  sed -i "$edit" "$file"
+  ! git diff --quiet -- "$file" || fail "the edit $edit changes nothing in $file"
+  fork_fails "$expected"
+  git checkout -q -- "$file"
+}
 
-sed -i 's/^    apps = \[$/    apps = [ "nope-not-a-package"/' "$person_file"
-fork_fails 'users.dan.apps (modules/users/dan): unknown name "nope-not-a-package"'
-git checkout -q -- "$person_file"
-
-sed -i 's/^    # module = .*/    module.programs.no-such-program.enable = true;/' "$person_file"
-fork_fails "no-such-program' does not exist"
-git checkout -q -- "$person_file"
+breaks "$host_file" 's/^    forge\.features\.disk .*/    forge.features.no-such-feature/' "attribute 'no-such-feature' missing"
+breaks "$host_file" 's/^    forge\.users\.dan$/    forge.users.nobody/' "attribute 'nobody' missing"
+breaks "$person_file" 's/^    description = .*/    description = 3;/' "is not of type"
+breaks "$person_file" 's/^      forge\.apps\.bat\.home .*/      forge.apps.no-such-app.home/' "attribute 'no-such-app' missing"
+breaks "$person_file" 's/^    home\.packages = .*/    programs.no-such-program.enable = true;\n&/' "no-such-program' does not exist"
 fork_evaluates '["typo"]'
 
 echo "init-test: all assertions passed"

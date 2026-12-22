@@ -3,15 +3,15 @@
 From a host file to a real machine that boots, unlocks itself with the TPM2 and rolls back a bad upgrade on its own. Upstream is developed and tested in VMs. This page is the path for your fork when you install it on real hardware.
 
 > [!WARNING]
-> A host that lists `disk` in `features` gets the encrypted layout below, and **the install erases the whole disk it is given**. Read every step before running one.
+> A host that imports `forge.features.disk` gets the encrypted layout below, and **the install erases the whole disk it is given**. Read every step before running one.
 
 You need:
 
-- your fork, with a host that lists `disk` in its `features` (and `secure-boot` for Secure Boot and the TPM2);
+- your fork, with a host that imports `forge.features.disk` (and `secure-boot` for Secure Boot and the TPM2);
 - a USB stick, which writing the ISO erases;
 - a machine that boots in UEFI mode.
 
-The registry (your host entries) never names the disk: you pick it during the install. `disk.device` defaults to `/dev/null/no-disk-chosen`, a path that can never exist. So a command run without a device fails instead of erasing a disk. The installed system mounts its partitions by label (`/dev/disk/by-partlabel/disk-main-ESP`, `disk-main-luks`), so the same build fits any disk.
+Your host never names the disk: you pick it during the install. `disk.device` defaults to `/dev/null/no-disk-chosen`, a path that can never exist. So a command run without a device fails instead of erasing a disk. The installed system mounts its partitions by label (`/dev/disk/by-partlabel/disk-main-ESP`, `disk-main-luks`), so the same build fits any disk.
 
 This tutorial uses the installer ISO. To install over SSH with nixos-anywhere, or by hand with disko-install, see [Install without the ISO](../how-to/install-without-iso.md).
 
@@ -93,7 +93,7 @@ forge install --disk /dev/nvme0n1 --passphrase-file ./passphrase --password-file
 
 The prebuilt system boots on common hardware: SATA, NVMe and USB disks are in the default initrd. A machine that needs more, such as an unusual disk controller, needs two things:
 
-- the matching kernel modules in its host `module` (`boot.initrd.availableKernelModules`);
+- the matching kernel modules in the host (`boot.initrd.availableKernelModules`);
 - a new ISO.
 
 A host that imports `secrets` needs its age key before the first boot. Install it [with disko-install](../how-to/install-without-iso.md#by-hand-with-disko-install), or create the key on the installed machine and rebuild ([services.md](../reference/services.md#secrets-secrets-opt-in)).
@@ -146,7 +146,7 @@ On a host without `secure-boot`, nothing is enrolled automatically. Run the same
 The installer saved a [nixos-facter](https://github.com/nix-community/nixos-facter) report of the machine in `/persist/facter.json`. Copy it next to your host file in your fork, `git add` it and name it in the host:
 
 ```nix
-facter = ./facter.json;
+hardware.facter.reportPath = ./facter.json;
 ```
 
 nixpkgs' facter module then turns on the initrd kernel modules, graphics, network, Bluetooth and virtualisation support that machine needs. Rebuild with `nh os switch` (or `nixos-rebuild switch`).

@@ -1,25 +1,14 @@
 {
   lib,
   inputs ? throw "lib/testing: this helper needs the argument inputs",
-  config ? throw "lib/testing: this helper needs the argument config, the flake-parts config",
-  options ? throw "lib/testing: this helper needs the argument options, the flake-parts options",
+  forge ? throw "lib/testing: this helper needs the argument forge, the modules of modules/default.nix",
 }:
 
 {
-  inherit
-    (import ./app-machine.nix {
-      inherit
-        lib
-        inputs
-        config
-        options
-        ;
-    })
-    appMachine
-    ;
   inherit (import ./base-flake.nix { inherit inputs; }) baseFlake;
-  inherit (import ./layer-machine.nix { inherit lib inputs config; }) layerMachine;
-  inherit (import ./module-check.nix { inherit lib inputs config; })
+  inherit (import ./host-machine.nix { inherit lib inputs forge; }) hostMachine;
+  inherit (import ./layer-machine.nix { inherit lib inputs forge; }) layerMachine;
+  inherit (import ./module-check.nix { inherit lib inputs forge; })
     moduleCheck
     baseCheck
     featureCheck
@@ -27,7 +16,6 @@
     appCheck
     ;
   inherit (import ./pins.nix { inherit lib; }) testRevision testStateVersion;
-  inherit (import ./registry-host.nix { inherit lib options; }) registryHost;
   inherit (import ./test-machine.nix { inherit lib; })
     qemuBinary
     testMachineScript

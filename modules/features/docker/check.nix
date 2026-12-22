@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  config,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs config; }) featureCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs forge; }) featureCheck;
 in
 {
   perSystem = featureCheck "docker" {

@@ -1,119 +1,114 @@
-# A headless server, read top to bottom: uncomment a line to turn something on, comment it
-# out to turn it off. Every field is described in docs/reference/options.md; the commented desktop
-# host in modules/hosts/example shows the same fields for a workstation.
+# A headless server: a plain NixOS module, read top to bottom. Uncomment a line to turn something
+# on, comment it out to turn it off. Its name is its line in modules/hosts/default.nix.
+{ forge, ... }:
+
 {
-  configurations.nixos.example-server = {
-    # Platform: "x86_64-linux" for a PC, "aarch64-linux" for a Raspberry Pi (docs/how-to/raspberry-pi.md).
-    system = "x86_64-linux";
+  imports = [
+    # Role of the machine: keep one line.
+    # forge.profiles.desktop # NetworkManager, latest kernel, responsive scheduler (docs/reference/performance.md)
+    # forge.profiles.laptop # desktop with a power-aware scheduler (docs/reference/performance.md)
+    forge.profiles.server # headless, tuned (docs/reference/performance.md)
+    # forge.profiles.pi # server tuned for a Raspberry Pi, with a hardware watchdog and a small journal (docs/reference/performance.md)
 
-    # NixOS release the machine was first installed with. Set it once, never change it.
-    stateVersion = "26.05";
+    # What the machine does.
+    forge.features.disk # LUKS and btrfs, `/` wiped at every boot, hourly snapshots; the disk is picked at install (docs/tutorials/install.md)
+    # forge.features.secure-boot # lanzaboote with its own keys enrolled at first boot, then the TPM2 unlocks the disk (docs/tutorials/install.md)
+    # forge.features.fido2 # a security key logs in and runs sudo without a password and, once enrolled, unlocks the disk (docs/how-to/fido2.md)
+    forge.features.wipe-home # an empty /home at every boot, needs disk (docs/how-to/wipe-home.md)
+    # forge.features.hibernate # hibernation to an encrypted swap file, suspend-then-hibernate on lid close; needs disk (docs/how-to/hibernate.md)
+    # forge.features.dual-boot # Windows in the boot menu, Secure Boot kept, its disk read-only, needs disk (docs/how-to/dual-boot.md)
+    # forge.features.plymouth # graphical boot splash, quiet boot and the passphrase prompt on it (docs/reference/desktop.md)
+    # forge.features.greetd # the tuigreet login screen, which starts Hyprland by default when `forge.apps.hyprland` is imported (docs/reference/desktop.md)
+    # forge.features.docker # rootless Docker, with a weekly prune of what is unused (docs/reference/dev.md)
+    # forge.features.libvirt # virtual machines with virt-manager, a virtual TPM and USB redirection (docs/reference/dev.md)
+    # forge.features.nix-ld # run binaries not built for NixOS, and AppImages (docs/reference/dev.md)
+    forge.features.ssh # key-only SSH server, no root login, its host key kept (docs/reference/services.md)
+    # forge.features.printing # CUPS with driverless network printers found through Avahi (docs/reference/services.md)
+    # forge.features.secrets # sops-nix secrets, decrypted with an age key kept in /persist (docs/reference/services.md)
+    forge.features.auto-upgrade # daily, the version CI validated: applied at next boot, rolled back if it does not start (docs/explanation/updates.md)
 
-    # Role of the machine (docs/reference/performance.md): "desktop" (NetworkManager, latest kernel,
-    # responsive scheduler), "laptop" (desktop with a power-aware scheduler), "server" (headless,
-    # tuned) or "pi" (server tuned for a Raspberry Pi).
-    profile = "server";
+    # Hardware: a module of this repository, or any profile of nixos-hardware
+    # (https://github.com/NixOS/nixos-hardware), such as `common-cpu-amd`.
+    # inputs.nixos-hardware.nixosModules.common-pc-ssd # weekly TRIM
+    forge.hardware.firmware # redistributable firmware, CPU microcode and fwupd
+    # forge.hardware.audio # PipeWire with ALSA and PulseAudio support, and realtime scheduling
+    # forge.hardware.bluetooth # Bluetooth, powered on at boot, paired devices kept
+    # forge.hardware.nvidia # NVIDIA GPU with the open kernel module and power management
+    # forge.hardware.amd-gpu # AMD GPU, loaded early in the initrd
+    # forge.hardware.intel-gpu # Intel GPU with video decoding, for an Intel GPU that drives the screens
+    # forge.hardware.raspberry-pi-4 # Raspberry Pi 4, aarch64-linux (docs/how-to/raspberry-pi.md)
+    # forge.hardware.raspberry-pi-5 # Raspberry Pi 5, aarch64-linux (docs/how-to/raspberry-pi.md)
 
-    # What the machine turns on, by name. An unknown name stops the build with the known ones.
-    features = [
-      "disk" # LUKS and btrfs, `/` wiped at every boot, hourly snapshots; the disk is picked at install (docs/tutorials/install.md)
-      # "secure-boot" # lanzaboote with its own keys enrolled at first boot, then the TPM2 unlocks the disk (docs/tutorials/install.md)
-      # "fido2" # a security key logs in and runs sudo without a password and, once enrolled, unlocks the disk (docs/how-to/fido2.md)
-      "wipe-home" # an empty /home at every boot, needs disk (docs/how-to/wipe-home.md)
-      # "hibernate" # hibernation to an encrypted swap file, suspend-then-hibernate on lid close; needs disk (docs/how-to/hibernate.md)
-      # "dual-boot" # Windows in the boot menu, Secure Boot kept, its disk read-only, needs disk (docs/how-to/dual-boot.md)
-      # "plymouth" # graphical boot splash, quiet boot and the passphrase prompt on it (docs/reference/desktop.md)
-      # "greetd" # the tuigreet login screen, which starts Hyprland by default when `hyprland` is listed (docs/reference/desktop.md)
-      # "docker" # rootless Docker, with a weekly prune of what is unused (docs/reference/dev.md)
-      # "libvirt" # virtual machines with virt-manager, a virtual TPM and USB redirection (docs/reference/dev.md)
-      # "nix-ld" # run binaries not built for NixOS, and AppImages (docs/reference/dev.md)
-      "ssh" # key-only SSH server, no root login, its host key kept (docs/reference/services.md)
-      # "printing" # CUPS with driverless network printers found through Avahi (docs/reference/services.md)
-      # "secrets" # sops-nix secrets, decrypted with an age key kept in /persist (docs/reference/services.md)
-      "auto-upgrade" # daily, the version CI validated: applied at next boot, rolled back if it does not start (docs/explanation/updates.md)
-    ];
+    # Apps for every user, each with its config. An app stands alone and brings no other: import
+    # every one you want. Shell tools usually go in the person's file (modules/users/alice).
+    # forge.apps.firefox # Firefox with telemetry off, profile kept (docs/reference/desktop.md)
+    # forge.apps.upgrade-notify # a desktop notification saying what the last auto-upgrade changed (docs/explanation/updates.md)
+    # forge.apps.hyprland # Hyprland through uwsm, with a polkit agent, a Nerd Font and binds for the apps below (docs/reference/desktop.md)
+    # forge.apps.waybar # a top bar: workspaces, clock, tray, volume, network, battery (docs/reference/desktop.md)
+    # forge.apps.fuzzel # an app launcher on Super+D, and the clipboard history on Super+C (docs/reference/desktop.md)
+    # forge.apps.kitty # a terminal, the default one of Super+Return (docs/reference/desktop.md)
+    # forge.apps.mako # a notification daemon (docs/reference/desktop.md)
+    # forge.apps.lock # hyprlock and hypridle: a lock screen on Super+L and after 5 minutes idle (docs/reference/desktop.md)
+    # forge.apps.direnv # per-project dev shells with nix-direnv (docs/reference/dev.md)
+    # forge.apps.zsh # zsh with suggestions, syntax highlighting and a shared history (docs/reference/apps.md)
+    # forge.apps.starship # the starship prompt in plain-text symbols (docs/reference/apps.md)
+    # forge.apps.git # git with the settings git's own developers use (docs/reference/apps.md)
+    # forge.apps.delta # delta, a pager for git diffs and blame (docs/reference/apps.md)
+    # forge.apps.neovim # neovim as $EDITOR, with the compiler, tree-sitter, ripgrep and fd most configs expect (docs/reference/apps.md)
+    # forge.apps.fzf # fuzzy finder on Ctrl+T, Ctrl+R, Alt+C, listed by fd so .gitignore is respected (docs/reference/apps.md)
+    # forge.apps.zoxide # `z` jumps to a directory you visited (docs/reference/apps.md)
+    # forge.apps.eza # file listings with git status, as ll, la, lt (docs/reference/apps.md)
+    # forge.apps.bat # bat, a `cat` with syntax highlighting (docs/reference/apps.md)
+    # forge.apps.btop # a resource monitor (docs/reference/apps.md)
+    # forge.apps.stow # links your dotfiles repository, ~/dotfiles by default, into your home at each switch (docs/reference/apps.md)
+    forge.apps.nix-index # nix-locate finds the package of a file, and `, <command>` runs a command without installing it (docs/reference/dev.md)
+    # forge.apps.gh # the GitHub CLI, its login kept with wipe-home (docs/reference/apps.md)
+    # forge.apps.steam # Steam with Proton-GE and protontricks, its library kept (docs/how-to/specialisations.md)
+    # forge.apps.gamemode # Feral GameMode, for games started with `gamemoderun` (docs/how-to/specialisations.md)
+    # forge.apps.mangohud # an FPS and frame time overlay, Shift+F2 logs a run (docs/how-to/specialisations.md)
 
-    # Hardware: a module of the starter, or any nixos-hardware profile by name
-    # (https://github.com/NixOS/nixos-hardware), such as "common-cpu-amd".
-    hardware = [
-      # "common-pc-ssd" # nixos-hardware: weekly TRIM
-      "firmware" # redistributable firmware, CPU microcode and fwupd
-      # "audio" # PipeWire with ALSA and PulseAudio support, and realtime scheduling
-      # "bluetooth" # Bluetooth, powered on at boot, paired devices kept
-      # "nvidia" # NVIDIA GPU with the open kernel module and power management
-      # "amd-gpu" # AMD GPU, loaded early in the initrd
-      # "intel-gpu" # Intel GPU with video decoding, for an Intel GPU that drives the screens
-      # "raspberry-pi-4" # Raspberry Pi 4, aarch64-linux (docs/how-to/raspberry-pi.md)
-      # "raspberry-pi-5" # Raspberry Pi 5, aarch64-linux (docs/how-to/raspberry-pi.md)
-    ];
+    # Accounts, one line per person of modules/users: name, keys, shell, apps and own config.
+    # The VM logs in with the password "test"; the installer asks for the real one.
+    forge.users.alice
+  ];
 
-    # Hardware report saved by the installer in /persist/facter.json: copy it next to this
-    # file and uncomment, nixpkgs then loads the drivers that machine needs (docs/tutorials/install.md).
-    # facter = ./facter.json;
+  # Platform: "x86_64-linux" for a PC, "aarch64-linux" for a Raspberry Pi (docs/how-to/raspberry-pi.md).
+  nixpkgs.hostPlatform = "x86_64-linux";
 
-    # Apps for every user: an app of modules/apps/<name> with its config, else any nixpkgs
-    # package by name ("htop", "tmux"); unfree ones are allowed. Each app stands alone and
-    # brings no other: list every one you want. Shell tools usually go in the person's apps.
-    apps = [
-      # "hyprland" # Hyprland through uwsm, with a polkit agent, a Nerd Font and binds for the apps below (docs/reference/desktop.md)
-      # "waybar" # a top bar: workspaces, clock, tray, volume, network, battery (docs/reference/desktop.md)
-      # "fuzzel" # an app launcher on Super+D, and the clipboard history on Super+C (docs/reference/desktop.md)
-      # "kitty" # a terminal, the default one of Super+Return (docs/reference/desktop.md)
-      # "mako" # a notification daemon (docs/reference/desktop.md)
-      # "lock" # hyprlock and hypridle: a lock screen on Super+L and after 5 minutes idle (docs/reference/desktop.md)
-      # "upgrade-notify" # a desktop notification saying what the last auto-upgrade changed (docs/explanation/updates.md)
-      # "direnv" # per-project dev shells with nix-direnv (docs/reference/dev.md)
-      # "firefox" # Firefox with telemetry off, profile kept (docs/reference/desktop.md)
-      # "zsh" # zsh with suggestions, syntax highlighting and a shared history; the login shell of whoever lists it (docs/reference/apps.md)
-      # "starship" # the starship prompt in plain-text symbols (docs/reference/apps.md)
-      # "git" # git with the settings git's own developers use; the person's name and email are the author (docs/reference/apps.md)
-      # "delta" # delta, a pager for git diffs and blame (docs/reference/apps.md)
-      # "neovim" # neovim as $EDITOR, with the compiler, tree-sitter, ripgrep and fd most configs expect (docs/reference/apps.md)
-      # "fzf" # fuzzy finder on Ctrl+T, Ctrl+R, Alt+C, listed by fd so .gitignore is respected (docs/reference/apps.md)
-      # "zoxide" # `z` jumps to a directory you visited (docs/reference/apps.md)
-      # "eza" # file listings with git status, as ll, la, lt (docs/reference/apps.md)
-      # "bat" # bat, a `cat` with syntax highlighting (docs/reference/apps.md)
-      # "btop" # a resource monitor (docs/reference/apps.md)
-      # "stow" # links your dotfiles repository, ~/dotfiles by default, into your home at each switch (docs/reference/apps.md)
-      "nix-index" # nix-locate finds the package of a file, and `, <command>` runs a command without installing it (docs/reference/dev.md)
-      # "gh" # the GitHub CLI, its login kept with wipe-home (docs/reference/apps.md)
-      # "steam" # Steam with Proton-GE and protontricks, its library kept (docs/how-to/specialisations.md)
-      # "gamemode" # Feral GameMode, for games started with `gamemoderun` (docs/how-to/specialisations.md)
-      # "mangohud" # an FPS and frame time overlay, Shift+F2 logs a run (docs/how-to/specialisations.md)
-    ];
+  # NixOS release the machine was first installed with. Set it once, never change it.
+  system.stateVersion = "26.05";
 
-    # Variants of the machine, each one this host plus its own lists, chosen at boot or
-    # switched to by `forge update -s <name>` (docs/how-to/specialisations.md).
-    # specialisations.maintenance.features = [ "nix-ld" ];
+  time.timeZone = "UTC"; # such as "Europe/Paris"
+  i18n.defaultLocale = "en_US.UTF-8"; # language and formats, such as "fr_FR.UTF-8"
+  services.xserver.xkb.layout = "us"; # keyboard layout of the desktop, such as "fr"
+  console.keyMap = "us"; # keyboard layout of the console, such as "fr"
 
-    # Where the machine updates from (docs/explanation/updates.md): a flake reference such as
-    # "github:<you>/<fork>", whose deploy/<host> branch auto-upgrade pulls once CI passed.
-    flake = "github:alice/nixos";
-    # mirrors = [ "https://codeberg.org/alice/nixos.git" ]; # other copies of your fork, tried in order when the first is unreachable
-    # signers = [ "ssh-ed25519 AAAA... deploy" ]; # keys signing deploy/<host>: auto-upgrade applies only their commits; init writes yours
+  # Where the machine updates from (docs/explanation/updates.md): a flake reference such as
+  # "github:<you>/<fork>", whose deploy/<host> branch auto-upgrade pulls once CI passed.
+  update.flake = "github:alice/nixos";
+  # update.mirrors = [ "https://codeberg.org/alice/nixos.git" ]; # other copies of your fork, tried in order when the first is unreachable
+  # update.signers = [ "ssh-ed25519 AAAA... deploy" ]; # keys signing deploy/<host>: auto-upgrade applies only their commits; init writes yours
 
-    # timeZone = "UTC"; # such as "Europe/Paris"
-    # locale = "en_US.UTF-8"; # language and formats, such as "fr_FR.UTF-8"
-    # keyboard = "us"; # layout of the console, such as "fr"
+  # Hardware report saved by the installer in /persist/facter.json: copy it next to this file and
+  # uncomment, nixpkgs then loads the drivers that machine needs (docs/tutorials/install.md).
+  # hardware.facter.reportPath = ./facter.json;
 
-    # Accounts, by login name: each one is a person of modules/users/<name>, who brings
-    # name, SSH keys, apps and own config. Only what differs on this machine goes here. The
-    # VM logs in with the password "test"; the installer asks for the real one.
-    users.alice = {
-      # admin = false; # true by default: may run sudo
-      # apps = [ "tmux" ]; # apps for this user on this machine only, added to the person's
-      # groups = [ "docker" ]; # extra groups
-    };
+  # Any nixpkgs package, for every user; add `pkgs` to the first line of the module, as in
+  # `{ forge, pkgs, ... }:`. An unfree one also needs its name allowed.
+  # environment.systemPackages = [ pkgs.htop ];
+  # nixpkgs.config.allowUnfreePackages = [ "obsidian" ];
 
-    # Any other NixOS setting, as plain config.
-    # module.services.fail2ban.enable = true;
+  # What differs for a person on this machine only is a plain option too.
+  # users.users.alice.extraGroups = [ "docker" ]; # one more group
 
-    # Optional, for CI: Python lines appended to this host's boot test, run against `machine`.
-    testScript = ''
-      machine.wait_for_open_port(22)
-    '';
-  };
+  # Variants of the machine, each one this host plus its own imports and options, chosen at boot
+  # or switched to by `forge update -s <name>` (docs/how-to/specialisations.md).
+  # specialisation.maintenance.configuration.imports = [ forge.features.nix-ld ];
 
-  # Hosts whose installer ISO CI installs and boots end to end (docs/tutorials/install.md).
-  installer.testedHosts = [ "example-server" ];
+  # CI installs this host from its installer ISO and boots the result (docs/tutorials/install.md).
+  # Each one builds a whole ISO: keep it to a light host.
+  disk.testInstaller = true;
+
+  # For CI: a `test.py` next to this file is added to this host's boot test and runs against
+  # `machine`, such as `machine.wait_for_open_port(22)`.
 }

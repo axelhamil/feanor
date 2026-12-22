@@ -1,22 +1,21 @@
 {
   lib,
   inputs,
-  config,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib { inherit lib; }) appPart;
-  inherit (import ../../../lib/testing { inherit lib inputs config; }) appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs forge; }) appCheck;
 in
 {
   perSystem = appCheck "starship" {
     machine =
       { pkgs, ... }:
       {
-        imports = [ (appPart config.apps "zsh" "nixos") ];
+        imports = [ forge.apps.zsh.system ];
         users.users.tester.shell = pkgs.zsh;
-        home-manager.users.tester.imports = [ (appPart config.apps "zsh" "homeManager") ];
+        home-manager.users.tester.imports = [ forge.apps.zsh.home ];
       };
     testScripts = [
       ../../../lib/testing/as-tester.py

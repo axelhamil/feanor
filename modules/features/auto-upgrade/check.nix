@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  config,
+  forge,
   ...
 }:
 
 let
-  inherit (config) base features;
+  inherit (forge) base features;
   inherit (import ../../../lib/testing { inherit lib inputs; }) vmCheck;
 
   stub =

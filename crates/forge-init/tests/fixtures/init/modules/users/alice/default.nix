@@ -1,20 +1,26 @@
-# One person, one folder. A host gives them an account with `users.alice`
-# (modules/hosts/example), and `nix run .#init` writes your own person from this file.
+# One person, one file. A host gives them an account by importing `forge.users.alice`.
+{ forge, pkgs, ... }:
+
 {
-  users.alice = {
-    fullName = "Alice Example";
+  imports = [ forge.apps.zsh.system ];
 
-    email = "alice@example.org";
+  users.users.alice = {
+    isNormalUser = true;
+    description = "Alice Example";
+    extraGroups = [ "wheel" ];
+    shell = pkgs.zsh;
+    openssh.authorizedKeys.keys = [ ]; # such as "ssh-ed25519 AAAA... alice@laptop"
+  };
 
-    # Public SSH keys allowed to log in as alice.
-    sshKeys = [ ];
-
-    apps = [
-      "zsh" # zsh with suggestions
-      "git" # git, the person's name and email are the author
+  home-manager.users.alice = {
+    imports = [
+      forge.apps.zsh.home # zsh with suggestions
+      forge.apps.git.home # git
     ];
 
-    # Any other file of modules/users/alice may set part of it.
-    # module = { pkgs, ... }: { home.packages = [ pkgs.gimp ]; };
+    programs.git.settings.user = {
+      name = "Alice Example";
+      email = "alice@example.org";
+    };
   };
 }

@@ -39,6 +39,17 @@ in
 {
   options.update = updateOptions;
 
+  options.specialisation = lib.mkOption {
+    type = lib.types.attrsOf (
+      lib.types.submodule (
+        { name, ... }:
+        {
+          configuration.environment.etc.specialisation.text = lib.mkDefault name;
+        }
+      )
+    );
+  };
+
   options.autoUpgrade = {
     operation = lib.mkOption {
       type = lib.types.enum [
@@ -81,7 +92,7 @@ in
           assertions = [
             {
               assertion = !checkout || valid;
-              message = "flake = ${builtins.toJSON flake}: a checkout path must be normalized (no `.`, `..`, `//` or trailing `/`) and be a directory of its own, not ${lib.concatStringsSep ", " reserved} or a home itself (`/home/<user>`).";
+              message = "update.flake = ${builtins.toJSON flake}: a checkout path must be normalized (no `.`, `..`, `//` or trailing `/`) and be a directory of its own, not ${lib.concatStringsSep ", " reserved} or a home itself (`/home/<user>`).";
             }
           ];
 

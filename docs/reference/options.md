@@ -1,5 +1,7 @@
 # Host options
 
+> Hosts and people are plain NixOS modules now: no field below builds a machine any more. What to write instead: [updates.md](../explanation/updates.md#migrate-your-own-host-and-person). This page goes away with the registry.
+
 Fields of `configurations.nixos.<host>`, set in `modules/hosts/<host>/default.nix`. Generated from [`modules/flake/hosts/options.nix`](../../modules/flake/hosts/options.nix) by `nix run .#options-doc`: do not edit by hand.
 
 ## apps

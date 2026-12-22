@@ -14,7 +14,7 @@
 | `forge enroll fido2 [DEVICE]` | enrolls a FIDO2 security key on the LUKS volume `DEVICE`, the disk of the host's `disk` feature by default, with `systemd-cryptenroll --fido2-device=auto`; the passphrase stays as a fallback ([fido2](../how-to/fido2.md#unlock-the-disk-with-the-key)). It reads the disk from `FORGE_ENROLL_CONFIG` |
 | `forge enroll tpm2` | what the `tpm2-enroll` service runs at boot on a host with `disk` and `secure-boot`: once Secure Boot is enforced, it enrolls a TPM2 token bound to it with the volume key the initrd left in the keyring, then drops that key ([install](../tutorials/install.md#step-6-check-the-tpm2-unlocks-the-disk)). It refuses to run outside the service |
 | `forge install` | the installer ISO's assistant, started on its first console: picks the disk, asks the passphrase and the passwords, partitions with the host's disko layout and installs the prebuilt system; `--disk`, `--passphrase-file`, `--password-file USER=FILE`, `--beside-windows`, `--yes` and `--no-reboot` script it ([install](../tutorials/install.md#step-4-run-the-installer)) |
-| `forge update [ARGS...]` | pulls the host's `flake` checkout with `git pull --ff-only`, or refetches its flake reference, then runs `nh os switch ARGS...`; every argument, `--help` included, goes to nh ([updates](../explanation/updates.md)). It reads the flake from `FORGE_UPDATE_FLAKE`, set on a host with a `flake` field |
+| `forge update [ARGS...]` | pulls the checkout in the host's `update.flake` with `git pull --ff-only`, or refetches its flake reference, then runs `nh os switch ARGS...`; every argument, `--help` included, goes to nh ([updates](../explanation/updates.md)). It reads the flake from `FORGE_UPDATE_FLAKE`, set on a host with `update.flake` |
 | `forge init` | what `nix run .#init` runs: makes a fresh fork yours, writing its host and person from the examples, a deploy signing key, and removing the examples; `--yes` and the options of `--help` script it ([README](../../README.md#quick-start)) |
 | `forge upstream [--yes] [SOURCE]` | what `nix run .#upstream` runs: shows what upstream changed since your last merge, then merges its latest release into a branch of `origin` and opens its PR ([updates](../explanation/updates.md#your-fork-follows-upstream)) |
 | `forge help`, `forge --help` | lists the built-in commands, then the commands found on the machine with their summary |
@@ -27,7 +27,7 @@ A built-in command always wins: a `forge-check-docs`, `forge-doctor`, `forge-dua
 
 `forge <name> [args...]` runs the first executable `forge-<name>` found in the directories of `FORGE_COMMANDS_PATH` (separated by `:`), then of `PATH`, as git and cargo do. The arguments pass through untouched, and `forge` exits with the command's exit code.
 
-On a host, list the packages that hold such programs in `forge.commands`, in the host's `module` or in any module of your fork:
+On a host, list the packages that hold such programs in `forge.commands`, in the host or in any module of your fork:
 
 ```nix
 { pkgs, ... }:

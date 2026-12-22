@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use forge_kit::{Pattern, PatternInvalid};
 
 use crate::domain::answers::{Answers, EXAMPLE_PERSON};
@@ -8,11 +6,13 @@ const KEYWORDS: [&str; 10] = [
     "assert", "else", "if", "in", "inherit", "let", "or", "rec", "then", "with",
 ];
 
+const OFF_IN_A_COPY: [&str; 1] = ["forge.features.wipe-home"];
+
 pub(crate) static BARE_ATTRIBUTE: Pattern = Pattern::new(r"^[A-Za-z_][A-Za-z0-9_-]*$");
-pub(crate) static SIGNERS: Pattern = Pattern::new(r#"^    # signers = \[ "[^"]*" \];(.*)$"#);
-pub(crate) static BLOCK_START: Pattern = Pattern::new(r"^( *)(features|hardware|apps) = \[$");
-pub(crate) static BLOCK_ITEM: Pattern = Pattern::new(r#"^( *)(# )?"([^"]+)"(.*)$"#);
-pub(crate) static FLAKE: Pattern = Pattern::new(r#"^    (# )?flake = "github:"#);
+pub(crate) static SIGNERS: Pattern = Pattern::new(r#"^  # update\.signers = \[ "[^"]*" \];(.*)$"#);
+pub(crate) static FLAKE: Pattern = Pattern::new(r#"^  (# )?update\.flake = "github:"#);
+pub(crate) static INDEX_ENTRY: Pattern =
+    Pattern::new(r#"^  (?:[A-Za-z0-9_-]+|"[^"]+") = \./([^/;]+);"#);
 
 #[must_use]
 pub(crate) fn nix_string(text: &str) -> String {
@@ -74,94 +74,11 @@ fn trust_signer(lines: Vec<String>, signer: &str) -> Result<Vec<String>, Pattern
             trusted.push(line);
             continue;
         };
-        trusted.push("    signers = [".to_owned());
-        trusted.push(format!("      \"{signer}\""));
-        trusted.push(format!("    ];{}", group(&groups, 1)));
+        trusted.push("  update.signers = [".to_owned());
+        trusted.push(format!("    \"{signer}\""));
+        trusted.push(format!("  ];{}", group(&groups, 1)));
     }
     Ok(trusted)
-}
-
-fn chosen<'a>(answers: &'a Answers, block: &str) -> &'a [String] {
-    match block {
-        "features" => &answers.features,
-        "hardware" => &answers.hardware,
-        _ => &answers.apps,
-    }
-}
-
-pub(crate) fn render_host(
-    template: &str,
-    answers: &Answers,
-    signer: &str,
-) -> Result<String, PatternInvalid> {
-    let host_attribute = nix_attribute(&answers.host)?;
-    let login_attribute = nix_attribute(&answers.login)?;
-
-    let mut rendered = Vec::new();
-    let mut block: Option<&[String]> = None;
-    let mut seen: HashSet<&str> = HashSet::new();
-    let mut indent = "";
-    for line in lines(template) {
-        if let Some(groups) = captures(&BLOCK_START, line)? {
-            block = Some(chosen(answers, group(&groups, 2)));
-            seen.clear();
-            rendered.push(line.to_owned());
-            continue;
-        }
-
-        if let Some(wanted) = block {
-            if let Some(groups) = captures(&BLOCK_ITEM, line)? {
-                indent = group(&groups, 1);
-                let name = group(&groups, 3);
-                seen.insert(name);
-                let mark = if wanted.iter().any(|want| want == name) {
-                    ""
-                } else {
-                    "# "
-                };
-                rendered.push(format!("{indent}{mark}\"{name}\"{}", group(&groups, 4)));
-                continue;
-            }
-            if line.trim_start_matches(' ').starts_with("];") {
-                for name in wanted.iter().filter(|name| !seen.contains(name.as_str())) {
-                    rendered.push(format!("{indent}\"{name}\""));
-                }
-                block = None;
-                rendered.push(line.to_owned());
-                continue;
-            }
-        }
-
-        rendered.push(host_line(line, answers, &host_attribute, &login_attribute));
-    }
-    Ok(joined(trust_signer(rendered, signer)?))
-}
-
-fn host_line(line: &str, answers: &Answers, host_attribute: &str, login_attribute: &str) -> String {
-    let login = &answers.login;
-    if line == "  configurations.nixos.example = {" {
-        return line.replacen("example", host_attribute, 1);
-    }
-    if line == format!("    users.{EXAMPLE_PERSON} = {{") {
-        return format!("    users.{login_attribute} = {{");
-    }
-    if line.starts_with("    # mirrors = ") {
-        return line.replace(EXAMPLE_PERSON, login);
-    }
-    if line.starts_with(&format!("    flake = \"/home/{EXAMPLE_PERSON}/")) {
-        return set_string(line, &format!("/home/{login}/nixos"));
-    }
-    let fields = [
-        ("    system = \"", &answers.system),
-        ("    profile = \"", &answers.profile),
-        ("    timeZone = \"", &answers.time_zone),
-        ("    locale = \"", &answers.locale),
-        ("    keyboard = \"", &answers.keyboard),
-    ];
-    match fields.iter().find(|(prefix, _)| line.starts_with(prefix)) {
-        Some((_, value)) => set_string(line, value),
-        None => line.to_owned(),
-    }
 }
 
 fn rename_person(line: &str, login: &str, login_attribute: &str) -> String {
@@ -172,84 +89,138 @@ fn rename_person(line: &str, login: &str, login_attribute: &str) -> String {
         .join(&format!("users.{login_attribute}"))
 }
 
-pub(crate) fn render_person(template: &str, answers: &Answers) -> Result<String, PatternInvalid> {
-    let login = &answers.login;
-    let login_attribute = nix_attribute(login)?;
-    let rendered = lines(template).map(|line| {
-        if line == format!("  users.{EXAMPLE_PERSON} = {{") {
-            return format!("  users.{login_attribute} = {{");
-        }
-        if line.starts_with("    fullName = \"") {
-            return set_string(line, &nix_string(&answers.full_name));
-        }
-        if line.starts_with("    email = \"") {
-            if answers.email.is_empty() {
-                return line
-                    .replacen("email", "# email", 1)
-                    .replace(EXAMPLE_PERSON, login);
-            }
-            return set_string(line, &nix_string(&answers.email));
-        }
-        rename_person(line, login, &login_attribute)
-    });
-    Ok(joined(rendered))
+fn commented(line: &str) -> String {
+    let code = line.trim_start_matches(' ');
+    let indent = " ".repeat(line.len() - code.len());
+    let code = code.strip_prefix("# ").unwrap_or(code);
+    format!("{indent}# {code}")
 }
 
-pub(crate) fn update_kept_example(
+fn is_off_in_a_copy(line: &str) -> bool {
+    line.split_whitespace()
+        .next()
+        .is_some_and(|import| OFF_IN_A_COPY.contains(&import))
+}
+
+fn follow_fork(line: &str, fork_flake: &str) -> Result<String, PatternInvalid> {
+    let points_at_example = FLAKE.is_match(line)?;
+    if !points_at_example && !line.starts_with("    forge.features.auto-upgrade #") {
+        return Ok(line.to_owned());
+    }
+    if fork_flake.is_empty() {
+        return Ok(commented(line));
+    }
+    if points_at_example {
+        return Ok(set_string(line, fork_flake));
+    }
+    Ok(line.to_owned())
+}
+
+pub(crate) fn update_example(
     text: &str,
     login: &str,
     fork_flake: &str,
     signer: &str,
 ) -> Result<String, PatternInvalid> {
-    let renamed = format!("    users.{} = {{", nix_attribute(login)?);
+    let updates_from_checkout = lines(text).any(|line| line.starts_with("  update.flake = \"/"));
+    let login_attribute = nix_attribute(login)?;
     let updated = lines(text)
         .map(|line| {
-            if login != EXAMPLE_PERSON && line == format!("    users.{EXAMPLE_PERSON} = {{") {
-                return Ok(renamed.clone());
-            }
-            if FLAKE.is_match(line)? {
-                if !fork_flake.is_empty() {
-                    return Ok(set_string(line, fork_flake));
-                }
-                let field = line.trim_start_matches(' ');
-                let field = field.strip_prefix("# ").unwrap_or(field);
-                return Ok(format!("    # {field}"));
-            }
-            if fork_flake.is_empty() && line.starts_with("      \"auto-upgrade\" #") {
-                return Ok(line.replacen("\"auto-upgrade\"", "# \"auto-upgrade\"", 1));
-            }
-            Ok(line.to_owned())
+            let followed = if updates_from_checkout {
+                line.to_owned()
+            } else {
+                follow_fork(line, fork_flake)?
+            };
+            Ok(rename_person(&followed, login, &login_attribute))
         })
         .collect::<Result<_, PatternInvalid>>()?;
     Ok(joined(trust_signer(updated, signer)?))
 }
 
-fn imported(line: &str) -> Option<&str> {
-    line.split_whitespace().next()?.strip_prefix("./")
+pub(crate) fn render_host(
+    template: &str,
+    answers: &Answers,
+    fork_flake: &str,
+    signer: &str,
+) -> Result<String, PatternInvalid> {
+    let values = [
+        ("  nixpkgs.hostPlatform = \"", &answers.system),
+        ("  time.timeZone = \"", &answers.time_zone),
+        ("  i18n.defaultLocale = \"", &answers.locale),
+        ("  services.xserver.xkb.layout = \"", &answers.keyboard),
+        ("  console.keyMap = \"", &answers.keyboard),
+    ];
+    let own = update_example(template, &answers.login, fork_flake, signer)?;
+    Ok(joined(lines(&own).map(|line| {
+        if is_off_in_a_copy(line) {
+            return commented(line);
+        }
+        values
+            .iter()
+            .find(|(option, _)| line.starts_with(option))
+            .map_or_else(|| line.to_owned(), |(_, value)| set_string(line, value))
+    })))
 }
 
-#[must_use]
-pub(crate) fn render_index(text: &str, dropped: &[&str], added: &str) -> Option<String> {
-    let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let start = lines.iter().position(|line| line.trim() == "imports = [")? + 1;
-    let (head, rest) = lines.split_at_checked(start)?;
-    let end = rest.iter().position(|line| line.trim() == "];")?;
-    let (list, tail) = rest.split_at_checked(end)?;
+pub(crate) fn render_person(template: &str, answers: &Answers) -> Result<String, PatternInvalid> {
+    let login = &answers.login;
+    let login_attribute = nix_attribute(login)?;
+    let full_name = nix_string(&answers.full_name);
+    let rendered = lines(template).map(|line| {
+        if line.starts_with("    description = \"") || line.starts_with("      name = \"") {
+            return set_string(line, &full_name);
+        }
+        if line.starts_with("      email = \"") && !answers.email.is_empty() {
+            return set_string(line, &nix_string(&answers.email));
+        }
+        let renamed = rename_person(line, login, &login_attribute);
+        if line.starts_with("      email = \"") {
+            return commented(&renamed);
+        }
+        renamed
+    });
+    Ok(joined(rendered))
+}
 
-    let mut kept: Vec<&str> = list
+fn indexed(line: &str) -> Result<Option<&str>, PatternInvalid> {
+    Ok(captures(&INDEX_ENTRY, line)?.map(|groups| group(&groups, 1)))
+}
+
+pub(crate) fn render_index(
+    text: &str,
+    dropped: &[&str],
+    added: &str,
+) -> Result<Option<String>, PatternInvalid> {
+    let index: Vec<&str> = text.split_inclusive('\n').collect();
+    let start = index.iter().position(|line| line.trim() == "{");
+    let end = index.iter().rposition(|line| line.trim() == "}");
+    let (Some(_), Some(end)) = (start, end) else {
+        return Ok(None);
+    };
+
+    let names = index
         .iter()
-        .copied()
-        .filter(|line| imported(line).is_none_or(|name| !dropped.contains(&name)))
-        .collect();
-    let entry = format!("    ./{added}\n");
-    if !kept.iter().any(|line| imported(line) == Some(added)) {
-        let place = kept
-            .iter()
-            .position(|line| imported(line).is_some_and(|name| name > added))
-            .unwrap_or(kept.len());
-        kept.insert(place, &entry);
+        .map(|line| indexed(line))
+        .collect::<Result<Vec<_>, _>>()?;
+    let is_dropped = |name: Option<&str>| name.is_some_and(|name| dropped.contains(&name));
+    let is_after = |name: Option<&str>| name.is_some_and(|name| name > added);
+    let place = names
+        .iter()
+        .position(|name| is_after(*name) && !is_dropped(*name))
+        .unwrap_or(end);
+    let listed = names.contains(&Some(added));
+
+    let entry = format!("  {} = ./{added};\n", nix_attribute(added)?);
+    let mut rendered = String::new();
+    for (position, (line, name)) in index.iter().zip(names).enumerate() {
+        if position == place && !listed {
+            rendered.push_str(&entry);
+        }
+        if !is_dropped(name) {
+            rendered.push_str(line);
+        }
     }
-    Some([head.concat(), kept.concat(), tail.concat()].concat())
+    Ok(Some(rendered))
 }
 
 #[must_use]
@@ -258,7 +229,7 @@ pub(crate) fn point_readme(text: &str, host: &str, login: &str) -> String {
     let person = format!("modules/users/{login}/default.nix");
     let pointed = lines(text).map(|line| {
         if line.starts_with("The commented [`example`](modules/hosts/example/default.nix) host ") {
-            return format!("Your [`{host}`]({target}) host lists every profile, feature, hardware module and app upstream shipped when you ran `nix run .#init`, one line each, commented out when you did not pick it. Read it top to bottom and keep what you like.");
+            return format!("Your [`{host}`]({target}) host has one line for every profile, feature, hardware module and app upstream shipped when you ran `nix run .#init`, commented out when the example does not use it. Read it top to bottom and keep what you like.");
         }
         if line.starts_with("   - writes `modules/hosts/<host>/default.nix` from the [example host]") {
             return format!("   - writes your host, [`{target}`]({target}), from the example host and your person, [`{person}`]({person}), from the example person;");
@@ -271,36 +242,46 @@ pub(crate) fn point_readme(text: &str, host: &str, login: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::fake::{HOST, HOSTS, PEOPLE, PERSON, PI, README};
+    use crate::app::fake::{HOST, HOSTS, PEOPLE, PERSON, PI, README, SERVER};
+    use crate::domain::answers::Example;
 
     const SIGNER: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy";
 
-    fn names(list: &str) -> Vec<String> {
-        crate::domain::answers::words(list)
-    }
+    const FORK: &str = "github:bob/my-nixos";
 
     fn laptop() -> Answers {
         Answers {
             host: "my-box".to_owned(),
             system: "x86_64-linux".to_owned(),
-            profile: "laptop".to_owned(),
+            example: Example::Desktop,
             login: "bob".to_owned(),
             full_name: "Bob \"the\" Builder ${x}".to_owned(),
             email: "bob@example.net".to_owned(),
             time_zone: "Europe/Paris".to_owned(),
             keyboard: "fr".to_owned(),
             locale: "fr_FR.UTF-8".to_owned(),
-            features: names("disk docker"),
-            hardware: names("nvidia framework-13-7040-amd"),
-            apps: names("firefox vlc"),
             keep_server: false,
             keep_pi: true,
         }
     }
 
     #[test]
-    fn a_laptop_host_turns_on_what_was_picked_and_appends_what_the_example_lacks() {
-        insta::assert_snapshot!(render_host(HOST, &laptop(), SIGNER).unwrap());
+    fn a_host_copies_the_example_with_its_own_values() {
+        insta::assert_snapshot!(render_host(HOST, &laptop(), "", SIGNER).unwrap());
+    }
+
+    #[test]
+    fn a_copy_leaves_wipe_home_off_whatever_the_example() {
+        for example in [HOST, SERVER] {
+            let copy = render_host(example, &laptop(), FORK, SIGNER).unwrap();
+            let kept = update_example(example, "bob", FORK, SIGNER).unwrap();
+
+            assert!(
+                copy.contains("\n    # forge.features.wipe-home #"),
+                "{copy}"
+            );
+            assert!(kept.contains("\n    forge.features.wipe-home #"), "{kept}");
+        }
     }
 
     #[test]
@@ -313,17 +294,14 @@ mod tests {
         let answers = Answers {
             host: "pi-box".to_owned(),
             system: "aarch64-linux".to_owned(),
-            profile: "pi".to_owned(),
+            example: Example::Pi,
             email: String::new(),
-            features: names("ssh"),
-            hardware: names("raspberry-pi-5"),
-            apps: Vec::new(),
             ..laptop()
         };
 
         insta::assert_snapshot!(format!(
             "{}\n{}",
-            render_host(HOST, &answers, SIGNER).unwrap(),
+            render_host(PI, &answers, "", SIGNER).unwrap(),
             render_person(PERSON, &answers).unwrap()
         ));
     }
@@ -338,7 +316,7 @@ mod tests {
 
         insta::assert_snapshot!(format!(
             "{}\n{}\n{}",
-            render_host(HOST, &answers, SIGNER).unwrap(),
+            render_host(HOST, &answers, "", SIGNER).unwrap(),
             render_person(PERSON, &answers).unwrap(),
             point_readme(README, "rec", "in")
         ));
@@ -348,14 +326,8 @@ mod tests {
     fn a_kept_example_follows_the_fork_or_drops_auto_upgrade_without_one() {
         insta::assert_snapshot!(format!(
             "{}\n{}",
-            update_kept_example(PI, "bob", "github:bob/my-nixos", SIGNER).unwrap(),
-            update_kept_example(
-                include_str!("../../tests/fixtures/init/modules/hosts/example-server/default.nix"),
-                "alice",
-                "",
-                SIGNER
-            )
-            .unwrap()
+            update_example(PI, "bob", FORK, SIGNER).unwrap(),
+            update_example(SERVER, "alice", "", SIGNER).unwrap()
         ));
     }
 
@@ -369,80 +341,74 @@ mod tests {
         let person = render_person(PERSON, &answers).unwrap();
 
         assert!(
-            person.contains("an account with `users.alicex`"),
+            person.contains("importing `forge.users.alicex`"),
             "{person}"
         );
         assert!(!person.contains("alicexx"), "{person}");
     }
 
     fn index(folders: &[&str]) -> String {
-        let list = joined(folders.iter().map(|folder| format!("    ./{folder}")));
-        format!("{{\n  imports = [\n{list}  ];\n}}\n")
+        let list = joined(
+            folders
+                .iter()
+                .map(|folder| format!("  {} = ./{folder};", nix_attribute(folder).unwrap())),
+        );
+        format!("{{\n{list}}}\n")
+    }
+
+    fn rendered_index(text: &str, dropped: &[&str], added: &str) -> String {
+        render_index(text, dropped, added).unwrap().unwrap()
     }
 
     #[test]
     fn an_index_swaps_the_dropped_examples_for_the_new_folder() {
         let examples = ["example", "example-server", "example-pi"];
 
-        assert_eq!(
-            render_index(HOSTS, &examples, "box").unwrap(),
-            index(&["box"])
-        );
-        assert_eq!(
-            render_index(PEOPLE, &["alice"], "bob").unwrap(),
-            index(&["bob"])
-        );
+        assert_eq!(rendered_index(HOSTS, &examples, "box"), index(&["box"]));
+        assert_eq!(rendered_index(PEOPLE, &["alice"], "bob"), index(&["bob"]));
     }
 
     #[test]
     fn an_index_keeps_the_examples_that_stay_and_sorts_the_new_folder_among_them() {
         assert_eq!(
-            render_index(HOSTS, &["example"], "box").unwrap(),
+            rendered_index(HOSTS, &["example"], "box"),
             index(&["box", "example-pi", "example-server"])
         );
         assert_eq!(
-            render_index(HOSTS, &["example"], "zed").unwrap(),
+            rendered_index(HOSTS, &["example"], "zed"),
             index(&["example-pi", "example-server", "zed"])
         );
     }
 
     #[test]
     fn an_index_does_not_double_a_folder_it_already_lists() {
-        assert_eq!(render_index(HOSTS, &[], "example").unwrap(), HOSTS);
-        assert_eq!(render_index(PEOPLE, &[], "alice").unwrap(), PEOPLE);
+        assert_eq!(rendered_index(HOSTS, &[], "example"), HOSTS);
+        assert_eq!(rendered_index(PEOPLE, &[], "alice"), PEOPLE);
     }
 
     #[test]
-    fn an_index_takes_a_keyword_or_a_leading_digit_as_a_bare_path() {
+    fn an_index_quotes_a_keyword_or_a_leading_digit_as_a_name() {
+        assert_eq!(rendered_index(PEOPLE, &["alice"], "rec"), index(&["rec"]));
         assert_eq!(
-            render_index(PEOPLE, &["alice"], "rec").unwrap(),
-            index(&["rec"])
-        );
-        assert_eq!(
-            render_index(HOSTS, &["example"], "1box").unwrap(),
+            rendered_index(HOSTS, &["example"], "1box"),
             index(&["1box", "example-pi", "example-server"])
         );
     }
 
     #[test]
     fn an_index_keeps_every_other_line_byte_for_byte() {
-        let text = "# mine\n{ lib, ... }:\n{\n  imports = [\n    # work\n    ./zeta # old\n    ./example\n    ../shared.nix\n  ];\n\n  x = [\n  ];\n}";
+        let text = "# mine\n{\n  # work\n  zeta = ./zeta; # old\n  example = ./example;\n  shared = ../shared;\n\n  x = [\n  ];\n}";
 
         assert_eq!(
-            render_index(text, &["example"], "box").unwrap(),
-            "# mine\n{ lib, ... }:\n{\n  imports = [\n    # work\n    ./box\n    ./zeta # old\n    ../shared.nix\n  ];\n\n  x = [\n  ];\n}"
+            rendered_index(text, &["example"], "box"),
+            "# mine\n{\n  # work\n  box = ./box;\n  zeta = ./zeta; # old\n  shared = ../shared;\n\n  x = [\n  ];\n}"
         );
     }
 
     #[test]
-    fn an_index_without_a_line_based_imports_list_is_refused() {
-        for text in [
-            "",
-            "{ }\n",
-            "{ imports = [ ./a ]; }\n",
-            "  imports = [\n    ./a\n",
-        ] {
-            assert_eq!(render_index(text, &[], "box"), None, "{text:?}");
+    fn an_index_that_is_not_a_set_of_one_name_per_line_is_refused() {
+        for text in ["", "{ }\n", "{ box = ./box; }\n", "{\n  a = ./a;\n"] {
+            assert_eq!(render_index(text, &[], "box").unwrap(), None, "{text:?}");
         }
     }
 

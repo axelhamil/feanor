@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/axelhamil/feanor/compare/v0.3.0...v0.3.1) (2026-12-22)
+
+
+### Bug fixes
+
+* **ci:** rerun the last policy run of a pull request ([#166](https://github.com/axelhamil/feanor/issues/166)) ([68fa87b](https://github.com/axelhamil/feanor/commit/68fa87b9f61ca2eee2d654995a8bb6ea57886638))
+
 ## [0.3.0](https://github.com/axelhamil/feanor/compare/v0.2.8...v0.3.0) (2026-12-22)
 
 

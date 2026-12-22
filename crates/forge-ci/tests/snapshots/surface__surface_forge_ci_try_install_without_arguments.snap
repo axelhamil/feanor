@@ -1,0 +1,13 @@
+---
+source: forge-ci/tests/surface.rs
+expression: "forge_ci(&[\"try-install\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <HOST>
+
+Usage: nix run .#try-install -- <HOST> [--disk-size SIZE] [--reset]
+
+For more information, try '--help'.

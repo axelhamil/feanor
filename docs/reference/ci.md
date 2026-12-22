@@ -76,7 +76,7 @@ Every VM test has a time budget, its `globalTimeout`, about 3 times its longest 
 | `fork-overrides` | always, on `x86_64-linux` | plain definitions in a host's `module` override the default policy values of the shipped modules without `mkForce`, `nvidia` with a nixos-hardware profile keeps that profile's NVIDIA choice, and a Raspberry Pi with `firmware` and `plymouth` evaluates |
 | `hyprland-alone` | always, on `x86_64-linux` | `hyprland` alone evaluates and binds no key to an app or to audio the host lacks; with `kitty`, `fuzzel`, `lock` and the `audio` hardware module it binds them all |
 | `flake-modules` | always, on `x86_64-linux` | no name is published by two namespaces |
-| `vm-launchers` | on `x86_64-linux` | every test script under `modules/` that starts its own QEMU machine goes through `machine_command` of `helpers.testMachineScript`, which turns off QEMU's default network card so the firmware never boots over PXE: a call of a `create_*machine` launcher not defined under `modules/` (disko's `create_test_machine` included) must pass `start_command=machine_command(...)`; the check names each file and line that does not, and proves it on fixtures |
+| `vm-launchers` | on `x86_64-linux` | every test script under `modules/` that starts its own QEMU machine goes through `machine_command` of `helpers.testMachineScript`, which turns off QEMU's default network card so the firmware never boots over PXE: a call of a `create_*machine` launcher not defined under `modules/` (disko's `create_test_machine` included) must pass `start_command=machine_command(...)`; the check names each file and line that does not (`forge-ci check-vm-launchers`), and `rust-tests` proves it on fixtures |
 | `facter` | always, on `x86_64-linux` | a host with `facter` set to a sample report turns on nixpkgs' facter module |
 | `options-doc` | always | `docs/reference/options.md` matches the registry options |
 | `docs` | always, on `x86_64-linux` | every relative link and `#anchor` of `README.md` and `docs/` resolves (`forge check-docs`, offline); every page of `docs/` is in `docs/README.md`; no page outside `docs/maintenance/` names upstream's examples or repository, unless the line says `<!-- docs-check: allow <name> -->`; every app, feature, hardware module and profile has a heading or first table cell naming it. Violations listed in `modules/flake/docs/pending.txt` pass, and a listed one that no longer fails stops the check |
@@ -95,16 +95,15 @@ The Cargo workspace `crates/` is built with [crane](https://github.com/ipetkov/c
 | `forge-reference` | always, on `x86_64-linux` | the built-in commands of `forge --help` are the ones the table of [forge.md](forge.md#built-in-commands) documents |
 | `rust-tests` | always, on `x86_64-linux` | every Rust test passes under nextest, the insta snapshots included, never written in CI; among them `forge upstream` lists upstream's breaking changes and merges its release into a branch whose PR lists the upstream commits, or stops cleanly on a conflict, over real git repositories; `crate_graph` and `layering` fail on a dependency or an import that crosses a crate or a layer |
 
-### Checks of the CI scripts
+### Performance check
 
 | Check | When | What it proves |
 |---|---|---|
-| `try-install` | always, on `x86_64-linux` | `nix run .#try-install` refuses a device, an unknown host or a host without an installer before touching anything |
 | `perf-regression` | on a PR only, in the `perf` job, outside `ci-ok` and `ci.matrix`, while an `x86_64-linux` host boots in a VM here (forks included) | boots the base's and this version's VM of each host that also boots in a VM on the base, in turn, 5 times each, runs CPU, memory and disk benchmarks after each boot (`sysbench`, `fio`, from this version's `pkgs` on both sides), and writes `perf.json`, listing the other hosts as not measured (`absent` or `no-vm`); it fails only when a boot cannot be measured, never on a regression ([the report](../how-to/ci.md#performance-against-the-base)) |
 
 ### What `rust-tests` proves about the CI scripts
 
-The CI scripts above are the `forge-ci` binary (`crates/forge-ci`), each wrapped by its `nix run .#<script>` package. Its Rust tests, run by `rust-tests` with stand-ins for `nix`, `nix-eval-jobs`, `diffoscope`, `cachix` and `nvd` and real git repositories, prove:
+The CI scripts, and the developer tool `try-install`, are the `forge-ci` binary (`crates/forge-ci`), each wrapped by its `nix run .#<script>` package. Its Rust tests, run by `rust-tests` with stand-ins for `nix`, `nix-eval-jobs`, `diffoscope`, `cachix`, `nvd`, `qemu` and `swtpm` and real git repositories, prove:
 
 | Script | What it proves |
 |---|---|
@@ -119,6 +118,7 @@ The CI scripts above are the `forge-ci` binary (`crates/forge-ci`), each wrapped
 | `ci-mirror` | `main` and every `deploy/<host>` reach the mirror and nothing else does, a deploy branch moved back in the fork follows on the mirror, a `main` that diverged there is never forced, and the `MIRROR_TOKEN` header is sent without showing in the output |
 | `ci-boot-time` | with a stand-in for `nix`, `ci-boot-time` writes the boot times in the order of `ci.hosts`, names each host the cache lacks or whose test recorded none, and stops with the exit code of a failed evaluation |
 | `closure-diff` | with stand-ins for `nix` and `nvd`, `closure-diff` prints the diff of each host the base has, says `new host` for the others, builds nothing with `BUILD=false`, and stops with the exit code of the `git`, `nix build` or `nvd` that failed |
+| `try-install` | with stand-ins for `nix`, `qemu` and `swtpm`, `try-install` refuses a device named anywhere, an unknown host, a host without an installer or a machine without KVM before it creates or builds anything, keeps the disk from one run to the next until `--reset`, and on a signal stops QEMU and the TPM and removes its runtime folder |
 
 The checks that only make sense upstream, on its example hosts and its upgrade path (`feature-migration`, `init`, `example-hosts`), are in [maintenance/ci.md](../maintenance/ci.md). <!-- docs-check: allow example -->
 
@@ -134,7 +134,7 @@ Checks are generated from the registry and the modules, never listed. `flake.ci.
 - Every test machine sets its state version to `helpers.testStateVersion`.
 - A module test is named after its namespace and goes through `helpers.baseCheck` (`base-<tool>`), `helpers.featureCheck` (`feature-<name>`), `helpers.profileCheck` (`profile-<name>`), `helpers.appCheck` (`app-<name>`, with the app's two parts for a `tester` user) or `helpers.vmCheck`, all on `x86_64-linux` only. The first four are `helpers.moduleCheck "<layer>"`, which builds the node of each layer (`modules/flake/helpers/vm-check.nix`).
 - A test system is never a hand-built `nixosSystem`. `helpers.registryHost <name> [ <fields> ]` evaluates registry fields into a host and `helpers.registryMachine <host> [ <modules> ]` mounts it as `nixosConfigurations` does (`apps-once`, `fork-overrides`, `facter`, `specialisations`); `helpers.layerMachine <system> [ <modules> ]` builds `base` plus the listed layers without any registry, for the install tests that need a minimal closure (`feature-rollback`, `feature-hibernate`, `feature-dual-boot`, `feature-migration-without-disk`).
-- A check decided at evaluation is an `evalChecks.<name>` entry (`modules/flake/eval-checks/default.nix`): a `text` and an `expect` set mapping each failure message to a condition that must hold. It builds `<name>` as that text on `x86_64-linux`, and stops the evaluation with every failing message, each prefixed by `<name>: `. A shell test of a script goes through `helpers.scriptCheck pkgs "<name>" <test>`, which runs it in a build on `x86_64-linux` (`try-install`).
+- A check decided at evaluation is an `evalChecks.<name>` entry (`modules/flake/eval-checks/default.nix`): a `text` and an `expect` set mapping each failure message to a condition that must hold. It builds `<name>` as that text on `x86_64-linux`, and stops the evaluation with every failing message, each prefixed by `<name>: `.
 - Time budget: `vmCheck` and its wrappers take a `globalTimeout` (400 seconds by default), a direct `runNixOSTest` sets its own, and a disko `installTest` goes through `helpers.diskTest`. The derivation timeout and the CI job limit sit above it, so the test fails first and names the wait that hung.
 
 ### Test machines

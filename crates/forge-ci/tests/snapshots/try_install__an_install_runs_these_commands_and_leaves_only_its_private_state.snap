@@ -1,0 +1,58 @@
+---
+source: forge-ci/tests/try_install.rs
+expression: "calls.replace(&runtime,\n\"[RUNTIME]\").replace(&sandbox.dir.path().display().to_string(), \"[TMP]\")"
+---
+nix build --no-link --print-out-paths .#installer-example
+qemu-img create -q -f qcow2 [TMP]/state/try-install/example/disk.qcow2 32G
+swtpm
+  socket
+  --tpmstate
+  dir=[TMP]/state/try-install/example/swtpm
+  --ctrl
+  type=unixio,path=[RUNTIME]/swtpm.sock
+  --pid
+  file=[RUNTIME]/swtpm.pid
+  --tpm2
+  --terminate
+  --daemon
+qemu
+  -name
+  try-install example
+  -machine
+  q35,smm=on,accel=kvm
+  -cpu
+  max
+  -smp
+  4
+  -m
+  4096
+  -global
+  driver=cfi.pflash01,property=secure,value=on
+  -drive
+  if=pflash,format=raw,unit=0,readonly=on,file=/ovmf/OVMF_CODE.fd
+  -drive
+  if=pflash,format=raw,unit=1,file=[TMP]/state/try-install/example/vars.fd
+  -chardev
+  socket,id=chrtpm,path=[RUNTIME]/swtpm.sock
+  -tpmdev
+  emulator,id=tpm0,chardev=chrtpm
+  -device
+  tpm-tis,tpmdev=tpm0
+  -drive
+  if=none,id=disk,format=qcow2,file=[TMP]/state/try-install/example/disk.qcow2
+  -device
+  virtio-blk-pci,drive=disk,bootindex=1
+  -drive
+  if=none,id=iso,media=cdrom,readonly=on,file=[TMP]/out/iso/installer.iso
+  -device
+  ide-cd,drive=iso,bootindex=2
+  -nic
+  user,model=virtio-net-pci
+  -vga
+  none
+  -device
+  virtio-gpu-pci
+  -device
+  qemu-xhci
+  -device
+  usb-tablet

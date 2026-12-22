@@ -11,10 +11,17 @@ use clap::builder::NonEmptyStringValueParser;
 use clap::{Parser, Subcommand};
 use forge_ci::{
     badges, boot_time, build, closure_diff, drv_unchanged, flaky, mirror, pin_kernels, plan,
-    promote, report, reproducibility,
+    promote, report, reproducibility, try_install, vm_launchers,
 };
 use forge_kit::interrupt::Flag;
 use forge_kit::{Coded, Exit, Machine, Revision};
+
+const TRY_INSTALL: &str = "Installs <HOST> from its installer ISO in a local QEMU window, as on a new machine: UEFI firmware
+with Secure Boot in setup mode, a software TPM2 and a blank disk image. Run it from your fork:
+it builds .#installer-<HOST> first. The disk image, the firmware variables and the TPM state
+live in $XDG_STATE_HOME/try-install/<HOST>/, so running it again boots the installed system.
+
+It never touches a real disk: to install on a machine, boot the ISO on it (docs/tutorials/install.md).";
 
 #[derive(Parser)]
 #[command(
@@ -174,14 +181,49 @@ enum Command {
         )]
         cache: String,
     },
+    #[command(
+        about = "Install a host from its installer ISO in a local QEMU window",
+        long_about = TRY_INSTALL,
+        override_usage = "nix run .#try-install -- <HOST> [--disk-size SIZE] [--reset]"
+    )]
+    TryInstall {
+        #[arg(help = "A host that lists \"disk\" in features")]
+        host: String,
+        #[arg(
+            long,
+            value_name = "SIZE",
+            default_value = "32G",
+            help = "Size of the disk image when it is created"
+        )]
+        disk_size: try_install::DiskSize,
+        #[arg(
+            long,
+            help = "Erase the disk, the firmware variables and the TPM, then start again"
+        )]
+        reset: bool,
+    },
+    #[command(about = "Name the test scripts that start a VM without machine_command")]
+    CheckVmLaunchers {
+        #[arg(help = "The modules folder of the flake")]
+        modules_dir: PathBuf,
+        #[arg(
+            value_name = "RUN_SCRIPT",
+            help = "A script, relative to that folder, that may start a NixOS run script"
+        )]
+        run_scripts: Vec<String>,
+    },
 }
 
 fn main() -> ExitCode {
+    if let Err(refusal) = commands::try_install::refuse_devices() {
+        return finish(Err(refusal));
+    }
+
     let command = Cli::parse().command;
     let stop = Flag::register()
         .inspect_err(|error| eprintln!("forge-ci: cannot watch for signals: {error}"))
         .ok();
-    let machine = Machine::new(stop);
+    let machine = Machine::new(stop.clone());
     let out = &mut io::stdout();
     let err = &mut io::stderr();
     match command {
@@ -253,6 +295,22 @@ fn main() -> ExitCode {
             out,
             err,
         )),
+        Command::TryInstall {
+            host,
+            disk_size,
+            reset,
+        } => {
+            let request = try_install::Request {
+                host,
+                disk_size,
+                reset,
+            };
+            finish(commands::try_install::run(&request, &machine, stop, out))
+        }
+        Command::CheckVmLaunchers {
+            modules_dir,
+            run_scripts,
+        } => finish(vm_launchers::run(&modules_dir, &run_scripts, err)),
     }
 }
 

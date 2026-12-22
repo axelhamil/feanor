@@ -10,7 +10,7 @@ use forge_ci::report::CausesError;
 use forge_ci::results::ResultsError;
 use forge_ci::{
     badges, boot_time, build, closure_diff, drv_unchanged, flaky, mirror, pin_kernels, plan,
-    promote, report, reproducibility,
+    promote, report, reproducibility, try_install, vm_launchers,
 };
 use forge_kit::{Coded, Exit, ProviderFailure, RunError};
 
@@ -149,13 +149,31 @@ fn boot_time_closure_diff_mirror_pin_kernels() -> Vec<Box<dyn Coded>> {
     ]
 }
 
+fn try_install_vm_launchers() -> Vec<Box<dyn Coded>> {
+    vec![
+        Box::new(try_install::Error::Device("/dev/sda".to_owned())),
+        Box::new(try_install::Error::Host {
+            host: "nowhere".to_owned(),
+            known: "example".to_owned(),
+        }),
+        Box::new(try_install::Error::Kvm(PathBuf::from("/dev/kvm"))),
+        Box::new(try_install::Error::NoHome),
+        Box::new(try_install::Error::NoIso(PathBuf::from("iso"))),
+        Box::new(try_install::Error::NoSocket),
+        Box::new(try_install::Error::Files(provider())),
+        Box::new(try_install::Error::Run(RunError::TimedOut)),
+        Box::new(vm_launchers::Error::Read(provider())),
+    ]
+}
+
 #[test]
 fn error_codes() {
     let errors = shared()
         .into_iter()
         .chain(plan_build_report_promote_badges())
         .chain(derivations_reproducibility_flaky())
-        .chain(boot_time_closure_diff_mirror_pin_kernels());
+        .chain(boot_time_closure_diff_mirror_pin_kernels())
+        .chain(try_install_vm_launchers());
 
     let table: Vec<String> = errors
         .map(|error| format!("{} -> {}", error.code(), error.exit().code()))

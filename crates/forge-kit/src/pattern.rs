@@ -3,7 +3,7 @@
 use crate::error::coded::Coded;
 use std::sync::OnceLock;
 
-use regex::{Captures, Regex};
+use regex::{CaptureMatches, Captures, Regex};
 
 pub struct Pattern {
     source: &'static str,
@@ -32,6 +32,13 @@ impl Pattern {
 
     pub fn captures<'t>(&self, text: &'t str) -> Result<Option<Captures<'t>>, PatternInvalid> {
         Ok(self.compiled()?.captures(text))
+    }
+
+    pub fn captures_iter<'p, 't>(
+        &'p self,
+        text: &'t str,
+    ) -> Result<CaptureMatches<'p, 't>, PatternInvalid> {
+        Ok(self.compiled()?.captures_iter(text))
     }
 
     fn compiled(&self) -> Result<&Regex, PatternInvalid> {

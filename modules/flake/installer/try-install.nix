@@ -1,26 +1,31 @@
 { lib, config, ... }:
 
 let
-  inherit (config.helpers) installerHostsOn;
+  inherit (config.helpers) forgeCommand installerHostsOn;
 in
 {
   perSystem =
-    { pkgs, system, ... }:
+    {
+      pkgs,
+      self',
+      system,
+      ...
+    }:
     {
       packages = lib.optionalAttrs (system == "x86_64-linux") {
-        try-install = pkgs.writeShellApplication {
-          name = "try-install";
+        try-install = forgeCommand pkgs self'.packages.forge-ci "try-install" {
+          command = "try-install";
           runtimeInputs = [
-            pkgs.coreutils
+            pkgs.nix
             pkgs.qemu_kvm
             pkgs.swtpm
           ];
           runtimeEnv = {
             INSTALLER_HOSTS = lib.concatStringsSep " " (lib.attrNames (installerHostsOn system));
+            KVM_DEVICE = "/dev/kvm";
             FIRMWARE = pkgs.OVMFFull.firmware;
             FIRMWARE_VARS = pkgs.OVMFFull.variables;
           };
-          text = builtins.readFile ./try-install.sh;
         };
       };
     };

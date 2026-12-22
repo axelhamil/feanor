@@ -168,3 +168,18 @@ fn surface_forge_ci_pin_kernels_without_arguments() {
 fn surface_forge_ci_pin_kernels_with_an_extra_argument() {
     insta::assert_snapshot!(forge_ci(&["pin-kernels", "forge", "extra"]));
 }
+
+#[test]
+fn surface_forge_ci_try_install_help() {
+    insta::assert_snapshot!(forge_ci(&["try-install", "--help"]));
+}
+
+#[test]
+fn surface_forge_ci_try_install_without_arguments() {
+    insta::assert_snapshot!(forge_ci(&["try-install"]));
+}
+
+#[test]
+fn surface_forge_ci_check_vm_launchers_without_arguments() {
+    insta::assert_snapshot!(forge_ci(&["check-vm-launchers"]));
+}

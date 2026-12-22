@@ -27,6 +27,7 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 - A capability's `run` returns `Result<Exit, Error>` and prints no final error: the binary root does, through `report` (`forge-ci` prints the error as is). A stop that must print nothing (an interrupt, a child that already spoke) is an `Ok` of its exit.
 - `Commands::run` fails with a `RunError` when a command did not start, timed out or printed too much; a command that ran and failed is an `Answer`. Where the reason was shown, show the `RunError` too; `unwrap_or_default()` is an answer that did not succeed, for a site that tolerates both.
 - A newtype carries a rule, or the value stays a string. `Revision` is a commit or ref git cannot take for an option: parse it once, where the text comes in.
+- A command that cleans up after a signal takes `Machine::new(None)` and checks the interrupt after each step; for an attached child that can run for hours, `attach_until_stopped` also passes the stop on to it.
 - Guard clauses; no `unwrap`, `expect`, `panic!` or indexing outside tests.
 
 ## The guards

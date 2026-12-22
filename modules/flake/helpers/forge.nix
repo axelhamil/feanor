@@ -6,9 +6,10 @@
     {
       command,
       runtimeInputs ? [ ],
+      runtimeEnv ? null,
     }:
     pkgs.writeShellApplication {
-      inherit name;
+      inherit name runtimeEnv;
       runtimeInputs = [ package ] ++ runtimeInputs;
       text = ''exec ${package.meta.mainProgram} ${command} "$@"'';
     };

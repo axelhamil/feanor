@@ -1,0 +1,31 @@
+---
+source: forge-ci/tests/surface.rs
+expression: "forge_ci(&[\"try-install\", \"--help\"])"
+---
+exit: 0
+--- stdout
+Installs <HOST> from its installer ISO in a local QEMU window, as on a new machine: UEFI firmware
+with Secure Boot in setup mode, a software TPM2 and a blank disk image. Run it from your fork:
+it builds .#installer-<HOST> first. The disk image, the firmware variables and the TPM state
+live in $XDG_STATE_HOME/try-install/<HOST>/, so running it again boots the installed system.
+
+It never touches a real disk: to install on a machine, boot the ISO on it (docs/tutorials/install.md).
+
+Usage: nix run .#try-install -- <HOST> [--disk-size SIZE] [--reset]
+
+Arguments:
+  <HOST>
+          A host that lists "disk" in features
+
+Options:
+      --disk-size <SIZE>
+          Size of the disk image when it is created
+          
+          [default: 32G]
+
+      --reset
+          Erase the disk, the firmware variables and the TPM, then start again
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr

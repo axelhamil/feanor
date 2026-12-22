@@ -1,5 +1,7 @@
 #![expect(clippy::disallowed_methods)]
 
+pub(crate) mod try_install;
+
 use std::env;
 use std::path::PathBuf;
 

@@ -11,7 +11,7 @@ forge-kit = { path = "../forge-kit" }
 thiserror = "2"
 
 [dev-dependencies]
-forge-kit = { path = "../forge-kit", features = ["testing"] }
+forge-testkit = { path = "../forge-testkit" }
 
 [lints]
 workspace = true

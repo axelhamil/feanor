@@ -6,16 +6,14 @@
     clippy::disallowed_methods
 )]
 
-mod common;
-
 use std::env;
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use common::{find_program, sandboxed, write_executable};
+use forge_testkit::FakeBin;
+use forge_testkit::sandbox::{sandboxed, write_executable};
 use tempfile::TempDir;
 
 const BRANCH: &str = "chore/sync-upstream-v0.2.0";
@@ -40,8 +38,7 @@ impl World {
             v020: String::new(),
         };
         fs::create_dir_all(world.home()).unwrap();
-        fs::create_dir_all(world.bin()).unwrap();
-        symlink(find_program("git"), world.bin().join("git")).unwrap();
+        FakeBin::under(world.root()).real("git");
         fs::write(
             world.home().join(".gitconfig"),
             "[init]\n\tdefaultBranch = main\n[advice]\n\tdetachedHead = false\n[user]\n\tname = test\n\temail = test@example.com\n",

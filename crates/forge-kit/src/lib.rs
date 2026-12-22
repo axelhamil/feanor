@@ -17,8 +17,6 @@ pub use os::boot::{BootEntry, boot_entries, generation_went_back};
 pub use os::executable::{find_in_path, is_executable};
 pub use os::mount::Mounts;
 pub use os::space::{Space, space};
-#[cfg(any(test, feature = "testing"))]
-pub use pattern::statics_declared_under;
 pub use pattern::{Pattern, PatternInvalid};
 pub use ports::accounts::{Accounts, Directory, Group, Owner, User};
 pub use ports::clock::Clock;
@@ -28,6 +26,4 @@ pub use ports::sizes::Sizes;
 pub use ports::storage::Storage;
 pub use ports::streams::{Streamed, Streams};
 pub use ports::terminal::Terminal;
-#[cfg(any(test, feature = "testing"))]
-pub use ports::terminal::Typed;
 pub use terminal::console::Console;

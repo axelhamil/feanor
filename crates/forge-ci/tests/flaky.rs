@@ -6,15 +6,14 @@
     clippy::disallowed_methods
 )]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
-
 use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use forge_testkit::FakeBin;
+use forge_testkit::sandbox::sandboxed;
 use serde_json::{Value, json};
 
 const FAKE_NIX: &str = r#"
@@ -85,15 +84,11 @@ impl Sandbox {
         let sandbox = Self {
             dir: tempfile::tempdir().unwrap(),
         };
-        fs::create_dir_all(sandbox.bin()).unwrap();
         fs::create_dir_all(sandbox.state()).unwrap();
         fs::write(sandbox.calls(), "").unwrap();
-        let shebang = format!("#!{}\n", common::find_program("bash").display());
-        common::write_executable(&sandbox.bin().join("nix"), &(shebang.clone() + FAKE_NIX));
-        common::write_executable(
-            &sandbox.bin().join("nix-eval-jobs"),
-            &(shebang + FAKE_EVAL_JOBS),
-        );
+        FakeBin::under(sandbox.root())
+            .bash("nix", FAKE_NIX)
+            .bash("nix-eval-jobs", FAKE_EVAL_JOBS);
         sandbox
     }
 
@@ -126,7 +121,7 @@ impl Sandbox {
         path.push(":");
         path.push(env::var_os("PATH").unwrap_or_default());
         let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/flaky");
-        let mut command = common::sandboxed(
+        let mut command = sandboxed(
             Path::new(env!("CARGO_BIN_EXE_forge-ci")),
             cwd,
             &self.bin(),

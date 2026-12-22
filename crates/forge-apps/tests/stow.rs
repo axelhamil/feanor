@@ -6,15 +6,14 @@
     clippy::disallowed_methods
 )]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
-
 use std::ffi::OsStr;
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
+use forge_testkit::FakeBin;
+use forge_testkit::sandbox::sandboxed;
 use tempfile::TempDir;
 
 const FAKE_STOW: &str = r#"#!/bin/sh
@@ -34,8 +33,7 @@ struct Home {
 impl Home {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        fs::create_dir_all(dir.path().join("bin")).unwrap();
-        common::write_executable(&dir.path().join("bin/stow"), FAKE_STOW);
+        FakeBin::under(dir.path()).script("stow", FAKE_STOW);
         Self { dir, fail: None }
     }
 
@@ -59,7 +57,7 @@ impl Home {
 
     fn run(&self, args: &[&str]) -> Output {
         let (fail, report) = self.fail.clone().unwrap_or_default();
-        common::sandboxed(
+        sandboxed(
             Path::new(env!("CARGO_BIN_EXE_stow-dotfiles")),
             self.dir.path(),
             &self.path("bin"),

@@ -12,7 +12,7 @@ serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 
 [dev-dependencies]
-forge-kit = { path = "../forge-kit", features = ["testing"] }
+forge-testkit = { path = "../forge-testkit" }
 tempfile = "3"
 
 [lints]

@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use forge_kit::{Pattern, statics_declared_under};
+use forge_kit::Pattern;
+use forge_testkit::statics_declared_under;
 
 use crate::domain::answers::{EMAIL, HOST_NAME, LIST_ITEM, LOCALE, LOGIN, WORD};
 use crate::domain::render::{BARE_ATTRIBUTE, BLOCK_ITEM, BLOCK_START, FLAKE, SIGNERS};

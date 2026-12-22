@@ -344,12 +344,10 @@ fn profile_generation(link: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
-    use std::collections::HashMap;
 
     use forge_contracts::auto_upgrade::STATE_FILE;
-    use forge_kit::{Accounts, Answer, Clock, Directory, Owner, Streamed, Streams};
-    use jiff::Timestamp;
-    use jiff::tz::TimeZone;
+    use forge_kit::{Answer, Streamed, Streams};
+    use forge_testkit::{Expect, FakeMachine};
     use tempfile::TempDir;
 
     use super::*;
@@ -358,24 +356,31 @@ mod tests {
     const LIST: &str =
         "git ls-remote --quiet --exit-code --end-of-options https://a refs/heads/deploy/machine";
 
+    const INIT: &str = "git init --quiet --bare ";
+
     struct Machine {
         dir: TempDir,
-        answers: HashMap<String, Answer>,
+        fake: FakeMachine,
         rebuild: Option<&'static str>,
         rebuilt: RefCell<Vec<String>>,
-        init_fails: bool,
     }
 
     impl Machine {
         fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
             fs::create_dir(dir.path().join("repo")).unwrap();
+            let fake = FakeMachine::new()
+                .at("2026-10-23T02:00:00Z".parse().unwrap())
+                .otherwise(Answer::exited(128))
+                .answer(Expect::starts_with(INIT), Answer::exited(0))
+                .on(Expect::starts_with(INIT), |_, invocation| {
+                    fs::create_dir(invocation.args.last().unwrap()).unwrap();
+                });
             Self {
                 dir,
-                answers: HashMap::new(),
+                fake,
                 rebuild: None,
                 rebuilt: RefCell::new(Vec::new()),
-                init_fails: false,
             }
         }
 
@@ -383,8 +388,8 @@ mod tests {
             format!("git -C {}/repo {args}", self.dir.path().display())
         }
 
-        fn answer(mut self, command_line: String, answer: Answer) -> Self {
-            self.answers.insert(command_line, answer);
+        fn answer(mut self, command: impl Into<Expect>, answer: Answer) -> Self {
+            self.fake = self.fake.answer(command, answer);
             self
         }
 
@@ -428,11 +433,11 @@ mod tests {
                 allowed_signers: None,
             };
             let ports = Ports {
-                commands: self,
+                commands: &self.fake,
                 streams: self,
-                clock: self,
-                accounts: self,
-                files: self,
+                clock: &self.fake,
+                accounts: &self.fake,
+                files: &forge_kit::Machine,
             };
             let paths = Paths {
                 current_system: self.dir.path().join("current-system"),
@@ -464,22 +469,6 @@ mod tests {
         }
     }
 
-    impl Commands for Machine {
-        fn run(&self, invocation: &Invocation) -> Answer {
-            if let Some(target) = invocation
-                .command_line()
-                .strip_prefix("git init --quiet --bare ")
-            {
-                fs::create_dir(target).unwrap();
-                return Answer::exited(i32::from(self.init_fails));
-            }
-            self.answers
-                .get(&invocation.command_line())
-                .cloned()
-                .unwrap_or_else(|| Answer::exited(128))
-        }
-    }
-
     impl Streams for Machine {
         fn stream(&self, invocation: &Invocation, log: &Path) -> io::Result<Streamed> {
             self.rebuilt.borrow_mut().push(invocation.command_line());
@@ -488,48 +477,6 @@ mod tests {
                 succeeded: self.rebuild.is_none(),
                 logged: Ok(()),
             })
-        }
-    }
-
-    impl Clock for Machine {
-        fn now(&self) -> Timestamp {
-            "2026-10-23T02:00:00Z".parse().unwrap()
-        }
-
-        fn zone(&self) -> TimeZone {
-            TimeZone::UTC
-        }
-    }
-
-    impl Files for Machine {
-        fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-            forge_kit::Machine.read(path)
-        }
-
-        fn read_link(&self, path: &Path) -> Option<PathBuf> {
-            forge_kit::Machine.read_link(path)
-        }
-
-        fn is_dir(&self, path: &Path) -> bool {
-            forge_kit::Machine.is_dir(path)
-        }
-
-        fn list(&self, dir: &Path) -> Vec<String> {
-            forge_kit::Machine.list(dir)
-        }
-
-        fn canonicalize(&self, path: &Path) -> PathBuf {
-            forge_kit::Machine.canonicalize(path)
-        }
-
-        fn owner(&self, path: &Path) -> Option<Owner> {
-            forge_kit::Machine.owner(path)
-        }
-    }
-
-    impl Accounts for Machine {
-        fn directory(&self) -> Directory {
-            Directory::default()
         }
     }
 
@@ -665,9 +612,8 @@ mod tests {
 
     #[test]
     fn an_interrupted_init_leaves_no_repository_behind() {
-        let mut machine = Machine::new();
+        let machine = Machine::new().answer(Expect::starts_with(INIT), Answer::exited(1));
         fs::remove_dir(machine.dir.path().join("repo")).unwrap();
-        machine.init_fails = true;
 
         let (result, _) = machine.attempt("a", "a", true, Operation::Boot);
 

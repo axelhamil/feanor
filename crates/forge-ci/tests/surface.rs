@@ -1,10 +1,9 @@
 #![allow(clippy::disallowed_methods)]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
+use forge_testkit::sandbox::surface;
 
 fn forge_ci(args: &[&str]) -> String {
-    common::surface(env!("CARGO_BIN_EXE_forge-ci"), args, &[])
+    surface(env!("CARGO_BIN_EXE_forge-ci"), args, &[])
 }
 
 #[test]

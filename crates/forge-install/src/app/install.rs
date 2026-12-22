@@ -341,14 +341,12 @@ impl Drop for Release<'_> {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
-    use std::collections::{HashMap, HashSet};
     use std::io::{self, Write as _};
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
 
     use forge_kit::interrupt::Flag;
-    use forge_kit::{Answer, Files, Owner};
-    use forge_kit::{Console, Terminal, Typed};
+    use forge_kit::{Answer, Console, Terminal};
+    use forge_testkit::{Change, FakeMachine, Typed};
 
     use super::*;
     use crate::app::run::Parsed;
@@ -380,203 +378,48 @@ mod tests {
         {"name": "/dev/vdb", "type": "disk", "pkname": null, "partlabel": null}
     ]}"#;
 
-    struct Machine {
-        answers: HashMap<String, Answer>,
-        log: RefCell<Vec<String>>,
-        stdin: RefCell<Vec<Vec<u8>>>,
-        interrupt_on: Option<(String, Flag, i32)>,
-    }
-
-    impl Machine {
-        fn new() -> Self {
-            let mut machine = Self {
-                answers: HashMap::new(),
-                log: RefCell::new(Vec::new()),
-                stdin: RefCell::new(Vec::new()),
-                interrupt_on: None,
-            };
-            machine.answer("findmnt -no SOURCE /iso", Answer::exited(1));
-            machine.answer("lsblk -J -d -p -b -o NAME,TYPE,SIZE,RO", Answer::ok(LSBLK));
-            machine.answer(
+    fn installer() -> FakeMachine {
+        FakeMachine::new()
+            .otherwise(Answer::ok(""))
+            .answer("findmnt -no SOURCE /iso", Answer::exited(1))
+            .answer("lsblk -J -d -p -b -o NAME,TYPE,SIZE,RO", Answer::ok(LSBLK))
+            .answer(
                 "lsblk -J -l -p -o NAME,TYPE,PKNAME,PARTN,PARTTYPE,PARTLABEL",
                 Answer::ok(NO_LAYOUT),
-            );
-            machine.answer("lsblk -dno SIZE /dev/vda", Answer::ok("  16G\n"));
-            machine.answer(
+            )
+            .answer("lsblk -dno SIZE /dev/vda", Answer::ok("  16G\n"))
+            .answer(
                 "lsblk -dno MODEL /dev/vda",
                 Answer::ok("QEMU HARDDISK   \n"),
-            );
-            machine.answer("lsblk -dno SIZE /dev/vdb", Answer::ok("8G\n"));
-            machine.answer("lsblk -dno MODEL /dev/vdb", Answer::ok("\n"));
-            machine.answer(
+            )
+            .answer("lsblk -dno SIZE /dev/vdb", Answer::ok("8G\n"))
+            .answer("lsblk -dno MODEL /dev/vdb", Answer::ok("\n"))
+            .answer(
                 "mkpasswd --method=yescrypt --stdin",
                 Answer::ok(&format!("{HASH}\n")),
-            );
-            machine
-        }
+            )
+    }
 
-        fn answer(&mut self, command: &str, answer: Answer) {
-            self.answers.insert(command.to_owned(), answer);
-        }
+    fn interrupted(command: &str, flag: &Flag, signal: i32) -> FakeMachine {
+        let flag = flag.clone();
+        installer()
+            .answer(command, Answer::exited(128 + signal))
+            .on(command, move |_, _| flag.raise(signal))
+    }
 
-        fn ran(&self) -> Vec<String> {
-            self.log.borrow().clone()
-        }
+    trait Erased {
+        fn erased(&self) -> bool;
+    }
 
-        fn ran_command(&self, command: &str) -> bool {
-            self.log.borrow().iter().any(|line| line == command)
-        }
-
+    impl Erased for FakeMachine {
         fn erased(&self) -> bool {
-            self.log.borrow().iter().any(|line| {
-                line.starts_with("/nix/store/disko")
-                    || line.starts_with("/nix/store/install-beside-windows")
-                    || line.starts_with("nixos-install")
-            })
-        }
-    }
-
-    impl Commands for Machine {
-        fn run(&self, invocation: &Invocation) -> Answer {
-            let line = invocation.command_line();
-            self.log.borrow_mut().push(line.clone());
-            if let Some(input) = &invocation.input {
-                self.stdin.borrow_mut().push(input.to_vec());
-            }
-            if let Some((command, flag, signal)) = &self.interrupt_on
-                && *command == line
-            {
-                flag.raise(*signal);
-                return Answer::exited(128 + signal);
-            }
-            self.answers
-                .get(&line)
-                .cloned()
-                .unwrap_or_else(|| Answer::ok(""))
-        }
-    }
-
-    #[derive(Debug, Clone, PartialEq, Eq)]
-    enum Change {
-        Link(PathBuf, PathBuf),
-        Dir(PathBuf, u32),
-        File(PathBuf, Vec<u8>, u32),
-        Removed(PathBuf),
-    }
-
-    #[derive(Default)]
-    struct Disk {
-        block_devices: HashSet<PathBuf>,
-        links: HashMap<PathBuf, PathBuf>,
-        contents: HashMap<PathBuf, Vec<u8>>,
-        changes: RefCell<Vec<Change>>,
-    }
-
-    impl Disk {
-        fn new() -> Self {
-            let mut disk = Self::default();
-            for device in ["/dev/sr0", "/dev/vda", "/dev/vdb"] {
-                disk.block_devices.insert(PathBuf::from(device));
-            }
-            disk
-        }
-
-        fn file(mut self, path: &str, content: &str) -> Self {
-            self.contents
-                .insert(PathBuf::from(path), content.as_bytes().to_vec());
-            self
-        }
-
-        fn changes(&self) -> Vec<Change> {
-            self.changes.borrow().clone()
-        }
-
-        fn record(&self, change: Change) {
-            self.changes.borrow_mut().push(change);
-        }
-    }
-
-    impl Files for Disk {
-        fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-            self.contents
-                .get(path)
-                .cloned()
-                .ok_or_else(|| io::ErrorKind::NotFound.into())
-        }
-
-        fn read_link(&self, path: &Path) -> Option<PathBuf> {
-            self.links.get(path).cloned()
-        }
-
-        fn is_dir(&self, _: &Path) -> bool {
-            false
-        }
-
-        fn list(&self, _: &Path) -> Vec<String> {
-            Vec::new()
-        }
-
-        fn canonicalize(&self, path: &Path) -> PathBuf {
-            self.links
-                .get(path)
-                .cloned()
-                .unwrap_or_else(|| path.to_path_buf())
-        }
-
-        fn owner(&self, _: &Path) -> Option<Owner> {
-            None
-        }
-    }
-
-    impl Storage for Disk {
-        fn is_block_device(&self, path: &Path) -> bool {
-            self.block_devices.contains(&self.canonicalize(path))
-        }
-
-        fn exists(&self, path: &Path) -> bool {
-            self.contents.contains_key(path)
-        }
-
-        fn link(&self, target: &Path, link: &Path) -> io::Result<()> {
-            self.record(Change::Link(target.to_path_buf(), link.to_path_buf()));
-            Ok(())
-        }
-
-        fn create_new_dir(&self, path: &Path, mode: u32) -> io::Result<()> {
-            self.install_dir(path, mode)
-        }
-
-        fn install_dir(&self, path: &Path, mode: u32) -> io::Result<()> {
-            self.record(Change::Dir(path.to_path_buf(), mode));
-            Ok(())
-        }
-
-        fn install_file(&self, path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
-            self.record(Change::File(path.to_path_buf(), bytes.to_vec(), mode));
-            Ok(())
-        }
-
-        fn create_dirs(&self, path: &Path) -> io::Result<()> {
-            self.record(Change::Dir(path.to_path_buf(), 0o755));
-            Ok(())
-        }
-
-        fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-            self.record(Change::File(path.to_path_buf(), bytes.to_vec(), 0o644));
-            Ok(())
-        }
-
-        fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {
-            Ok(())
-        }
-
-        fn remove(&self, path: &Path) {
-            self.record(Change::Removed(path.to_path_buf()));
-        }
-
-        fn remove_dir(&self, path: &Path) -> io::Result<()> {
-            self.record(Change::Removed(path.to_path_buf()));
-            Ok(())
+            [
+                "/nix/store/disko",
+                "/nix/store/install-beside-windows",
+                "nixos-install",
+            ]
+            .iter()
+            .any(|command| !self.ran_starting(command).is_empty())
         }
     }
 
@@ -596,8 +439,8 @@ mod tests {
     fn run_with(
         config: &Config,
         args: &[&str],
-        machine: &Machine,
-        disk: &Disk,
+        machine: &FakeMachine,
+        disk: &FakeMachine,
         terminal: &mut dyn Terminal,
         flag: &Flag,
     ) -> Outcome {
@@ -617,12 +460,20 @@ mod tests {
         }
     }
 
-    fn run(args: &[&str], machine: &Machine, disk: &Disk, terminal: &mut Typed) -> Outcome {
+    fn run(
+        args: &[&str],
+        machine: &FakeMachine,
+        disk: &FakeMachine,
+        terminal: &mut Typed,
+    ) -> Outcome {
         run_with(&config(), args, machine, disk, terminal, &Flag::default())
     }
 
-    fn with_files() -> Disk {
-        Disk::new()
+    fn with_files() -> FakeMachine {
+        FakeMachine::new()
+            .block_device("/dev/sr0")
+            .block_device("/dev/vda")
+            .block_device("/dev/vdb")
             .file("/tmp/pass", "disk-secret\n\n")
             .file("/tmp/alice", "alice-password\n")
             .file("/tmp/bob", "bob-password")
@@ -650,7 +501,7 @@ mod tests {
 
     #[test]
     fn an_unattended_install_runs_every_step_in_order_and_cleans_up() {
-        let machine = Machine::new();
+        let machine = installer();
         let disk = with_files();
 
         let outcome = run(&UNATTENDED, &machine, &disk, &mut Typed::new(&[]));
@@ -713,7 +564,7 @@ mod tests {
 
     #[test]
     fn a_password_file_for_an_unknown_user_is_refused_before_anything_runs() {
-        let machine = Machine::new();
+        let machine = installer();
 
         let outcome = run(
             &["--password-file", "carol=/tmp/carol"],
@@ -734,7 +585,7 @@ mod tests {
     fn beside_windows_is_refused_on_a_host_without_dual_boot() {
         let outcome = run(
             &["--beside-windows"],
-            &Machine::new(),
+            &installer(),
             &with_files(),
             &mut Typed::new(&[]),
         );
@@ -745,7 +596,7 @@ mod tests {
 
     #[test]
     fn beside_windows_hands_the_resolved_disk_and_the_system_to_its_script() {
-        let machine = Machine::new();
+        let machine = installer();
         let mut args = UNATTENDED.to_vec();
         args.push("--beside-windows");
         let config = Config {
@@ -780,7 +631,7 @@ mod tests {
     fn yes_without_a_disk_is_refused() {
         let outcome = run(
             &["--yes"],
-            &Machine::new(),
+            &installer(),
             &with_files(),
             &mut Typed::new(&[]),
         );
@@ -797,7 +648,7 @@ mod tests {
     fn a_path_that_is_not_a_block_device_is_refused() {
         let outcome = run(
             &["--disk", "/dev/nope", "--yes"],
-            &Machine::new(),
+            &installer(),
             &with_files(),
             &mut Typed::new(&[]),
         );
@@ -812,7 +663,7 @@ mod tests {
 
     #[test]
     fn a_block_device_that_is_not_a_candidate_is_refused() {
-        let machine = Machine::new();
+        let machine = installer();
 
         let outcome = run(
             &["--disk", "/dev/sr0", "--yes"],
@@ -830,16 +681,15 @@ mod tests {
 
     #[test]
     fn the_disk_holding_the_live_media_is_not_a_candidate() {
-        let mut machine = Machine::new();
-        machine.answer("findmnt -no SOURCE /iso", Answer::ok("/dev/loop0\n"));
-        machine.answer("losetup -nO BACK-FILE /dev/loop0", Answer::ok("/iso.img\n"));
-        machine.answer("findmnt -no SOURCE -T /iso.img", Answer::ok("/dev/vdb1\n"));
-        machine.answer(
-            "lsblk -nprs -o NAME /dev/vdb1",
-            Answer::ok("/dev/vdb1\n/dev/vdb\n"),
-        );
-        let mut disk = with_files();
-        disk.block_devices.insert(PathBuf::from("/dev/vdb1"));
+        let machine = installer()
+            .answer("findmnt -no SOURCE /iso", Answer::ok("/dev/loop0\n"))
+            .answer("losetup -nO BACK-FILE /dev/loop0", Answer::ok("/iso.img\n"))
+            .answer("findmnt -no SOURCE -T /iso.img", Answer::ok("/dev/vdb1\n"))
+            .answer(
+                "lsblk -nprs -o NAME /dev/vdb1",
+                Answer::ok("/dev/vdb1\n/dev/vdb\n"),
+            );
+        let disk = with_files().block_device("/dev/vdb1");
 
         let outcome = run(
             &["--disk", "/dev/vdb", "--yes"],
@@ -855,8 +705,7 @@ mod tests {
 
     #[test]
     fn another_disk_carrying_the_layout_labels_is_refused_by_name() {
-        let mut machine = Machine::new();
-        machine.answer(
+        let machine = installer().answer(
             "lsblk -J -l -p -o NAME,TYPE,PKNAME,PARTN,PARTTYPE,PARTLABEL",
             Answer::ok(
                 r#"{"blockdevices": [
@@ -875,11 +724,9 @@ mod tests {
 
     #[test]
     fn a_symlinked_disk_with_spaces_resolves_like_realpath_and_is_installed() {
-        let machine = Machine::new();
-        let mut disk = with_files();
+        let machine = installer();
         let by_id = "/dev/disk/by-id/virtio-My Disk";
-        disk.links
-            .insert(PathBuf::from(by_id), PathBuf::from("/dev/vda"));
+        let disk = with_files().symlink(by_id, "/dev/vda");
         let mut args = UNATTENDED.to_vec();
         args[1] = by_id;
         args.retain(|&arg| arg != "--yes");
@@ -906,7 +753,7 @@ mod tests {
 
     #[test]
     fn the_disk_list_numbers_each_candidate_and_asks_again_until_a_valid_number() {
-        let machine = Machine::new();
+        let machine = installer();
         let mut terminal =
             Typed::new(&["0", "two", "3", "2"]).then_fail(io::ErrorKind::UnexpectedEof);
 
@@ -932,8 +779,7 @@ mod tests {
 
     #[test]
     fn no_candidate_disk_stops_with_a_hint() {
-        let mut machine = Machine::new();
-        machine.answer(
+        let machine = installer().answer(
             "lsblk -J -d -p -b -o NAME,TYPE,SIZE,RO",
             Answer::ok(r#"{"blockdevices": []}"#),
         );
@@ -948,7 +794,7 @@ mod tests {
 
     #[test]
     fn a_secret_is_asked_twice_until_both_match_and_are_not_empty() {
-        let machine = Machine::new();
+        let machine = installer();
         let disk = with_files();
         let mut terminal = Typed::new(&[
             "",
@@ -995,7 +841,7 @@ mod tests {
 
     #[test]
     fn a_confirmation_that_does_not_match_changes_nothing() {
-        let machine = Machine::new();
+        let machine = installer();
         let disk = with_files();
         let mut args = UNATTENDED.to_vec();
         args.retain(|&arg| arg != "--yes");
@@ -1011,7 +857,7 @@ mod tests {
 
     #[test]
     fn yes_without_a_passphrase_or_a_password_file_stops_before_erasing() {
-        let machine = Machine::new();
+        let machine = installer();
         let disk = with_files();
 
         let no_passphrase = run(
@@ -1060,7 +906,7 @@ mod tests {
                 "/tmp/missing",
                 "--yes",
             ],
-            &Machine::new(),
+            &installer(),
             &disk,
             &mut Typed::new(&[]),
         );
@@ -1074,7 +920,7 @@ mod tests {
                 "alice=/tmp/empty",
                 "--yes",
             ],
-            &Machine::new(),
+            &installer(),
             &disk,
             &mut Typed::new(&[]),
         );
@@ -1091,7 +937,7 @@ mod tests {
 
     #[test]
     fn secrets_piped_twice_each_are_read_like_the_shell_read_s() {
-        let machine = Machine::new();
+        let machine = installer();
         let disk = with_files();
         let (reader, mut writer) = io::pipe().unwrap();
         writer
@@ -1125,7 +971,7 @@ mod tests {
 
     #[test]
     fn an_interrupted_prompt_exits_130_without_touching_the_disk() {
-        let machine = Machine::new();
+        let machine = installer();
         let disk = with_files();
         let mut terminal = Typed::new(&[]).then_fail(io::ErrorKind::Interrupted);
 
@@ -1140,9 +986,8 @@ mod tests {
     fn an_interrupted_nixos_install_releases_the_target_and_removes_the_passphrase_then_exits_130()
     {
         let flag = Flag::default();
-        let mut machine = Machine::new();
         let install = "nixos-install --system /nix/store/system --no-root-passwd --no-channel-copy";
-        machine.interrupt_on = Some((install.to_owned(), flag.clone(), 2));
+        let machine = interrupted(install, &flag, 2);
         let disk = with_files();
 
         let outcome = run_with(
@@ -1169,12 +1014,7 @@ mod tests {
     #[test]
     fn a_stop_request_during_the_layout_exits_143_and_cleans_up() {
         let flag = Flag::default();
-        let mut machine = Machine::new();
-        machine.interrupt_on = Some((
-            "/nix/store/disko --yes-wipe-all-disks".to_owned(),
-            flag.clone(),
-            15,
-        ));
+        let machine = interrupted("/nix/store/disko --yes-wipe-all-disks", &flag, 15);
         let disk = with_files();
 
         let outcome = run_with(
@@ -1195,8 +1035,8 @@ mod tests {
 
     #[test]
     fn a_failed_layout_exits_with_its_code_and_cleans_up() {
-        let mut machine = Machine::new();
-        machine.answer("/nix/store/disko --yes-wipe-all-disks", Answer::exited(3));
+        let machine =
+            installer().answer("/nix/store/disko --yes-wipe-all-disks", Answer::exited(3));
         let disk = with_files();
 
         let outcome = run(&UNATTENDED, &machine, &disk, &mut Typed::new(&[]));
@@ -1210,8 +1050,7 @@ mod tests {
 
     #[test]
     fn a_failed_hardware_report_only_warns() {
-        let mut machine = Machine::new();
-        machine.answer(
+        let machine = installer().answer(
             "nixos-facter -o /mnt/persist/facter.json",
             Answer::exited(1),
         );
@@ -1232,7 +1071,7 @@ mod tests {
 
     #[test]
     fn the_reboot_question_answered_no_stays_on_the_installer() {
-        let machine = Machine::new();
+        let machine = installer();
         let mut args = UNATTENDED.to_vec();
         args.retain(|&arg| arg != "--yes" && arg != "--no-reboot");
         let mut terminal = Typed::new(&["/dev/vda", "No"]);
@@ -1254,7 +1093,7 @@ mod tests {
 
     #[test]
     fn the_reboot_comes_by_default_and_with_yes_without_a_question() {
-        let machine = Machine::new();
+        let machine = installer();
         let mut args = UNATTENDED.to_vec();
         args.retain(|&arg| arg != "--no-reboot");
         let mut terminal = Typed::new(&[]);

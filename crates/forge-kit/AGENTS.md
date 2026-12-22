@@ -5,4 +5,4 @@
 - `Output::Attached` and `Streams` have neither timeout nor group: the first gives the child the terminal, the second runs builds of any length.
 - `die_if_stopping` re-raises the signal instead of returning an error, so the parent sees a death by signal and not an exit code. It only acts in a binary that called `stop_children_on_signals`.
 - `Invocation::run_as` resets the environment (`setpriv --reset-env`): only `PATH` and the invocation's own variables reach the child.
-- The `testing` feature is for `[dev-dependencies]` only.
+- A unit test of this crate cannot hand a `forge-testkit` fake to the code it tests: the testkit links another build of the kit, so the traits differ. A test that needs `FakeMachine` goes in `tests/`.

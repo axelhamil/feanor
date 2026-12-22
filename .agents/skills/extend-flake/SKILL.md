@@ -116,7 +116,7 @@ in
 ## `forge` command: `crates/forge/` and `crates/forge-<capability>/`
 
 - A built-in subcommand is a variant of `Command` in `crates/forge/src/main.rs`, its `crates/forge/src/commands/<name>.rs` and a capability crate `crates/forge-<name>/`, laid out as `crates/AGENTS.md` says; its count in `crates/forge/tests/crate_graph.rs` goes up by one.
-- Tests under the capability's `tests/` (under `crates/forge/tests/` when they run the binary), one per rule, with `tempfile` and `insta` snapshots: write them with `INSTA_UPDATE=always cargo nextest run` in `crates/`, review and `git add` the `.snap` files.
+- Tests under the capability's `tests/` (under `crates/forge/tests/` when they run the binary), one per rule, with the fakes of `crates/forge-testkit`, `tempfile` and `insta` snapshots: write them with `INSTA_UPDATE=always cargo nextest run` in `crates/`, review and `git add` the `.snap` files.
 - A command a fork adds needs no Rust: a package with a `bin/forge-<name>` that answers `--forge-describe` ([docs/reference/forge.md](../../../docs/reference/forge.md)), listed in `forge.commands`.
 - Checks: `rust-clippy`, `rust-fmt`, `rust-deny`, `rust-audit`, `rust-tests`; a new dependency has a license of `crates/deny.toml`.
 

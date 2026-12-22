@@ -1,10 +1,9 @@
 #![allow(clippy::disallowed_methods)]
 
-mod common;
-
-use common::write_executable;
 use std::fs;
 use std::process::Command;
+
+use forge_testkit::sandbox::write_executable;
 
 #[test]
 fn a_leading_double_dash_reaches_nh_with_the_arguments_after_it() {

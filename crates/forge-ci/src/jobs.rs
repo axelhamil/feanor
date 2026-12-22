@@ -136,46 +136,41 @@ pub fn find<'a>(
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
-
     use forge_kit::Answer;
+    use forge_testkit::{Expect, FakeMachine};
 
     use super::*;
 
-    struct Nix {
-        eval_jobs: Answer,
-        calls: RefCell<Vec<Invocation>>,
+    fn nix(eval_jobs: Answer) -> FakeMachine {
+        FakeMachine::new()
+            .otherwise(Answer::failed("unexpected"))
+            .answer(Expect::starts_with("nix-eval-jobs "), eval_jobs)
+            .answer(
+                "nix eval --json .#ci.hostChecks",
+                Answer::ok(r#"{"example":["example-boots"]}"#),
+            )
+            .answer(
+                "nix eval --json .#ci.broken",
+                Answer::failed("error: attribute 'broken' missing"),
+            )
+            .answer("nix eval --json .#ci.garbled", Answer::ok("{"))
     }
+
+    struct Nix;
 
     impl Nix {
-        fn printing(stdout: &str) -> Self {
-            Self {
-                eval_jobs: Answer::ok(stdout),
-                calls: RefCell::new(Vec::new()),
-            }
-        }
-
-        fn command_lines(&self) -> Vec<String> {
-            self.calls
-                .borrow()
-                .iter()
-                .map(Invocation::command_line)
-                .collect()
+        fn printing(stdout: &str) -> FakeMachine {
+            nix(Answer::ok(stdout))
         }
     }
 
-    impl Commands for Nix {
-        fn run(&self, invocation: &Invocation) -> Answer {
-            self.calls.borrow_mut().push(invocation.clone());
-            match invocation.command_line().as_str() {
-                "nix eval --json .#ci.hostChecks" => Answer::ok(r#"{"example":["example-boots"]}"#),
-                "nix eval --json .#ci.broken" => {
-                    Answer::failed("error: attribute 'broken' missing")
-                }
-                "nix eval --json .#ci.garbled" => Answer::ok("{"),
-                line if line.starts_with("nix-eval-jobs ") => self.eval_jobs.clone(),
-                _ => Answer::failed("unexpected"),
-            }
+    trait CommandLines {
+        fn command_lines(&self) -> Vec<String>;
+    }
+
+    impl CommandLines for FakeMachine {
+        fn command_lines(&self) -> Vec<String> {
+            self.ran()
         }
     }
 
@@ -253,10 +248,7 @@ mod tests {
 
     #[test]
     fn a_failed_or_garbled_evaluation_is_an_error() {
-        let failed = Nix {
-            eval_jobs: Answer::failed("killed"),
-            calls: RefCell::new(Vec::new()),
-        };
+        let failed = nix(Answer::failed("killed"));
         assert!(matches!(
             evaluate(&failed, true, 1),
             Err(JobsError::Failed { .. })

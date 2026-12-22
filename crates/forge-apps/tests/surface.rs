@@ -1,10 +1,9 @@
 #![allow(clippy::disallowed_methods)]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
+use forge_testkit::sandbox::surface;
 
 fn stow_dotfiles(args: &[&str], envs: &[(&str, &str)]) -> String {
-    common::surface(env!("CARGO_BIN_EXE_stow-dotfiles"), args, envs)
+    surface(env!("CARGO_BIN_EXE_stow-dotfiles"), args, envs)
 }
 
 #[test]

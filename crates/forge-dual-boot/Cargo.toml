@@ -11,7 +11,7 @@ forge-kit = { path = "../forge-kit" }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
-forge-kit = { path = "../forge-kit", features = ["testing"] }
+forge-testkit = { path = "../forge-testkit" }
 tempfile = "3"
 
 [lints]

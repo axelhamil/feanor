@@ -5,13 +5,12 @@
     clippy::disallowed_methods
 )]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
-
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+
+use forge_testkit::FakeBin;
+use forge_testkit::sandbox::sandboxed;
 
 const IDENTITY: [(&str, &str); 4] = [
     ("GIT_AUTHOR_NAME", "test"),
@@ -66,12 +65,11 @@ impl Sandbox {
             dir: tempfile::tempdir().unwrap(),
             envs: Vec::new(),
         };
-        fs::create_dir_all(sandbox.bin()).unwrap();
         fs::create_dir_all(sandbox.home()).unwrap();
         fs::create_dir_all(sandbox.repo()).unwrap();
-        let shebang = format!("#!{}\n", common::find_program("bash").display());
-        common::write_executable(&sandbox.bin().join("nix"), &(shebang + FAKE_NIX));
-        symlink(common::find_program("git"), sandbox.bin().join("git")).unwrap();
+        FakeBin::under(sandbox.dir.path())
+            .bash("nix", FAKE_NIX)
+            .real("git");
         sandbox.git(&["init", "-q", "-b", "main"]);
         sandbox.commit("base", &[]);
         sandbox
@@ -90,7 +88,7 @@ impl Sandbox {
     }
 
     fn command(&self, program: &Path) -> Command {
-        let mut command = common::sandboxed(program, &self.repo(), &self.bin(), &self.home());
+        let mut command = sandboxed(program, &self.repo(), &self.bin(), &self.home());
         command.envs(IDENTITY);
         command
     }

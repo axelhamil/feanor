@@ -319,9 +319,10 @@ fn tokens(attribute: &Attribute) -> (String, String) {
 }
 
 fn is_test_only(attributes: &[Attribute]) -> bool {
-    attributes.iter().map(tokens).any(|(name, condition)| {
-        name == "cfg" && ["test", "any(test,feature=\"testing\")"].contains(&condition.as_str())
-    })
+    attributes
+        .iter()
+        .map(tokens)
+        .any(|(name, condition)| name == "cfg" && condition == "test")
 }
 
 fn allowed_lints(attribute: &Attribute) -> Vec<String> {

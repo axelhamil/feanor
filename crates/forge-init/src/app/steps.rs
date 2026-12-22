@@ -341,11 +341,11 @@ environment deploy, then run: shred -u {quoted}
 mod tests {
     use forge_kit::Answer;
     use forge_kit::Storage;
-    use forge_kit::Typed;
     use forge_kit::interrupt::Flag;
+    use forge_testkit::{Expect, Typed};
 
     use super::*;
-    use crate::app::fake::{Machine, environment, run_init, run_init_into};
+    use crate::app::fake::{ForkFiles as _, environment, fork, run_init, run_init_into};
 
     const ARGS: [&str; 9] = [
         "--yes",
@@ -364,8 +364,12 @@ mod tests {
     #[test]
     fn an_interrupt_once_the_key_exists_exits_130_and_says_where_the_key_is_once() {
         let flag = Flag::default();
-        let mut machine = Machine::fork();
-        machine.interrupt_on = Some(("git -C . add".to_owned(), flag.clone(), 2));
+        let raised = flag.clone();
+        let machine = fork()
+            .answer(Expect::starts_with("git -C . add"), Answer::exited(130))
+            .on(Expect::starts_with("git -C . add"), move |_, _| {
+                raised.raise(2);
+            });
 
         let outcome = run_init(&machine, &mut Typed::new(&[]), &flag, &environment(), &ARGS);
 
@@ -379,7 +383,7 @@ mod tests {
 
     #[test]
     fn a_failing_step_names_itself_then_the_kept_key() {
-        let machine = Machine::fork().answer(
+        let machine = fork().answer(
             "git -C . rm -r -q -- modules/hosts/example",
             Answer::exited(128),
         );
@@ -413,7 +417,7 @@ mod tests {
 
     #[test]
     fn next_steps_that_cannot_be_printed_exit_1_and_say_where_the_key_is_once() {
-        let machine = Machine::fork();
+        let machine = fork();
 
         let outcome = run_init_into(
             &machine,
@@ -433,7 +437,7 @@ mod tests {
 
     #[test]
     fn nix_fmt_runs_only_when_nix_is_there_and_its_failure_only_warns() {
-        let machine = Machine::fork().answer(
+        let machine = fork().answer(
             "nix fmt -- modules/hosts/box/default.nix modules/users/bob/default.nix",
             Answer::exited(1),
         );
@@ -453,7 +457,7 @@ mod tests {
         assert_eq!(outcome.code, 0);
         assert_eq!(outcome.err, "forge init: nix fmt failed, run it yourself\n");
 
-        let machine = Machine::fork();
+        let machine = fork();
         run_init(
             &machine,
             &mut Typed::new(&[]),
@@ -466,7 +470,7 @@ mod tests {
 
     #[test]
     fn the_next_steps_are_printed_on_stdout_and_never_the_private_key() {
-        let machine = Machine::fork();
+        let machine = fork();
 
         let outcome = run_init(
             &machine,

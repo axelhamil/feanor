@@ -1,18 +1,18 @@
-{ lib, config, ... }:
+{
+  lib,
+  config,
+  forge,
+  ...
+}:
 
 let
-  inherit (import ../../../lib { inherit lib; }) appPart;
-
   appParts =
-    part:
-    lib.mapAttrs (name: _: appPart config.apps name part) (
-      lib.filterAttrs (_: app: app.${part} != null) config.apps
-    );
+    part: lib.mapAttrs (_: app: app.${part}) (lib.filterAttrs (_: app: app ? ${part}) forge.apps);
 
   namespaces = {
-    base.base = config.base;
-    inherit (config) profiles features hardware;
-    apps = appParts "nixos";
+    base = { inherit (forge) base; };
+    inherit (forge) profiles features hardware;
+    apps = appParts "system";
   };
 
   owners = name: lib.attrNames (lib.filterAttrs (_: namespace: namespace ? ${name}) namespaces);
@@ -29,7 +29,7 @@ in
       ) (lib.unique shared)
     }; a name is published by one namespace only." (lib.mergeAttrsList (lib.attrValues namespaces));
 
-    homeManager = appParts "homeManager";
+    homeManager = appParts "home";
   };
 
   evalChecks.flake-modules.text = lib.concatLines (lib.attrNames config.flake.modules.nixos);

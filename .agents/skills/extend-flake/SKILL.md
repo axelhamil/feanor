@@ -11,7 +11,7 @@ description: Recipes to add an app, feature, hardware module, profile, base tool
 
 - One folder per tool under its layer (`modules/apps/<name>/`, `modules/features/<name>/`...), never a loose `.nix` at layer level. A file starting with `_` is not a module: use it for a value a neighbour imports by hand.
 - Nothing is loaded on its own. `modules/default.nix` names every feature, profile, hardware module, base tool and app by its path, sorted (`base` aside); `modules/checks.nix` lists every `check.nix` and `*-check.nix` under `modules/features` and `modules/apps`, sorted; any other new file goes in the `imports` of the `default.nix` beside it. The `imports` check names what you forgot.
-- A feature, profile, hardware module, base tool or app part is a plain NixOS or home-manager module. Beside the usual arguments it may take `inputs` and `self`; it never sees the flake-parts `config`. A check is a flake-parts module.
+- A feature, profile, hardware module, base tool or app part is a plain NixOS or home-manager module. Beside the usual arguments it may take `inputs` and `self`; it never sees `forge` nor the flake-parts `config`. A host and a person also take `forge`. A check is a flake-parts module, which takes `forge` too.
 - `git add` every new file before any `nix` command, or nix does not see it.
 - No comments in `.nix` and `.sh`, except the example hosts and `modules/users/alice`.
 - Values a user may override go through `mkDefaults` of `lib/`. `enable` flags and lists meant to be extended stay plain.
@@ -19,11 +19,11 @@ description: Recipes to add an app, feature, hardware module, profile, base tool
 - State outside `/nix`, `/home`, `/persist` is wiped at boot: persist it from the module that owns it (`environment.persistence."/persist".directories`), or list it in `doctor.ephemeralPaths` when it may vanish. Home state: `home.persistence."/persist".directories` with `relativeToHome`, or `persistInEveryHome` from a NixOS module.
 - No module imports an app or a feature. Read a neighbour's option instead (`config.programs.fuzzel.enable`).
 - Helpers are plain functions of `lib/` and `lib/testing/`, imported by path in each file that uses them; count one `../` per folder down from the repo root (3 in `modules/apps/<name>/`, 4 in `modules/features/base/<tool>/`). A package of the flake is `self.packages.${pkgs.stdenv.hostPlatform.system}.<name>`, with `self` an argument of the module.
-- Never set `nixpkgs.hostPlatform`: the registry does.
+- Only a host sets `nixpkgs.hostPlatform`.
 
 ## App: `modules/apps/<name>/`
 
-Everything a user runs, with its config. Tools with nothing to configure are nixpkgs names in `apps`, not apps.
+Everything a user runs, with its config. Tools with nothing to configure are nixpkgs packages in `home.packages` or `environment.systemPackages`, not apps.
 
 `home.nix`, a home-manager module for every user of the app:
 
@@ -53,7 +53,7 @@ in
 }
 ```
 
-- Index: `<name>.home = ./apps/<name>/home.nix;` in the `apps` of `modules/default.nix`, or `<name> = { system = ./apps/<name>/system.nix; home = ./apps/<name>/home.nix; };`. No `default.nix` in the folder. A home-manager option in `system.nix` throws.
+- Index: `<name>.home = ./apps/<name>/home.nix;` in the `apps` of `modules/default.nix`, or `<name> = { system = ./apps/<name>/system.nix; home = ./apps/<name>/home.nix; };`. No `default.nix` in the folder. A host imports `forge.apps.<name>`; a person `forge.apps.<name>.home`, and `forge.apps.<name>.system` when it exists. A home-manager option in `system.nix` throws.
 - Smallest real one: `modules/apps/btop/home.nix`. With persistence and a test: `modules/apps/firefox/`. With both parts: `modules/apps/zsh/`.
 - Test: `check.nix`, listed as `./apps/<name>/check.nix` in `modules/checks.nix`, giving `app-<name>`. The machine has user `tester`; `test.py` starts with `machine.wait_for_unit("home-manager-tester.service")`. An app whose `system.nix` sets `nixpkgs.config` has no such test, as `steam`: the packages of a test machine are read-only.
 
@@ -61,12 +61,12 @@ in
 {
   lib,
   inputs,
-  config,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs config; }) appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs forge; }) appCheck;
 in
 {
   perSystem = appCheck "<name>" { testScripts = [ ./test.py ]; };
@@ -95,15 +95,15 @@ in
 
 - A NixOS module in `default.nix`. Index: `<name> = ./features/hardware/<name>;` in the `hardware` of `modules/default.nix`.
 - Several names from one folder: one file per name over a shared `_board.nix`, each with its line in the index, as `raspberry-pi`.
-- A name in `hardware = [ ]` resolves to that index, else to `inputs.nixos-hardware.nixosModules.<name>`: add a module only for what nixos-hardware lacks.
+- A host imports it as `forge.hardware.<name>`, and a nixos-hardware profile as `inputs.nixos-hardware.nixosModules.<name>`: add a module only for what nixos-hardware lacks.
 - No module check: the hosts' `<host>-toplevel` covers it.
 
 ## Profile: `modules/features/profiles/<name>/`
 
-- A NixOS module in `default.nix`, one role per host (`profile = "<name>";`). Index: `<name> = ./features/profiles/<name>;` in the `profiles` of `modules/default.nix`.
+- A NixOS module in `default.nix`, one role per host (`forge.profiles.<name>`). Index: `<name> = ./features/profiles/<name>;` in the `profiles` of `modules/default.nix`.
 - Built on another profile: `imports = [ ../desktop ];`, as `laptop`.
 - Test: `check.nix` as for an app, with `../../../../lib/testing` and `profileCheck "<name>" { testScripts = [ ./test.py ]; }`, giving `profile-<name>`.
-- Name it in the comment of the `profile` field of every example host, in the `profile` description of `modules/flake/hosts/_fields.nix`, then run `nix run .#options-doc`.
+- Give it a line in every example host, with the other roles.
 
 ## Base tool: `modules/features/base/<tool>/`
 
@@ -113,47 +113,64 @@ in
 
 ## Host: `modules/hosts/<name>/default.nix`
 
+A plain NixOS module: imports, then options.
+
 ```nix
+{ inputs, forge, ... }:
+
 {
-  configurations.nixos.<name> = {
-    system = "x86_64-linux";
-    stateVersion = "26.05";
-    profile = "desktop";
-    features = [ "disk" "ssh" ];
-    apps = [ "zsh" "git" ];
-    hardware = [ ];
-    users.<person> = { };
-  };
+  imports = [
+    forge.profiles.desktop
+    forge.features.disk
+    forge.hardware.firmware
+    inputs.nixos-hardware.nixosModules.common-pc-ssd
+    forge.apps.firefox
+    forge.users.<person>
+  ];
+
+  nixpkgs.hostPlatform = "x86_64-linux";
+  system.stateVersion = "26.05";
+  time.timeZone = "Europe/Paris";
 }
 ```
 
-- Index: `modules/hosts/default.nix`.
-- Every field with its type: `docs/reference/options.md`. Name: 1 to 63 letters, digits, `-`, `_`.
+- Index: `<name> = ./<name>;` in `modules/hosts/default.nix`. That name is the host name: 1 to 63 letters, digits, `-`, `_`.
 - Copy `modules/hosts/example` rather than writing from scratch; a fresh fork runs `nix run .#init` instead.
-- Optional: `installer.testedHosts = [ "<name>" ];` adds `<name>-installer`. Checks `<name>-toplevel`, `<name>-boots` and the disk ones are generated.
-- A variant: `specialisations.gaming = { features = [ ]; apps = [ "steam" "gamemode" "mangohud" ]; hardware = [ ]; module = { }; };` adds to the host's lists, by the same names; `forge update -s gaming` switches to it, `forge update -S` goes back ([docs/how-to/specialisations.md](../../../docs/how-to/specialisations.md)). A variant that changes the kernel or a kernel module package applies from the boot menu only.
+- Optional: `disk.testInstaller = true;` adds `<name>-installer`; a `test.py` next to the file is added to `<name>-boots`. Checks `<name>-toplevel`, `<name>-boots` and the disk ones are generated.
+- A variant: `specialisation.gaming.configuration.imports = [ forge.apps.steam forge.apps.gamemode ];` adds to the host; `forge update -s gaming` switches to it, `forge update -S` goes back ([docs/how-to/specialisations.md](../../../docs/how-to/specialisations.md)). A variant that changes the kernel or a kernel module package applies from the boot menu only.
+- No field of ours: a setting without a NixOS option gets one in the module that owns it, as `disk.testInstaller` in `modules/features/disk`.
 
 ## Person: `modules/users/<name>/default.nix`
 
-- Index: `modules/users/default.nix`.
-- `{ users.<name> = { fullName = ""; email = null; sshKeys = [ ]; apps = [ ]; module = { }; }; }`. `module` is the person's home-manager config; several files of the folder may each set part of it, imported by its `default.nix`.
-- A host gets the account with `users.<name> = { admin = true; groups = [ ]; apps = [ ]; };`.
+```nix
+{ forge, pkgs, ... }:
 
-## Registry field: `modules/flake/hosts/_fields.nix` or `users.nix`
+{
+  imports = [ forge.apps.zsh.system ];
 
-- Plain values only, names as lists, never `enable` booleans; turn them into imports at the flake-parts level, never inside a NixOS module.
-- Add a line for the field in all three example hosts (or in `modules/users/alice`), run `nix run .#options-doc`, and keep `forge init` (`crates/forge-init/src/`) able to rewrite the host by its lines.
-- A field relayed to a forge NixOS option reuses that option's declaration from `lib/`, as `flake`, `mirrors` and `signers` take `updateOptions`.
-- A field that names modules resolves inside `selection` in `_resolve.nix`, so a host's `specialisations` take it too; its unknown-name message names the field path (`specialisations.<variant>.<field>` for a variant) and gets a case in `modules/flake/hosts/namespaces-check.nix`.
+  users.users.<name> = {
+    isNormalUser = true;
+    description = "Full Name";
+    extraGroups = [ "wheel" ];
+    shell = pkgs.zsh;
+  };
+
+  home-manager.users.<name>.imports = [ forge.apps.zsh.home ];
+}
+```
+
+- Index: `<name> = ./<name>;` in `modules/users/default.nix`. A host gives the account with `forge.users.<name>`.
+- Other files of the folder may each hold a part of the home-manager config, named in `home-manager.users.<name>.imports`.
+- What differs on one machine is an option of that host: `users.users.<name>.extraGroups = [ "docker" ];`.
 
 ## Helper: `lib/<topic>.nix`
 
-- `{ lib }: { <name> = ...; }`, one file per topic, never a flake-parts module. It reads `lib` alone; what it needs from the flake is an argument of the function, as `appPart` takes `config.apps`.
+- `{ lib }: { <name> = ...; }`, one file per topic, never a flake-parts module. It reads `lib` alone; what it needs from the flake is an argument of the function, as `mkHost` takes `inputs` and `forge`.
 - Index: `inherit (import ./<topic>.nix { inherit lib; }) <name>;` in `lib/default.nix`. The `imports` check names a file it lacks.
-- For tests only: `lib/testing/<topic>.nix`, indexed in `lib/testing/default.nix`, which may also hand it `inputs`, `config` or `options`.
+- For tests only: `lib/testing/<topic>.nix`, indexed in `lib/testing/default.nix`, which may also hand it `inputs` or `forge`.
 - Use: `inherit (import <path to lib> { inherit lib; }) <name>;` in each file. No option, module argument or overlay carries helpers.
-- A question about the registry goes in `modules/flake/hosts/_queries.nix`.
-- A check that needs a whole system reuses `registryHost` and `registryMachine` (from registry fields) or `layerMachine` (`base` plus layers), and `testStateVersion`; never a hand-built `nixosSystem`.
+- A question about the hosts goes in `modules/flake/hosts/_queries.nix`.
+- A check that needs a whole system reuses `hostMachine` (a host module) or `layerMachine` (`base` plus layers), and `testStateVersion`; never a hand-built `nixosSystem`.
 - A check decided at evaluation is `evalChecks.<name> = { text = "..."; expect."<failure message>" = <condition>; };`, never a `perSystem` with `assert` and `writeText`.
 
 ## `forge` command: `crates/forge/` and `crates/forge-<capability>/`
@@ -192,7 +209,7 @@ in
 
 ## Finish
 
-1. Every new profile, feature, hardware module or app: one line in each of `modules/hosts/example`, `example-server` and `example-pi`, in its list, as `"<name>" # what the forker gets (docs/<page>.md)`, commented out (`# "<name>" # ...`) where it does not fit the role. A commented line changes nothing in the build. The `example-hosts` check names any missing line.
+1. Every new profile, feature, hardware module or app: one line in each of `modules/hosts/example`, `example-server` and `example-pi`, in its `imports`, as `forge.<namespace>.<name> # what the forker gets (docs/<page>.md)`, commented out where it does not fit the role. A commented line changes nothing in the build. The `example-hosts` check names any missing line.
 2. Every new page of `docs/` gets a line in `docs/README.md`, and every new app, feature, hardware module or profile a heading or first table cell naming it in backticks; `nix run .#forge -- check-docs` names what is missing. Fix a violation rather than adding it to `modules/flake/docs/pending.txt`, and delete the line of one you fixed.
 3. `ROADMAP.md` when the change ships a lot, with its guardrail check.
 4. `nix fmt`, then `nix flake check --no-build`; build the new check: `nix build -L .#checks.x86_64-linux.<check>`.

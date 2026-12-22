@@ -2,16 +2,13 @@ use std::path::Path;
 
 use forge_kit::{Pattern, PatternInvalid};
 
-pub(crate) const TEMPLATE: &str = "modules/hosts/example/default.nix";
 pub(crate) const EXAMPLE_PERSON: &str = "alice";
 pub(crate) const PERSON_TEMPLATE: &str = "modules/users/alice/default.nix";
 pub(crate) const HOSTS_INDEX: &str = "modules/hosts/default.nix";
 pub(crate) const PEOPLE_INDEX: &str = "modules/users/default.nix";
 
 pub(crate) const SYSTEMS: [&str; 2] = ["x86_64-linux", "aarch64-linux"];
-pub(crate) const PROFILES: [&str; 4] = ["desktop", "laptop", "server", "pi"];
 
-pub(crate) static LIST_ITEM: Pattern = Pattern::new(r#"^ *(# )?"([^"]+)"( # (.*))?$"#);
 pub(crate) static LOCALE: Pattern = Pattern::new(r"^[a-z]{2,3}_[A-Z]{2}\.UTF-8$");
 pub(crate) static WORD: Pattern = Pattern::new(r"^[A-Za-z0-9_+./-]+$");
 pub(crate) static HOST_NAME: Pattern =
@@ -20,57 +17,69 @@ pub(crate) static LOGIN: Pattern = Pattern::new(r"^[a-z_][a-z0-9_-]{0,31}$");
 pub(crate) static EMAIL: Pattern =
     Pattern::new(r#"^[^[:space:][:cntrl:]"]+@[^[:space:][:cntrl:]"]+$"#);
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Example {
+    #[default]
+    Desktop,
+    Server,
+    Pi,
+}
+
+impl Example {
+    pub(crate) const ALL: [Self; 3] = [Self::Desktop, Self::Server, Self::Pi];
+
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|example| example.name() == name)
+    }
+
+    pub(crate) fn suggested_for(system: &str) -> Self {
+        if system == "aarch64-linux" {
+            return Self::Pi;
+        }
+        Self::Desktop
+    }
+
+    pub(crate) fn names() -> String {
+        Self::ALL.map(Self::name).join(" ")
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Desktop => "example",
+            Self::Server => "example-server",
+            Self::Pi => "example-pi",
+        }
+    }
+
+    pub(crate) fn file(self) -> &'static str {
+        match self {
+            Self::Desktop => "modules/hosts/example/default.nix",
+            Self::Server => "modules/hosts/example-server/default.nix",
+            Self::Pi => "modules/hosts/example-pi/default.nix",
+        }
+    }
+
+    pub(crate) fn system(self) -> &'static str {
+        match self {
+            Self::Desktop | Self::Server => "x86_64-linux",
+            Self::Pi => "aarch64-linux",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Answers {
     pub host: String,
+    pub example: Example,
     pub system: String,
-    pub profile: String,
     pub login: String,
     pub full_name: String,
     pub email: String,
     pub time_zone: String,
     pub keyboard: String,
     pub locale: String,
-    pub features: Vec<String>,
-    pub hardware: Vec<String>,
-    pub apps: Vec<String>,
     pub keep_server: bool,
     pub keep_pi: bool,
-}
-
-#[must_use]
-pub(crate) fn words(list: &str) -> Vec<String> {
-    let mut words: Vec<String> = Vec::new();
-    for word in list.split(|c: char| c == ',' || c.is_whitespace()) {
-        if !word.is_empty() && !words.iter().any(|seen| seen == word) {
-            words.push(word.to_owned());
-        }
-    }
-    words
-}
-
-pub(crate) fn list_block(
-    template: &str,
-    block: &str,
-) -> Result<Vec<(String, String)>, PatternInvalid> {
-    let start = format!("{block} = [");
-    let mut entries = Vec::new();
-    let mut inside = false;
-    for line in template.lines() {
-        if !inside {
-            inside = line.trim_start_matches(' ') == start;
-            continue;
-        }
-        if line.trim_start_matches(' ').starts_with("];") {
-            break;
-        }
-        if let Some(captures) = LIST_ITEM.captures(line)? {
-            let name = captures.get(2).map_or("", |m| m.as_str());
-            let description = captures.get(4).map_or("", |m| m.as_str());
-            entries.push((name.to_owned(), description.to_owned()));
-        }
-    }
-    Ok(entries)
 }
 
 #[must_use]
@@ -90,44 +99,6 @@ pub(crate) fn detected_locale(language: &str) -> Result<String, PatternInvalid> 
     Ok("en_US.UTF-8".to_owned())
 }
 
-#[must_use]
-pub(crate) fn default_features(profile: &str, system: &str, known: &[String]) -> String {
-    let mut wanted: Vec<&str> = match profile {
-        "desktop" | "laptop" => vec!["disk", "plymouth", "greetd", "nix-ld", "printing"],
-        "server" => vec!["disk", "ssh"],
-        "pi" => vec!["ssh"],
-        _ => Vec::new(),
-    };
-    if system == "x86_64-linux" && profile != "pi" {
-        wanted.push("secure-boot");
-    }
-    known
-        .iter()
-        .filter(|feature| wanted.contains(&feature.as_str()))
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-#[must_use]
-pub(crate) fn default_hardware(profile: &str) -> &'static str {
-    match profile {
-        "desktop" | "laptop" => "firmware audio bluetooth",
-        "pi" => "raspberry-pi-5",
-        _ => "",
-    }
-}
-
-#[must_use]
-pub(crate) fn default_apps(profile: &str) -> &'static str {
-    match profile {
-        "desktop" | "laptop" => {
-            "hyprland waybar fuzzel kitty mako lock upgrade-notify direnv firefox"
-        }
-        _ => "",
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AnswerRejected {
     #[error(
@@ -140,8 +111,8 @@ pub enum AnswerRejected {
     HostTaken(String),
     #[error("the system is one of: {}", SYSTEMS.join(" "))]
     System,
-    #[error("the profile is one of: {}", PROFILES.join(" "))]
-    Profile,
+    #[error("the example is one of: {}", Example::names())]
+    Example,
     #[error(
         "a login has at most 32 lowercase letters, digits, - and _, and starts with a letter or _"
     )]
@@ -154,36 +125,26 @@ pub enum AnswerRejected {
     Email,
     #[error("letters, digits and _ + . / - only")]
     Word,
-    #[error("unknown feature \"{feature}\"; known: {}", known.join(" "))]
-    UnknownFeature { feature: String, known: Vec<String> },
-    #[error("\"{0}\" is not a module or package name")]
-    Name(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Check {
     Host,
+    Example,
     System,
-    Profile,
     Login,
     Text,
     Email,
     Word,
-    Features,
-    Names,
 }
 
 impl Check {
-    pub(crate) fn rejection(
-        self,
-        value: &str,
-        known_features: &[String],
-    ) -> Result<Option<AnswerRejected>, PatternInvalid> {
+    pub(crate) fn rejection(self, value: &str) -> Result<Option<AnswerRejected>, PatternInvalid> {
         let unless = |valid: bool, rejected| (!valid).then_some(rejected);
         let rejected = match self {
             Self::Host => unless(HOST_NAME.is_match(value)?, AnswerRejected::HostName),
             Self::System => unless(SYSTEMS.contains(&value), AnswerRejected::System),
-            Self::Profile => unless(PROFILES.contains(&value), AnswerRejected::Profile),
+            Self::Example => unless(Example::named(value).is_some(), AnswerRejected::Example),
             Self::Login => unless(LOGIN.is_match(value)?, AnswerRejected::Login),
             Self::Text => unless(is_one_line(value), AnswerRejected::Text),
             Self::Email => unless(
@@ -191,8 +152,6 @@ impl Check {
                 AnswerRejected::Email,
             ),
             Self::Word => unless(WORD.is_match(value)?, AnswerRejected::Word),
-            Self::Features => unknown_feature(value, known_features),
-            Self::Names => invalid_name(value)?,
         };
         Ok(rejected)
     }
@@ -202,52 +161,9 @@ fn is_one_line(value: &str) -> bool {
     !value.is_empty() && !value.chars().any(char::is_control)
 }
 
-fn unknown_feature(list: &str, known: &[String]) -> Option<AnswerRejected> {
-    let feature = words(list)
-        .into_iter()
-        .find(|feature| !known.contains(feature))?;
-    Some(AnswerRejected::UnknownFeature {
-        feature,
-        known: known.to_vec(),
-    })
-}
-
-fn invalid_name(list: &str) -> Result<Option<AnswerRejected>, PatternInvalid> {
-    for name in words(list) {
-        if !WORD.is_match(&name)? {
-            return Ok(Some(AnswerRejected::Name(name)));
-        }
-    }
-    Ok(None)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn lists_split_on_commas_and_spaces_and_keep_the_first_of_each_name() {
-        assert_eq!(words(" disk,ssh  docker,,disk "), ["disk", "ssh", "docker"]);
-    }
-
-    #[test]
-    fn default_features_follow_the_order_of_the_example_host() {
-        let known: Vec<String> = list_block(crate::app::fake::HOST, "features")
-            .unwrap()
-            .into_iter()
-            .map(|(name, _)| name)
-            .collect();
-
-        assert_eq!(
-            default_features("laptop", "x86_64-linux", &known),
-            "disk secure-boot plymouth greetd nix-ld printing"
-        );
-        assert_eq!(
-            default_features("server", "aarch64-linux", &known),
-            "disk ssh"
-        );
-        assert_eq!(default_features("pi", "x86_64-linux", &known), "ssh");
-    }
 
     #[test]
     fn the_time_zone_and_locale_are_read_from_the_machine() {

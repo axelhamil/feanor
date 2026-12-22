@@ -1,4 +1,9 @@
-{ lib, inputs, ... }:
+{
+  lib,
+  inputs,
+  config,
+  ...
+}:
 
 let
   inherit (import ../../../../lib { inherit lib; }) moduleArgs relativeToHome;
@@ -12,6 +17,7 @@ in
     useUserPackages = true;
 
     sharedModules = [
+      { home.stateVersion = lib.mkDefault config.system.stateVersion; }
       (
         { lib, config, ... }:
         {

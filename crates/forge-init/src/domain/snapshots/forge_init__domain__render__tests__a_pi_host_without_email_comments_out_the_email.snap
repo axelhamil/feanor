@@ -1,84 +1,54 @@
 ---
-source: forge/src/init/render.rs
-expression: "format!(\"{}\\n{}\", render_host(HOST, &answers, SIGNER),\nrender_person(PERSON, &answers))"
+source: forge-init/src/domain/render.rs
+expression: "format!(\"{}\\n{}\", render_host(PI, &answers, \"\", SIGNER).unwrap(),\nrender_person(PERSON, &answers).unwrap())"
 ---
-# One machine, one file: `nix run .#init` writes your own host from this file.
+{ forge, ... }:
+
 {
-  configurations.nixos.pi-box = {
-    system = "aarch64-linux";
+  imports = [
+    forge.profiles.pi # server tuned for a Raspberry Pi
+    forge.features.ssh # key-only SSH server
+    # forge.features.auto-upgrade # daily, no automatic rollback on a Pi
+    forge.hardware.raspberry-pi-5 # Raspberry Pi 5
+    forge.users.bob
+  ];
 
-    profile = "pi";
+  nixpkgs.hostPlatform = "aarch64-linux";
 
-    features = [
-      # "disk" # LUKS and btrfs, `/` wiped at every boot
-      # "secure-boot" # lanzaboote with its own keys
-      # "fido2" # a security key logs in and runs sudo
-      # "wipe-home" # an empty /home at every boot, needs disk
-      # "plymouth" # graphical boot splash
-      # "greetd" # the tuigreet login screen
-      # "docker" # rootless Docker
-      # "libvirt" # virtual machines with virt-manager
-      # "nix-ld" # run binaries not built for NixOS
-      "ssh" # key-only SSH server
-      # "printing" # CUPS with driverless network printers
-      # "auto-upgrade" # daily, the version CI validated
-    ];
+  time.timeZone = "Europe/Paris"; # such as "Europe/Paris"
+  i18n.defaultLocale = "fr_FR.UTF-8"; # such as "fr_FR.UTF-8"
+  services.xserver.xkb.layout = "fr"; # such as "fr"
+  console.keyMap = "fr"; # such as "fr"
 
-    hardware = [
-      # "common-pc-ssd" # nixos-hardware: weekly TRIM
-      # "firmware" # redistributable firmware
-      # "audio" # PipeWire
-      # "bluetooth" # Bluetooth, powered on at boot
-      # "nvidia" # NVIDIA GPU with the open kernel module
-      "raspberry-pi-5" # Raspberry Pi 5, aarch64-linux
-    ];
-
-    apps = [
-      # "hyprland" # Hyprland through uwsm
-      # "waybar" # a top bar
-      # "fuzzel" # an app launcher
-      # "kitty" # a terminal
-      # "mako" # a notification daemon
-      # "lock" # a lock screen
-      # "upgrade-notify" # a notification after an auto-upgrade
-      # "direnv" # per-project dev shells
-      # "firefox" # Firefox with telemetry off
-      # "zsh" # zsh with suggestions
-    ];
-
-    flake = "/home/bob/nixos";
-    # mirrors = [ "https://codeberg.org/bob/nixos.git" ]; # other copies of your fork
-    signers = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy"
-    ]; # keys signing deploy/<host>; init writes yours
-
-    timeZone = "Europe/Paris"; # such as "UTC"
-    locale = "fr_FR.UTF-8"; # such as "en_US.UTF-8"
-    keyboard = "fr"; # such as "us"
-
-    users.bob = {
-      # admin = false; # true by default: may run sudo
-    };
-  };
+  # update.flake = "github:bob/nixos";
+  update.signers = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy"
+  ]; # keys signing deploy/<host>; init writes yours
 }
 
-# One person, one folder. A host gives them an account with `users.bob`
-# (modules/hosts/example), and `nix run .#init` writes your own person from this file.
+# One person, one file. A host gives them an account by importing `forge.users.bob`.
+{ forge, pkgs, ... }:
+
 {
-  users.bob = {
-    fullName = "Bob \"the\" Builder \${x}";
+  imports = [ forge.apps.zsh.system ];
 
-    # email = "bob@example.org";
+  users.users.bob = {
+    isNormalUser = true;
+    description = "Bob \"the\" Builder \${x}";
+    extraGroups = [ "wheel" ];
+    shell = pkgs.zsh;
+    openssh.authorizedKeys.keys = [ ]; # such as "ssh-ed25519 AAAA... bob@laptop"
+  };
 
-    # Public SSH keys allowed to log in as bob.
-    sshKeys = [ ];
-
-    apps = [
-      "zsh" # zsh with suggestions
-      "git" # git, the person's name and email are the author
+  home-manager.users.bob = {
+    imports = [
+      forge.apps.zsh.home # zsh with suggestions
+      forge.apps.git.home # git
     ];
 
-    # Any other file of modules/users/bob may set part of it.
-    # module = { pkgs, ... }: { home.packages = [ pkgs.gimp ]; };
+    programs.git.settings.user = {
+      name = "Bob \"the\" Builder \${x}";
+      # email = "bob@example.org";
+    };
   };
 }

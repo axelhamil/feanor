@@ -43,7 +43,7 @@ let
       path = (kernelOf host).${output}.outPath;
     }) (kernelOf host).outputs;
 
-  kernelPins = lib.concatMap kernelPinsOf (lib.attrNames config.configurations.nixos);
+  kernelPins = lib.concatMap kernelPinsOf (lib.attrNames config.flake.nixosConfigurations);
 
   hostNamesOn = system: lib.attrNames (hostsOn system);
 
@@ -52,8 +52,8 @@ let
   checks = import ./_checks.nix { inherit lib; };
 
   hostChecks = lib.mapAttrs (
-    name: host: checks.hostChecksOf config.flake.checks.${host.system} name
-  ) config.configurations.nixos;
+    name: host: checks.hostChecksOf config.flake.checks.${host.config.nixpkgs.hostPlatform.system} name
+  ) config.flake.nixosConfigurations;
 
   matrix = lib.concatMap jobsOn config.systems;
 

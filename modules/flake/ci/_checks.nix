@@ -46,9 +46,9 @@ let
     init = "`nix run .#init` writes a first host and person whose system evaluates";
     feature-auto-upgrade-signed = "a machine with signers applies only a deploy commit they signed for it, never an older one";
     feature-auto-upgrade-sources = "a mirror that is not https, ssh or a local path stops the build, and one over ssh warns that it needs a root key and known host";
-    example-hosts = "every example host and the example person list every option the starter ships";
+    example-hosts = "every example host has a line for every profile, feature, hardware module and app the starter ships";
     wrong-namespace = "a name of another registry field, or an unknown person, stops the build with the field's own names";
-    apps-once = "an app named by the host and the person is imported once, and an unfree package of an overlay works as an app";
+    apps-once = "an app imported by the host, a profile and a person counts once";
     fork-overrides = "a fork overrides the shipped policy values with plain definitions, a nixos-hardware profile keeps its NVIDIA choice, and firmware and plymouth evaluate on a Raspberry Pi";
     hyprland-alone = "hyprland alone evaluates, warns that no terminal is registered, and binds no key to an app or to audio the host lacks";
     feature-dual-boot = "Windows on its own disk starts from the systemd-boot menu under Secure Boot, with or without BitLocker or its firmware entry, its disk unchanged and readable from NixOS read-only";

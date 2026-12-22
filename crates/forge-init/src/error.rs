@@ -30,7 +30,7 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
-    #[error("{0} has no `imports = [` list with one folder per line, so init cannot add yours")]
+    #[error("{0} is not a set with one `name = ./folder;` per line, so init cannot add yours")]
     IndexInvalid(&'static str),
     #[error("--{flag}: {reason}")]
     Answer {

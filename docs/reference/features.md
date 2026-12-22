@@ -1,6 +1,6 @@
 # Features
 
-The features that decide how a machine boots, stores its data and upgrades. A host lists them in `features`. Each section says what it turns on and links to the page that goes through it.
+The features that decide how a machine boots, stores its data and upgrades. A host imports each one as `forge.features.<name>`. Each section says what it turns on and links to the page that goes through it.
 
 The other features have their own page or section: `wipe-home`, `hibernate`, `fido2`, `dual-boot`, `greetd`, `plymouth`, `ssh`, `secrets`, `printing`, `docker`, `libvirt` and `nix-ld` ([docs index](../README.md)).
 

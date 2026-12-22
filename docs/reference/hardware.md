@@ -1,9 +1,15 @@
 # Hardware
 
-What each module of `modules/features/hardware` turns on. List the ones your machine needs in the host's `hardware`; a name with no module there resolves to a [nixos-hardware](https://github.com/NixOS/nixos-hardware) profile (`common-pc-ssd`, `framework-13-7040-amd`, ...).
+What each module of `modules/features/hardware` turns on. Import the ones your machine needs in the host. [nixos-hardware](https://github.com/NixOS/nixos-hardware) covers more machines and parts: its profiles are `inputs.nixos-hardware.nixosModules.<name>` (`common-pc-ssd`, `framework-13-7040-amd`, ...).
 
 ```nix
-hardware = [ "firmware" "amd-gpu" "audio" "bluetooth" ];
+imports = [
+  forge.hardware.firmware
+  forge.hardware.amd-gpu
+  forge.hardware.audio
+  forge.hardware.bluetooth
+  inputs.nixos-hardware.nixosModules.common-pc-ssd
+];
 ```
 
 ## `firmware`
@@ -28,7 +34,7 @@ An Intel GPU: the redistributable firmware, the graphics stack, and video decodi
 
 ## `nvidia`
 
-An NVIDIA GPU: the proprietary driver with NVIDIA's open kernel modules (Turing and later), its power management for suspend, and the graphics stack. It allows the unfree `nvidia-x11`, `nvidia-settings` and `nvidia-persistenced` packages by name. An older card needs `hardware.nvidia.open = false;` in the host's `module`.
+An NVIDIA GPU: the proprietary driver with NVIDIA's open kernel modules (Turing and later), its power management for suspend, and the graphics stack. It allows the unfree `nvidia-x11`, `nvidia-settings` and `nvidia-persistenced` packages by name. An older card needs `hardware.nvidia.open = false;` in the host.
 
 ## `raspberry-pi`
 

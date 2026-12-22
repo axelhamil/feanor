@@ -3,20 +3,18 @@ use std::path::Path;
 use forge_kit::Pattern;
 use forge_testkit::statics_declared_under;
 
-use crate::domain::answers::{EMAIL, HOST_NAME, LIST_ITEM, LOCALE, LOGIN, WORD};
-use crate::domain::render::{BARE_ATTRIBUTE, BLOCK_ITEM, BLOCK_START, FLAKE, SIGNERS};
+use crate::domain::answers::{EMAIL, HOST_NAME, LOCALE, LOGIN, WORD};
+use crate::domain::render::{BARE_ATTRIBUTE, FLAKE, INDEX_ENTRY, SIGNERS};
 
 const ALL: &[&Pattern] = &[
     &EMAIL,
     &HOST_NAME,
-    &LIST_ITEM,
     &LOCALE,
     &LOGIN,
     &WORD,
     &BARE_ATTRIBUTE,
-    &BLOCK_ITEM,
-    &BLOCK_START,
     &FLAKE,
+    &INDEX_ENTRY,
     &SIGNERS,
 ];
 

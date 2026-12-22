@@ -6,12 +6,12 @@ Nothing here depends on a third-party cloud service: DNS comes from your network
 
 ## DNS: systemd-resolved
 
-Every host runs systemd-resolved (`modules/features/base/resolved`). It uses the DNS servers your network announces. Two defaults differ from systemd's, and a host sets either one in its `module` to change it:
+Every host runs systemd-resolved (`modules/features/base/resolved`). It uses the DNS servers your network announces. Two defaults differ from systemd's, and a host sets either one to change it:
 
 - **No fallback DNS.** systemd ships with Cloudflare, Google and Quad9 compiled in as a fallback; `FallbackDNS=` is empty, so queries never leave for a provider you did not choose.
 - **LLMNR off.** It answers name lookups from anyone on the local network, the classic target of poisoning attacks.
 
-DNS-over-TLS and DNSSEC are off: both need servers that support them, and strict mode breaks home routers and captive portals. To pick your own resolvers, set them in your host's `module`:
+DNS-over-TLS and DNSSEC are off: both need servers that support them, and strict mode breaks home routers and captive portals. To pick your own resolvers, set them in your host:
 
 ```nix
 services.resolved.settings.Resolve = {
@@ -38,7 +38,7 @@ Add `ssh` to the features of a host you log into remotely.
 Add your public key to your person, in `modules/users/<you>/default.nix`, before the first remote login; it then opens every machine that gives you an account:
 
 ```nix
-users.<you>.sshKeys = [ "ssh-ed25519 AAAA... you@laptop" ];
+users.users.<you>.openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAA... you@laptop" ];
 ```
 
 Root cannot log in, so deploy as yourself: `nixos-rebuild switch --flake .#<host> --target-host <you>@<host> --sudo --ask-sudo-password`.

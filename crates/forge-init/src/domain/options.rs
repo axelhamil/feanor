@@ -2,42 +2,40 @@ use std::ffi::OsString;
 
 pub const USAGE: &str = "Usage: nix run .#init -- [options]
 
-Writes modules/hosts/<host>/default.nix from the commented example host and
-modules/users/<login>/default.nix from the example person, removes the examples and stages
-the result. Asks for every answer not given as an option.
+Copies an example host to modules/hosts/<host>/default.nix and the example person to
+modules/users/<login>/default.nix, writes your values in them, removes the examples and
+stages the result. Asks for every answer not given as an option.
 
   --host NAME            host name: 1 to 63 letters, digits, - and _, starting and ending with a letter or digit
-  --system SYSTEM        x86_64-linux (default) or aarch64-linux
-  --profile PROFILE      desktop, laptop, server or pi
+  --example EXAMPLE      the host to copy: example, a desktop (default), example-server or example-pi (default for aarch64-linux)
+  --system SYSTEM        x86_64-linux or aarch64-linux (default: the one of the example)
   --login LOGIN          your login name, and the name of your person in modules/users
   --full-name NAME       your full name
   --email EMAIL          your email, used by git; empty for none
   --time-zone ZONE       such as Europe/Paris (default: this machine's)
   --keyboard LAYOUT      such as fr (default: us)
   --locale LOCALE        such as fr_FR.UTF-8 (default: en_US.UTF-8)
-  --features LIST        features to turn on, comma or space separated (default: picked for the profile)
-  --hardware LIST        hardware modules or nixos-hardware profiles (default: firmware audio bluetooth for desktop and laptop, raspberry-pi-5 for pi, else none)
-  --apps LIST            apps for every user: starter apps or nixpkgs packages (default: picked for the profile)
   --keep-server          keep the example-server host
   --keep-pi              keep the example-pi host
   --yes                  ask nothing: use the defaults, fail on a missing answer
   -h, --help             show this help
+
+Then edit your host: it turns on what the example turns on, wipe-home aside. Comment out the
+imports your machine does not need, its hardware first, and uncomment the ones it does. Your
+person file holds your apps, your shell and your SSH keys.
 ";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Flags {
     pub host: String,
+    pub example: String,
     pub system: String,
-    pub profile: String,
     pub login: String,
     pub full_name: String,
     pub email: Option<String>,
     pub time_zone: String,
     pub keyboard: String,
     pub locale: String,
-    pub features: Option<String>,
-    pub hardware: Option<String>,
-    pub apps: Option<String>,
     pub keep_server: bool,
     pub keep_pi: bool,
     pub yes: bool,
@@ -57,19 +55,16 @@ pub enum ParseError {
     Unknown(String),
 }
 
-const VALUED: [&str; 12] = [
+const VALUED: [&str; 9] = [
     "--host",
+    "--example",
     "--system",
-    "--profile",
     "--login",
     "--full-name",
     "--email",
     "--time-zone",
     "--keyboard",
     "--locale",
-    "--features",
-    "--hardware",
-    "--apps",
 ];
 
 pub fn parse(args: &[OsString]) -> Result<Parsed, ParseError> {
@@ -95,17 +90,14 @@ pub fn parse(args: &[OsString]) -> Result<Parsed, ParseError> {
 
         match option.as_str() {
             "--host" => flags.host = value,
+            "--example" => flags.example = value,
             "--system" => flags.system = value,
-            "--profile" => flags.profile = value,
             "--login" => flags.login = value,
             "--full-name" => flags.full_name = value,
             "--email" => flags.email = Some(value),
             "--time-zone" => flags.time_zone = value,
             "--keyboard" => flags.keyboard = value,
             "--locale" => flags.locale = value,
-            "--features" => flags.features = Some(value),
-            "--hardware" => flags.hardware = Some(value),
-            "--apps" => flags.apps = Some(value),
             "--keep-server" => flags.keep_server = true,
             "--keep-pi" => flags.keep_pi = true,
             "--yes" => flags.yes = true,
@@ -132,8 +124,8 @@ mod tests {
             "--login",
             "bob",
             "--email=",
-            "--features",
-            "disk,ssh",
+            "--example",
+            "example-pi",
             "--keep-pi",
             "--yes=whatever",
         ]) else {
@@ -143,8 +135,7 @@ mod tests {
         assert_eq!(flags.host, "box");
         assert_eq!(flags.login, "bob");
         assert_eq!(flags.email.as_deref(), Some(""));
-        assert_eq!(flags.features.as_deref(), Some("disk,ssh"));
-        assert_eq!(flags.hardware, None);
+        assert_eq!(flags.example, "example-pi");
         assert!(flags.keep_pi && flags.yes && !flags.keep_server);
     }
 

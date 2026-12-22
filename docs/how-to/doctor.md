@@ -29,7 +29,7 @@ It prints one line per check: `OK`, `WARN`, `FAIL`, or `SKIP` when the host lack
 | Snapshots | `disk` | btrbk's last run against its schedule (a warning past twice the interval), and a snapshot of each subvolume |
 | Disk space | always | free space on `/`, a warning under 10 % |
 | Failed units | always | failed system units and the calling user's |
-| Updates | `flake` is a git checkout on the machine | fetches as the checkout's owner, then behind, ahead and uncommitted changes |
+| Updates | `update.flake` is a git checkout on the machine | fetches as the checkout's owner, then behind, ahead and uncommitted changes |
 | Upgrades | `auto-upgrade` | the last run in `/var/lib/auto-upgrade/state.json`: when it upgraded and what changed, or since when the machine is up to date; a warning with the reason when it was `refused`, `unreachable`, `waiting`, `failed` or `rolled-back`, or when the last success is more than 14 days old |
 | Signed deploys | `auto-upgrade` | the host's `signers`: a warning, at every run, while it has none and `auto-upgrade` applies any deploy commit its sources serve ([updates.md](../explanation/updates.md#signed-deploy-commits)) |
 | Boot | systemd-boot, as root | `bootctl list`: a warning when the newest generation spent its tries (`+0-`) and the machine runs an older one: it went back to the previous version. An entry counts as a generation when its version is a bare number or `Generation N` (also read from its title) |

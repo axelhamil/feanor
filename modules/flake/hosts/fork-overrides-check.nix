@@ -1,23 +1,12 @@
 {
   lib,
   inputs,
-  config,
-  options,
+  forge,
   ...
 }:
 
 let
-  inherit
-    (import ../../../lib/testing {
-      inherit
-        lib
-        inputs
-        config
-        options
-        ;
-    })
-    appMachine
-    ;
+  inherit (import ../../../lib/testing { inherit lib inputs forge; }) hostMachine;
 
   overrides = {
     "hardware.nvidia.open" = false;
@@ -41,64 +30,58 @@ let
 
   pathOf = lib.splitString ".";
 
-  forked = appMachine "fork-overrides" {
-    profile = "desktop";
-    features = [
-      "disk"
-      "secure-boot"
-      "ssh"
-      "auto-upgrade"
-      "docker"
-      "greetd"
+  forked = hostMachine "fork-overrides" {
+    imports = [
+      forge.profiles.desktop
+      forge.features.disk
+      forge.features.secure-boot
+      forge.features.ssh
+      forge.features.auto-upgrade
+      forge.features.docker
+      forge.features.greetd
+      forge.hardware.nvidia
+      forge.hardware.bluetooth
+      forge.apps.hyprland
+      forge.apps.zsh
+      forge.apps.steam
+      forge.apps.nix-index
     ];
-    hardware = [
-      "nvidia"
-      "bluetooth"
-    ];
-    apps = [
-      "hyprland"
-      "zsh"
-      "steam"
-      "nix-index"
-    ];
-    module = lib.foldl' lib.recursiveUpdate { } (
+    config = lib.foldl' lib.recursiveUpdate { } (
       lib.mapAttrsToList (name: lib.setAttrByPath (pathOf name)) overrides
     );
-  } [ ];
+  };
 
   ignored = lib.attrNames (
     lib.filterAttrs (name: value: lib.attrByPath (pathOf name) null forked != value) overrides
   );
 
-  device = appMachine "fork-overrides-device" {
-    hardware = [
-      "nvidia"
-      "asus-fa507nv"
+  device = hostMachine "fork-overrides-device" {
+    imports = [
+      forge.hardware.nvidia
+      inputs.nixos-hardware.nixosModules.asus-fa507nv
     ];
-  } [ ];
+  };
 
-  pi = appMachine "fork-overrides-pi" {
-    system = "aarch64-linux";
-    profile = "pi";
-    features = [ "plymouth" ];
-    hardware = [
-      "raspberry-pi-5"
-      "firmware"
+  pi = hostMachine "fork-overrides-pi" {
+    nixpkgs.hostPlatform = "aarch64-linux";
+    imports = [
+      forge.profiles.pi
+      forge.features.plymouth
+      forge.hardware.raspberry-pi-5
+      forge.hardware.firmware
     ];
-  } [ ];
+  };
 in
 {
-  evalChecks = lib.mkIf (config.users != { }) {
-    fork-overrides = {
-      text = "a fork overrides the shipped policy values with plain definitions, a nixos-hardware profile keeps its NVIDIA choice, and firmware and plymouth evaluate on a Raspberry Pi";
-      expect = {
-        "a plain definition in the host's module does not take effect: ${lib.concatStringsSep ", " ignored}" =
-          ignored == [ ];
-        "the nvidia module overrides the open kernel module choice of a nixos-hardware profile" =
-          !device.hardware.nvidia.open;
-        "firmware and plymouth do not evaluate on a Raspberry Pi" =
-          lib.isString pi.system.build.toplevel.drvPath;
-      };
+  evalChecks.fork-overrides = {
+    text = "a fork overrides the shipped policy values with plain definitions, a nixos-hardware profile keeps its NVIDIA choice, and firmware and plymouth evaluate on a Raspberry Pi";
+    expect = {
+      "a plain definition in the host does not take effect: ${lib.concatStringsSep ", " ignored}" =
+        ignored == [ ];
+      "the nvidia module overrides the open kernel module choice of a nixos-hardware profile" =
+        !device.hardware.nvidia.open;
+      "firmware and plymouth do not evaluate on a Raspberry Pi" =
+        lib.isString pi.system.build.toplevel.drvPath;
     };
   };
 }

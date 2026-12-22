@@ -24,7 +24,7 @@ pub enum Error {
         users: String,
     },
     #[error(
-        "{host} does not import the dual-boot feature, so Windows would be missing from its boot menu. Add \"dual-boot\" to its features, rebuild the installer, then run again."
+        "{host} does not import the dual-boot feature, so Windows would be missing from its boot menu. Add forge.features.dual-boot to its imports, rebuild the installer, then run again."
     )]
     WithoutDualBoot { host: String },
     #[error("--yes needs {0}.")]

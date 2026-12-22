@@ -1,14 +1,14 @@
 {
   lib,
   inputs,
-  config,
+  forge,
   ...
 }:
 
 let
   inherit (import ../../../../lib/testing { inherit lib inputs; }) vmCheck;
 
-  inherit (config) base;
+  inherit (forge) base;
 
   flake =
     pkgs:

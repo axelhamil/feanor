@@ -1,9 +1,14 @@
-{ lib, config, ... }:
+{
+  lib,
+  config,
+  forge,
+  ...
+}:
 
 let
   inherit (import ../../../lib/testing { inherit lib; }) testRevision diskTest;
   inherit (import ./_queries.nix { inherit lib config; }) hostsOn hasDisk;
-  inherit (config.features) wipe-home;
+  inherit (forge.features) wipe-home;
 
   hostConfig = name: config.flake.nixosConfigurations.${name};
 

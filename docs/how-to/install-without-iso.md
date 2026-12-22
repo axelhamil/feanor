@@ -16,7 +16,7 @@ After either one, go on with [step 5 of the tutorial](../tutorials/install.md#st
 [nixos-anywhere](https://github.com/nix-community/nixos-anywhere) installs over SSH, building on your machine. It has no flag for the device, so set it in the host first, with a stable name from `ls -l /dev/disk/by-id/` on the target (kernel names like `/dev/nvme0n1` can swap on a machine with several disks):
 
 ```nix
-module.disk.device = "/dev/disk/by-id/nvme-<model>_<serial>";
+disk.device = "/dev/disk/by-id/nvme-<model>_<serial>";
 ```
 
 Then prepare the passphrase and the user password locally, and install:

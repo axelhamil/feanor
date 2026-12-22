@@ -1,10 +1,14 @@
 # Hibernate (`hibernate`)
 
-Close the lid, walk away, come back to the same session days later. A host with `disk` that adds `hibernate` to its features can hibernate. Closing the lid suspends, then hibernates after a while. This page covers what it sets up, how to add it to a machine already installed, and how it lives with Secure Boot.
+Close the lid, walk away, come back to the same session days later. A host with `disk` that imports `forge.features.hibernate` can hibernate. Closing the lid suspends, then hibernates after a while. This page covers what it sets up, how to add it to a machine already installed, and how it lives with Secure Boot.
 
 ```nix
-features = [ "disk" "hibernate" ];
-module.hibernate.swapSize = "32G";
+imports = [
+  forge.features.disk
+  forge.features.hibernate
+];
+
+hibernate.swapSize = "32G";
 ```
 
 ## What it sets

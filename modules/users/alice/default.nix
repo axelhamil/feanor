@@ -1,43 +1,62 @@
-# One person, one folder: who they are and what follows them on every machine. Read it top
-# to bottom: uncomment a line to use it. A host gives them an account with `users.alice`
-# (modules/hosts/example), `nix run .#init` writes your own person from this file, and every
-# field is described in docs/reference/options.md.
+# One person, one file: a plain NixOS module with their account and what follows them on every
+# machine. A host gives them an account by importing `forge.users.alice`, whose name is its line
+# in modules/users/default.nix.
+{ forge, pkgs, ... }:
+
 {
-  users.alice = {
-    # Full name: the description of the account, and the git author name when an email is set.
-    fullName = "Alice Example";
+  # The system part of the apps below that have one.
+  imports = [
+    forge.apps.zsh.system # zsh, allowed as a login shell
+  ];
 
-    # Git author email; comment it out and git keeps no default author.
-    email = "alice@example.org";
+  users.users.alice = {
+    isNormalUser = true;
 
-    # Public SSH keys allowed to log in as alice, on every machine where this person has an account.
-    sshKeys = [ ]; # such as "ssh-ed25519 AAAA... alice@laptop"
+    # Full name, shown by the greeter.
+    description = "Alice Example";
 
-    # Security keys that log alice in and run sudo without a password on hosts with "fido2",
+    # Groups on every machine: "wheel" may run sudo.
+    extraGroups = [ "wheel" ];
+
+    # Login shell; bash without this line.
+    shell = pkgs.zsh;
+
+    # Public SSH keys allowed to log in as alice, on every machine that imports this person.
+    openssh.authorizedKeys.keys = [ ]; # such as "ssh-ed25519 AAAA... alice@laptop"
+
+    # Security keys that log alice in and run sudo without a password on hosts with `fido2`,
     # one line of `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge` each (docs/how-to/fido2.md).
     # u2fKeys = [ ":owBYz...,pSJ7...,es256,+presence" ];
+  };
 
-    # Apps that follow this person on every machine (none by default); a host adds its own.
-    # Each app stands alone: an app of modules/apps/<name>, else any nixpkgs package.
-    apps = [
-      "zsh" # zsh with suggestions, syntax highlighting and a shared history; the login shell of whoever lists it (docs/reference/apps.md)
-      "starship" # the starship prompt in plain-text symbols (docs/reference/apps.md)
-      "git" # git with the settings git's own developers use; the person's name and email are the author (docs/reference/apps.md)
-      "delta" # delta, a pager for git diffs and blame (docs/reference/apps.md)
-      "neovim" # neovim as $EDITOR, with the compiler, tree-sitter, ripgrep and fd most configs expect (docs/reference/apps.md)
-      "fzf" # fuzzy finder on Ctrl+T, Ctrl+R, Alt+C, listed by fd so .gitignore is respected (docs/reference/apps.md)
-      "zoxide" # `z` jumps to a directory you visited (docs/reference/apps.md)
-      "eza" # file listings with git status, as ll, la, lt (docs/reference/apps.md)
-      "bat" # bat, a `cat` with syntax highlighting (docs/reference/apps.md)
-      "btop" # a resource monitor (docs/reference/apps.md)
-      "ripgrep" # `rg`, a fast grep (nixpkgs)
-      "fd" # a fast find (nixpkgs)
-      "jq" # a JSON processor (nixpkgs)
-      # "stow" # links your dotfiles repository, ~/dotfiles by default, into your home at each switch (docs/reference/apps.md)
+  # Own home-manager config, on every machine (https://home-manager-options.extranix.com).
+  home-manager.users.alice = {
+    # Apps with their config, modules/apps/<name>. Each app stands alone and brings no other.
+    imports = [
+      forge.apps.zsh.home # zsh with suggestions, syntax highlighting and a shared history (docs/reference/apps.md)
+      forge.apps.starship.home # the starship prompt in plain-text symbols (docs/reference/apps.md)
+      forge.apps.git.home # git with the settings git's own developers use (docs/reference/apps.md)
+      forge.apps.delta.home # delta, a pager for git diffs and blame (docs/reference/apps.md)
+      forge.apps.neovim.home # neovim as $EDITOR, with the compiler, tree-sitter, ripgrep and fd most configs expect (docs/reference/apps.md)
+      forge.apps.fzf.home # fuzzy finder on Ctrl+T, Ctrl+R, Alt+C, listed by fd so .gitignore is respected (docs/reference/apps.md)
+      forge.apps.zoxide.home # `z` jumps to a directory you visited (docs/reference/apps.md)
+      forge.apps.eza.home # file listings with git status, as ll, la, lt (docs/reference/apps.md)
+      forge.apps.bat.home # bat, a `cat` with syntax highlighting (docs/reference/apps.md)
+      forge.apps.btop.home # a resource monitor (docs/reference/apps.md)
+      # forge.apps.stow.home # links your dotfiles repository, ~/dotfiles by default, into your home at each switch (docs/reference/apps.md)
     ];
 
-    # Own home-manager config, on every machine: packages, git aliases, editor settings.
-    # Another file of modules/users/alice may set part of it, once imported here (docs/reference/apps.md).
-    # module = { pkgs, ... }: { home.packages = [ pkgs.gimp ]; };
+    # Any other nixpkgs package.
+    home.packages = [
+      pkgs.ripgrep # `rg`, a fast grep
+      pkgs.fd # a fast find
+      pkgs.jq # a JSON processor
+    ];
+
+    # Author of the git commits; without an email, git asks for one.
+    programs.git.settings.user = {
+      name = "Alice Example";
+      email = "alice@example.org";
+    };
   };
 }

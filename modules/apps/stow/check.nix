@@ -1,13 +1,12 @@
 {
   lib,
   inputs,
-  config,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib { inherit lib; }) appPart;
-  inherit (import ../../../lib/testing { inherit lib inputs config; }) testStateVersion appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs forge; }) testStateVersion appCheck;
 in
 {
   perSystem = appCheck "stow" {
@@ -20,13 +19,13 @@ in
         ];
       in
       {
-        imports = [ (appPart config.apps "zsh" "nixos") ];
+        imports = [ forge.apps.zsh.system ];
         users.users = lib.genAttrs users (_: {
           isNormalUser = true;
           shell = pkgs.zsh;
         });
         home-manager.users = lib.genAttrs users (_: {
-          imports = map (app: appPart config.apps app "homeManager") [
+          imports = map (app: forge.apps.${app}.home) [
             "zsh"
             "git"
             "neovim"

@@ -1,25 +1,23 @@
 {
   lib,
   inputs,
-  options,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib { inherit lib; }) registryMachine;
-  inherit (import ../../../lib/testing { inherit lib options; }) registryHost;
+  inherit (import ../../../lib/testing { inherit lib inputs forge; }) hostMachine;
 
-  host = registryHost "facter-fixture" [
-    { facter = "${inputs.nixpkgs}/nixos/tests/facter/facter.json"; }
-  ];
-
-  nixos = (registryMachine inputs host [ ]).config;
+  nixos = hostMachine "facter-fixture" {
+    hardware.facter.reportPath = "${inputs.nixpkgs}/nixos/tests/facter/facter.json";
+  };
 in
 {
   evalChecks.facter = {
     text = nixos.hardware.facter.report.system;
     expect = {
-      "hardware.facter is off although the registry field `facter` is set" = nixos.hardware.facter.enable;
+      "hardware.facter is off although `hardware.facter.reportPath` is set" =
+        nixos.hardware.facter.enable;
       "the kvm virtualisation of the report did not add virtio_gpu to the initrd" =
         lib.elem "virtio_gpu" nixos.boot.initrd.kernelModules;
     };

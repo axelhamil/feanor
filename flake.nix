@@ -70,12 +70,28 @@
 
   outputs =
     inputs:
-    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
-      imports = [
-        ./modules/flake
-        ./modules/checks.nix
-        ./modules/users
-        ./modules/hosts
-      ];
-    };
+    let
+      inherit (inputs.nixpkgs) lib;
+      inherit (import ./lib { inherit lib; }) forgeModules mkHost;
+
+      hosts = import ./modules/hosts;
+
+      forge = forgeModules {
+        modules = import ./modules;
+        users = import ./modules/users;
+      };
+    in
+    inputs.flake-parts.lib.mkFlake
+      {
+        inherit inputs;
+        specialArgs = { inherit forge hosts; };
+      }
+      {
+        imports = [
+          ./modules/flake
+          ./modules/checks.nix
+        ];
+
+        flake.nixosConfigurations = lib.mapAttrs (mkHost inputs forge) hosts;
+      };
 }

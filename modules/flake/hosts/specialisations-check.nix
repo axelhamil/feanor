@@ -1,54 +1,43 @@
 {
   lib,
   inputs,
-  config,
-  options,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib { inherit lib; }) moduleArgs registryMachine;
-  inherit (import ../../../lib/testing { inherit lib options; }) registryHost testRevision;
-  person = lib.head (lib.attrNames config.users);
+  inherit (import ../../../lib { inherit lib; }) hostArgs hostModule;
+  inherit (import ../../../lib/testing { inherit lib inputs forge; }) hostMachine testRevision;
 
-  variants =
-    gaming:
-    registryHost "variants" [
-      {
-        users.${person} = { };
-        specialisations = { inherit gaming; };
-      }
-    ];
-
-  host = variants {
-    features = [ "nix-ld" ];
-    hardware = [ "bluetooth" ];
-    apps = [
-      "gamemode"
-      "mangohud"
-      "hello"
-    ];
-    module = {
+  variant =
+    { pkgs, ... }:
+    {
+      imports = [
+        forge.features.nix-ld
+        forge.hardware.bluetooth
+        forge.apps.gamemode
+        forge.apps.mangohud
+      ];
+      environment.systemPackages = [ pkgs.hello ];
       environment.variables.VARIANT_MODULE = "applied";
       boot.kernelModules = [ "ntsync" ];
       home-manager.sharedModules = [ { home.file.variant.text = "gaming"; } ];
     };
+
+  host = {
+    users.users.tester.isNormalUser = true;
+    home-manager.users.tester = { };
+    specialisation.gaming.configuration = variant;
   };
 
   steamVariant =
-    (registryMachine inputs (variants { apps = [ "steam" ]; }) [
-      {
-        fileSystems."/" = {
-          device = "/dev/null";
-          fsType = "ext4";
-        };
-        boot.loader.grub.enable = false;
-      }
-    ]).config.specialisation.gaming.configuration;
+    (hostMachine "variants" {
+      specialisation.gaming.configuration.imports = [ forge.apps.steam ];
+    }).specialisation.gaming.configuration;
 
   steamKept = lib.any (
     entry: entry.directory == ".steam"
-  ) steamVariant.home-manager.users.${person}.home.persistence."/persist".directories;
+  ) steamVariant.home-manager.users.tester.home.persistence."/persist".directories;
 in
 {
   perSystem =
@@ -56,17 +45,17 @@ in
     lib.mkIf (system == "x86_64-linux") {
       checks.specialisations =
         assert lib.assertMsg steamKept
-          "the homeManager part of an app named by a variant did not reach its users";
+          "the home part of an app imported by a variant did not reach its users";
         assert lib.assertMsg (lib.elem "ntsync" steamVariant.boot.kernelModules)
           "steam does not load ntsync, so /dev/ntsync is missing for Proton";
         pkgs.testers.runNixOSTest {
           name = "specialisations";
           globalTimeout = 400;
           node.pkgsReadOnly = false;
-          node.specialArgs = moduleArgs inputs;
+          node.specialArgs = hostArgs inputs forge;
           nodes.machine = {
             imports = [
-              host.module
+              (hostModule forge "variants" host)
               testRevision
             ];
             virtualisation.memorySize = 2048;

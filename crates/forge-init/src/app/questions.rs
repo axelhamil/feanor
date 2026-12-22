@@ -5,8 +5,8 @@ use forge_kit::{Confirm, InteractError, PatternInvalid};
 
 use crate::app::ports::{Environment, Ports};
 use crate::domain::answers::{
-    AnswerRejected, Answers, Check, EXAMPLE_PERSON, PROFILES, SYSTEMS, TEMPLATE, default_apps,
-    default_features, default_hardware, detected_locale, detected_time_zone, list_block, words,
+    AnswerRejected, Answers, Check, EXAMPLE_PERSON, Example, SYSTEMS, detected_locale,
+    detected_time_zone,
 };
 use crate::domain::options::Flags;
 use crate::error::Error;
@@ -21,33 +21,10 @@ pub(crate) struct Asker<'s, 'p, 'a> {
     pub ports: &'s mut Ports<'a>,
     pub root: &'p Path,
     pub env: &'p Environment,
-    pub template: &'p str,
     pub yes: bool,
-    known_features: Vec<String>,
 }
 
-impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
-    pub(crate) fn new(
-        ports: &'s mut Ports<'a>,
-        root: &'p Path,
-        env: &'p Environment,
-        template: &'p str,
-        yes: bool,
-    ) -> Result<Self, PatternInvalid> {
-        let known_features = list_block(template, "features")?
-            .into_iter()
-            .map(|(name, _)| name)
-            .collect();
-        Ok(Self {
-            ports,
-            root,
-            env,
-            template,
-            yes,
-            known_features,
-        })
-    }
-
+impl Asker<'_, '_, '_> {
     fn exists(&self, relative: &str) -> bool {
         self.ports.storage.exists(&self.root.join(relative))
     }
@@ -57,7 +34,7 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
         check: Check,
         value: &str,
     ) -> Result<Option<AnswerRejected>, PatternInvalid> {
-        let rejected = check.rejection(value, &self.known_features)?;
+        let rejected = check.rejection(value)?;
         Ok(rejected.or_else(|| self.taken(check, value)))
     }
 
@@ -163,48 +140,6 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
         )
     }
 
-    fn ask_list(
-        &mut self,
-        flag: &str,
-        given: Option<&str>,
-        suggested: &str,
-        check: Check,
-        prompt: &str,
-        title: Option<&str>,
-    ) -> Result<Vec<String>, Error> {
-        if let Some(value) = given {
-            return self
-                .ask(flag, Some(value), "", "", check, Need::Optional)
-                .map(|value| words(&value));
-        }
-        if self.yes {
-            return Ok(words(suggested));
-        }
-        if let Some(title) = title {
-            self.show_list(flag, title, suggested)?;
-        }
-        self.ask(flag, None, prompt, suggested, check, Need::Optional)
-            .map(|value| words(&value))
-    }
-
-    fn show_list(
-        &mut self,
-        block: &str,
-        title: &str,
-        suggested: &str,
-    ) -> Result<(), PatternInvalid> {
-        let chosen = words(suggested);
-        let entries = list_block(self.template, block)?;
-        self.ports
-            .warn(&format!("{title} (each one is described in {TEMPLATE}):"));
-        for (name, description) in entries {
-            let mark = if chosen.contains(&name) { "x" } else { " " };
-            self.ports
-                .warn(&format!("  [{mark}] {name:<14} {description}"));
-        }
-        Ok(())
-    }
-
     fn required(
         &mut self,
         flag: &str,
@@ -230,7 +165,6 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
         self.ask_machine(flags, &mut answers)?;
         self.ask_person(flags, &mut answers)?;
         self.ask_locale(flags, &mut answers)?;
-        self.ask_modules(flags, &mut answers)?;
         answers.keep_server = self.keep("example-server", flags.keep_server)?;
         answers.keep_pi = self.keep("example-pi", flags.keep_pi)?;
         Ok(answers)
@@ -238,26 +172,20 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
 
     fn ask_machine(&mut self, flags: &Flags, answers: &mut Answers) -> Result<(), Error> {
         answers.host = self.required("host", &flags.host, "Host name", "", Check::Host)?;
-        let systems = format!("System ({})", SYSTEMS.join(" "));
+        let example = self.required(
+            "example",
+            &flags.example,
+            &format!("Example to copy ({})", Example::names()),
+            Example::suggested_for(&flags.system).name(),
+            Check::Example,
+        )?;
+        answers.example = Example::named(&example).unwrap_or_default();
         answers.system = self.required(
             "system",
             &flags.system,
-            &systems,
-            "x86_64-linux",
+            &format!("System ({})", SYSTEMS.join(" ")),
+            answers.example.system(),
             Check::System,
-        )?;
-        let default_profile = if answers.system == "aarch64-linux" {
-            "pi"
-        } else {
-            "desktop"
-        };
-        let profiles = format!("Profile ({})", PROFILES.join(" "));
-        answers.profile = self.required(
-            "profile",
-            &flags.profile,
-            &profiles,
-            default_profile,
-            Check::Profile,
         )?;
         Ok(())
     }
@@ -292,36 +220,6 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
             self.required("locale", &flags.locale, "Locale", &language, Check::Word)?;
         Ok(())
     }
-
-    fn ask_modules(&mut self, flags: &Flags, answers: &mut Answers) -> Result<(), Error> {
-        let profile = answers.profile.as_str();
-        let features = default_features(profile, &answers.system, &self.known_features);
-        answers.features = self.ask_list(
-            "features",
-            flags.features.as_deref(),
-            &features,
-            Check::Features,
-            "Features, space separated (blank keeps the ones marked)",
-            Some("Features"),
-        )?;
-        answers.hardware = self.ask_list(
-            "hardware",
-            flags.hardware.as_deref(),
-            default_hardware(profile),
-            Check::Names,
-            "Hardware: starter modules or nixos-hardware profiles, space separated (blank for none)",
-            None,
-        )?;
-        answers.apps = self.ask_list(
-            "apps",
-            flags.apps.as_deref(),
-            default_apps(profile),
-            Check::Names,
-            "Apps for every user: starter apps or nixpkgs packages, space separated (blank keeps the ones marked)",
-            Some("Apps"),
-        )?;
-        Ok(())
-    }
 }
 
 fn answered<T>(answer: Result<T, InteractError>) -> Result<Option<T>, Interrupted> {
@@ -344,9 +242,7 @@ mod tests {
     #[test]
     fn an_empty_required_answer_and_a_wrong_one_are_asked_again() {
         let machine = fork();
-        let mut terminal = Typed::new(&[
-            "", "box", "", "", "bob", "Bob", "", "", "", "", "", "", "", "", "",
-        ]);
+        let mut terminal = Typed::new(&["", "box", "", "", "bob", "Bob", "", "", "", "", "", ""]);
 
         let outcome = run_init(
             &machine,
@@ -363,26 +259,18 @@ mod tests {
             outcome.err
         );
         assert_eq!(
-            &outcome.prompts[..10],
+            outcome.prompts,
             [
                 "Host name: ",
                 "Host name: ",
+                "Example to copy (example example-server example-pi) [example]: ",
                 "System (x86_64-linux aarch64-linux) [x86_64-linux]: ",
-                "Profile (desktop laptop server pi) [desktop]: ",
                 "Login: ",
                 "Full name: ",
                 "Email, for git (blank for none): ",
                 "Time zone [Europe/Berlin]: ",
                 "Keyboard layout [us]: ",
                 "Locale [de_DE.UTF-8]: ",
-            ]
-        );
-        assert_eq!(
-            &outcome.prompts[10..],
-            [
-                "Features, space separated (blank keeps the ones marked) [disk secure-boot plymouth greetd nix-ld printing]: ",
-                "Hardware: starter modules or nixos-hardware profiles, space separated (blank for none) [firmware audio bluetooth]: ",
-                "Apps for every user: starter apps or nixpkgs packages, space separated (blank keeps the ones marked) [hyprland waybar fuzzel kitty mako lock upgrade-notify direnv firefox]: ",
                 "Keep the example-server host [y/N]: ",
                 "Keep the example-pi host [y/N]: ",
             ]
@@ -392,7 +280,7 @@ mod tests {
     #[test]
     fn the_end_of_input_at_a_yes_no_question_keeps_nothing() {
         let machine = fork();
-        let mut terminal = Typed::new(&["box", "", "", "bob", "Bob", "", "", "", "", "", "", ""]);
+        let mut terminal = Typed::new(&["box", "", "", "bob", "Bob", "", "", "", ""]);
 
         let outcome = run_init(
             &machine,
@@ -420,9 +308,7 @@ mod tests {
     #[test]
     fn an_example_host_is_kept_only_by_an_answer_that_starts_with_y() {
         let machine = fork();
-        let mut terminal = Typed::new(&[
-            "box", "", "", "bob", "Bob", "", "", "", "", "", "", "", "", "yeah",
-        ]);
+        let mut terminal = Typed::new(&["box", "", "", "bob", "Bob", "", "", "", "", "", "yeah"]);
 
         let outcome = run_init(
             &machine,
@@ -482,15 +368,15 @@ mod tests {
                 "Bob",
                 "--email",
                 "",
-                "--apps",
-                "fire$fox",
+                "--example",
+                "example-laptop",
             ],
         );
 
         assert_eq!(outcome.code, 1);
         assert_eq!(
             outcome.err,
-            "forge init: --apps: \"fire$fox\" is not a module or package name\n"
+            "forge init: --example: the example is one of: example example-server example-pi\n"
         );
     }
 }

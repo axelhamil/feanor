@@ -1,14 +1,19 @@
 # Start `/home` empty at every boot
 
-A host with `disk` that adds `wipe-home` to its features forgets `/home` like `/`: every boot starts from an empty home, and only the paths you declared come back. A fresh home at every boot shows you which files you actually use.
+A host with `disk` that imports `forge.features.wipe-home` forgets `/home` like `/`: every boot starts from an empty home, and only the paths you declared come back. A fresh home at every boot shows you which files you actually use.
 
 > [!WARNING]
 > Anything in a home that you did not declare is gone at the next boot, kept only in a snapshot that a later boot deletes after 7 days, unless it is one of the 2 most recent. On a home in use, follow [Turn it on for a home in use](#turn-it-on-for-a-home-in-use).
 
 This page shows what happens at boot, how to declare what you keep, how to find what you forgot, and how to switch a home already in use.
 
+`nix run .#init` leaves it off in the host it writes. To turn it on, uncomment its line in the host:
+
 ```nix
-features = [ "disk" "wipe-home" ];
+imports = [
+  forge.features.disk
+  forge.features.wipe-home
+];
 ```
 
 ## What happens at boot
@@ -26,7 +31,7 @@ Declared paths live in `/persist/home/<you>` and are bind-mounted into your home
 |---|---|
 | `base` | `~/.ssh` and `~/.gnupg`, mode `0700`, in every home |
 | `gh` | `~/.config/gh`, mode `0700` |
-| `forge update` | the host's `flake` checkout, when it is a path in `/home/<you>/` (do not list it again) |
+| `forge update` | the checkout in the host's `update.flake`, when it is a path in `/home/<you>/` (do not list it again) |
 | `zsh` | `~/.local/state/zsh` |
 | `zoxide` | `~/.local/share/zoxide` |
 | `neovim` | `~/.local/share/nvim`, `~/.local/state/nvim` |
@@ -41,10 +46,10 @@ Declared paths live in `/persist/home/<you>` and are bind-mounted into your home
 | `upgrade-notify` | `~/.local/state/upgrade-notify` |
 | `wipe-home` | `~/.local/share/systemd/timers` (missed user timers still catch up) |
 
-Declare yours in your person's `module` ([apps.md](../reference/apps.md#change-a-default)), relative to your home:
+Declare yours in your person's home-manager config ([apps.md](../reference/apps.md#change-a-default)), relative to your home:
 
 ```nix
-users.<you>.module = {
+home-manager.users.<you> = {
   home.persistence."/persist" = {
     directories = [
       "projects"
@@ -60,7 +65,7 @@ users.<you>.module = {
 - Prefer directories to files: a persisted file is a bind mount, so an app that saves by renaming a new file over it fails.
 - `mode` only applies when the directory is first created in `/persist`.
 - Without `wipe-home` these lines do nothing, so the same user works on hosts that keep their home.
-- Packages installed with `nix profile add` are lost at reboot: name them in your `apps` ([apps.md](../reference/apps.md)).
+- Packages installed with `nix profile add` are lost at reboot: add them to your `home.packages` ([apps.md](../reference/apps.md)).
 
 ## Find what is missing
 

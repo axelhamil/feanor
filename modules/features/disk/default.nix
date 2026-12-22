@@ -31,6 +31,12 @@ in
     description = "Whole disk that disko wipes and formats at install. The installed system mounts its partitions by label, so this only matters to the install; the installer ISO and `disko-install --disk main` set it there. The default can never exist, so a forgotten device erases nothing.";
   };
 
+  options.disk.testInstaller = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = "Whether CI also runs `<host>-installer`: it boots the installer ISO of this host, installs on a blank disk and boots the result. Each one builds a whole ISO, so keep it to a light host.";
+  };
+
   options.disk.passphraseFile = lib.mkOption {
     type = lib.types.str;
     default = "/tmp/secret.key";

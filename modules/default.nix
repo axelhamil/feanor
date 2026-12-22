@@ -1,6 +1,7 @@
 {
   base = [
     ./features/base/update
+    ./features/base/accounts
     ./features/base/doctor
     ./features/base/forge
     ./features/base/home-manager

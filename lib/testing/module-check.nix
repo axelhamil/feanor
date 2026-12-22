@@ -1,14 +1,13 @@
 {
   lib,
   inputs,
-  config,
+  forge,
 }:
 
 let
-  inherit (import ../. { inherit lib; }) appPart;
   inherit (import ./pins.nix { inherit lib; }) testStateVersion;
   inherit (import ./vm-check.nix { inherit lib inputs; }) vmCheck;
-  inherit (config)
+  inherit (forge)
     base
     profiles
     features
@@ -21,12 +20,12 @@ let
     {
       imports = [
         base
-        (appPart apps app "nixos")
-        machine
-      ];
+      ]
+      ++ lib.optional (apps.${app} ? system) apps.${app}.system
+      ++ [ machine ];
       users.users.tester.isNormalUser = true;
       home-manager.users.tester = {
-        imports = [ (appPart apps app "homeManager") ];
+        imports = lib.optional (apps.${app} ? home) apps.${app}.home;
         home.stateVersion = testStateVersion;
       };
       virtualisation.memorySize = lib.mkDefault 2048;

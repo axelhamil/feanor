@@ -66,11 +66,11 @@ in
     }
     {
       assertion = !query;
-      message = "auto-upgrade fetches the deploy/<host> branch of the repository in the host's `flake` field, which cannot carry a query such as `?host=` or `?dir=`; got \"${flake}\". Use a plain `github:<owner>/<repo>`, or the repository's URL in `mirrors`.";
+      message = "auto-upgrade fetches the deploy/<host> branch of the repository in `update.flake`, which cannot carry a query such as `?host=` or `?dir=`; got \"${flake}\". Use a plain `github:<owner>/<repo>`, or the repository's URL in `mirrors`.";
     }
     {
       assertion = checkout || primary != [ ];
-      message = "auto-upgrade pulls from the host's `flake` field: a checkout on the machine (its `origin` remote), `github:<owner>/<repo>` or `git+https://...`; got ${
+      message = "auto-upgrade pulls from `update.flake`: a checkout on the machine (its `origin` remote), `github:<owner>/<repo>` or `git+https://...`; got ${
         if flake == null then "none" else "\"${flake}\""
       }.";
     }

@@ -8,20 +8,18 @@
 
 let
   inherit (import ../../../lib/testing { inherit lib; }) testRevision testMachineScript;
-  inherit (import ../hosts/_queries.nix { inherit lib config; }) installerHostsOn hasDisk;
+  inherit (import ../hosts/_queries.nix { inherit lib config; }) installerHostsOn accountsOf;
   installerSystem = import ./_system.nix {
     inherit
       lib
       inputs
       self
-      config
+      accountsOf
       ;
   };
-  inherit (config.installer) testedHosts;
 
-  untestable = lib.filter (
-    name: !(config.configurations.nixos ? ${name}) || !hasDisk name
-  ) testedHosts;
+  testedHostsOn =
+    system: lib.filterAttrs (_: host: host.config.disk.testInstaller) (installerHostsOn system);
 
   testing =
     { modulesPath, ... }:
@@ -59,7 +57,7 @@ in
             qemu_img = "${pkgs.qemu_test}/bin/qemu-img"
             iso = "${iso.config.system.build.isoImage}/iso/${iso.config.image.fileName}"
             host_name = ${builtins.toJSON name}
-            users = ${builtins.toJSON (lib.attrNames config.configurations.nixos.${name}.users)}
+            users = ${builtins.toJSON (accountsOf nixos)}
             passphrase_file = ${builtins.toJSON nixos.config.disk.passphraseFile}
 
             ${nixos.config.disk.unlockTestScript}
@@ -69,13 +67,8 @@ in
         };
     in
     {
-      checks =
-        lib.throwIf (untestable != [ ])
-          "installer.testedHosts: ${lib.concatStringsSep ", " untestable} has no installer: a tested host must exist and import disk."
-          (
-            lib.mapAttrs' (name: _: lib.nameValuePair "${name}-installer" (installerCheck name)) (
-              lib.filterAttrs (name: _: lib.elem name testedHosts) (installerHostsOn system)
-            )
-          );
+      checks = lib.mapAttrs' (name: _: lib.nameValuePair "${name}-installer" (installerCheck name)) (
+        testedHostsOn system
+      );
     };
 }

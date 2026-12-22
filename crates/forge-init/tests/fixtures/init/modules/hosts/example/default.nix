@@ -1,57 +1,37 @@
-# One machine, one file: `nix run .#init` writes your own host from this file.
+# One machine, one file, named by its line in modules/hosts/default.nix.
+{ inputs, forge, ... }:
+
 {
-  configurations.nixos.example = {
-    system = "x86_64-linux";
+  imports = [
+    forge.profiles.desktop # NetworkManager, latest kernel
+    # forge.profiles.laptop # desktop with a power-aware scheduler
 
-    profile = "desktop";
+    forge.features.disk # LUKS and btrfs, `/` wiped at every boot
+    forge.features.wipe-home # an empty /home at every boot, needs disk (docs/how-to/wipe-home.md)
+    # forge.features.fido2 # a security key logs in and runs sudo
+    forge.features.auto-upgrade # daily, the version CI validated
 
-    features = [
-      "disk" # LUKS and btrfs, `/` wiped at every boot
-      "secure-boot" # lanzaboote with its own keys
-      # "fido2" # a security key logs in and runs sudo
-      "wipe-home" # an empty /home at every boot, needs disk
-      "plymouth" # graphical boot splash
-      "greetd" # the tuigreet login screen
-      "docker" # rootless Docker
-      # "libvirt" # virtual machines with virt-manager
-      "nix-ld" # run binaries not built for NixOS
-      "ssh" # key-only SSH server
-      "printing" # CUPS with driverless network printers
-      "auto-upgrade" # daily, the version CI validated
-    ];
+    inputs.nixos-hardware.nixosModules.common-pc-ssd # weekly TRIM
+    forge.hardware.nvidia # NVIDIA GPU with the open kernel module
 
-    hardware = [
-      "common-pc-ssd" # nixos-hardware: weekly TRIM
-      "firmware" # redistributable firmware
-      "audio" # PipeWire
-      "bluetooth" # Bluetooth, powered on at boot
-      "nvidia" # NVIDIA GPU with the open kernel module
-      # "raspberry-pi-5" # Raspberry Pi 5, aarch64-linux
-    ];
+    # Shell tools usually go in the person's file (modules/users/alice).
+    forge.apps.firefox # Firefox with telemetry off
+    # forge.apps.zsh # zsh with suggestions
 
-    apps = [
-      "hyprland" # Hyprland through uwsm
-      "waybar" # a top bar
-      "fuzzel" # an app launcher
-      "kitty" # a terminal
-      "mako" # a notification daemon
-      "lock" # a lock screen
-      "upgrade-notify" # a notification after an auto-upgrade
-      "direnv" # per-project dev shells
-      "firefox" # Firefox with telemetry off
-      # "zsh" # zsh with suggestions
-    ];
+    forge.users.alice
+  ];
 
-    flake = "/home/alice/nixos";
-    # mirrors = [ "https://codeberg.org/alice/nixos.git" ]; # other copies of your fork
-    # signers = [ "ssh-ed25519 AAAA... deploy" ]; # keys signing deploy/<host>; init writes yours
+  nixpkgs.hostPlatform = "x86_64-linux";
+  system.stateVersion = "26.05";
 
-    timeZone = "Europe/Paris"; # such as "UTC"
-    locale = "fr_FR.UTF-8"; # such as "en_US.UTF-8"
-    keyboard = "fr"; # such as "us"
+  time.timeZone = "Europe/Paris"; # such as "UTC"
+  i18n.defaultLocale = "fr_FR.UTF-8"; # such as "en_US.UTF-8"
+  services.xserver.xkb.layout = "fr"; # such as "us"
+  console.keyMap = "fr"; # such as "us"
 
-    users.alice = {
-      # admin = false; # true by default: may run sudo
-    };
-  };
+  update.flake = "/home/alice/nixos";
+  # update.mirrors = [ "https://codeberg.org/alice/nixos.git" ]; # other copies of your fork
+  # update.signers = [ "ssh-ed25519 AAAA... deploy" ]; # keys signing deploy/<host>; init writes yours
+
+  # users.users.alice.extraGroups = [ "libvirtd" ]; # one more group
 }

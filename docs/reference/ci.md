@@ -39,7 +39,7 @@ A check that compiles a kernel is only evaluated in a PR, and built on the push 
 
 ## Checks
 
-Every host gets its checks from the registry, so a new host reaches CI without touching a workflow.
+Checks derive from `nixosConfigurations`, so a new host reaches CI without touching a workflow.
 
 Every VM test has a time budget, its `globalTimeout`, about 3 times its longest green run in CI: 400 seconds for a module test, 800 for `<host>-boots`, 1400 for `<host>-installer`, 1500 for `<host>-disk` and `<host>-wipe-home`, 2000 per measured host for `perf-regression`, whose derivation timeout adds 10 minutes and whose `perf` job, from the `timeout` of `ci.perfMatrix`, 60. A test past its budget fails with `timeout reached; test terminating`, before the derivation and job limits, and the report says which wait never ended. A wait that can hang on something outside the test script (console text, a password prompt, the firmware, a long `nix copy` or install) has its own timeout below the budget, and no test waits for a fixed delay.
 
@@ -52,7 +52,7 @@ Every VM test has a time budget, its `globalTimeout`, about 3 times its longest 
 | `<host>-sd-image` | Raspberry Pi hosts, in place of `<host>-boots` | the SD card image builds |
 | `<host>-disk` | hosts with `disk` | install on a blank disk, reboot, `/` wiped, a btrbk snapshot taken; with `secure-boot` on `x86_64-linux`, Secure Boot and the TPM2 unlock; with `hibernate`, a 1G swap file |
 | `<host>-wipe-home` | hosts with `disk` but not `wipe-home` | the same install with `wipe-home` added: `/home` starts empty at every boot, the previous one is kept read-only in `/.snapshots`, declared paths come back |
-| `<host>-installer` | hosts in `installer.testedHosts` only | the installer ISO installs the host without questions and the installed disk boots |
+| `<host>-installer` | hosts with `disk.testInstaller = true` only | the installer ISO installs the host without questions and the installed disk boots |
 
 ### Checks of the modules
 
@@ -67,22 +67,22 @@ Every VM test has a time budget, its `globalTimeout`, about 3 times its longest 
 | `feature-dual-boot-same-disk` | always, on `x86_64-linux` | `forge dual-boot install-beside-windows` refuses a 100M ESP, installs beside Windows on one disk, and the MSR, `C:` and recovery partition stay byte for byte the same |
 | `feature-dual-boot-systemd-boot` | always, on `x86_64-linux` | `feature-dual-boot` without `secure-boot`, on plain systemd-boot |
 | `feature-dual-boot-hook-failure` | always, on `x86_64-linux` | with lanzaboote, a boot loader install that fails makes the switch fail |
-| `specialisations` | always, on `x86_64-linux` | a registry host switches to a variant, gets its features, apps, hardware and `module`, and switches back |
+| `specialisations` | always, on `x86_64-linux` | a host switches to a variant, gets its features, apps, hardware and options, and switches back |
 
-### Checks of the registry and the docs
+### Checks of the composition and the docs
 
 | Check | When | What it proves |
 |---|---|---|
 | `treefmt` | every run, in the `lint` job | nixfmt, statix, deadnix and rustfmt find nothing |
-| `wrong-namespace` | always, on `x86_64-linux` | a name given to the wrong field (`features`, `profile`, `hardware`, `apps`, `users`) fails to evaluate, with an error that names the field and lists its own names; in `apps`, a name that is neither an app nor a package of the host's pkgs, overlays included |
-| `apps-once` | always, on `x86_64-linux` | an app named by both the host and the person is imported once, and an unfree package added by a host overlay and named in `apps` is installed and allowed |
-| `fork-overrides` | always, on `x86_64-linux` | plain definitions in a host's `module` override the default policy values of the shipped modules without `mkForce`, `nvidia` with a nixos-hardware profile keeps that profile's NVIDIA choice, and a Raspberry Pi with `firmware` and `plymouth` evaluates |
+| `wrong-namespace` | always, on `x86_64-linux` | in the old registry, which builds no host any more, a name given to the wrong field (`features`, `profile`, `hardware`, `apps`, `users`) fails to evaluate, with an error that names the field and lists its own names; in `apps`, a name that is neither an app nor a package of the host's pkgs, overlays included |
+| `apps-once` | always, on `x86_64-linux` | an app imported by the host, a profile and a person counts once |
+| `fork-overrides` | always, on `x86_64-linux` | plain definitions in a host override the default policy values of the shipped modules without `mkForce`, `nvidia` with a nixos-hardware profile keeps that profile's NVIDIA choice, and a Raspberry Pi with `firmware` and `plymouth` evaluates |
 | `hyprland-alone` | always, on `x86_64-linux` | `hyprland` alone evaluates and binds no key to an app or to audio the host lacks; with `kitty`, `fuzzel`, `lock` and the `audio` hardware module it binds them all |
 | `imports` | always, on `x86_64-linux` | every `.nix` file of `modules/features` and `modules/apps` is named by `modules/default.nix`, by `modules/checks.nix` or by the `default.nix` beside it, every other file and folder of `modules/` by its folder's `default.nix`, or `flake.nix` at the top, and every `.nix` file of `lib/` in the `default.nix` of its folder, so no feature or check vanishes silently; it names each one that is not. Files and folders starting with `_` are skipped |
 | `flake-modules` | always, on `x86_64-linux` | no name is published by two namespaces |
 | `vm-launchers` | on `x86_64-linux` | every test script under `lib/` and `modules/` that starts its own QEMU machine goes through `machine_command` of `testMachineScript` (`lib/testing`), which turns off QEMU's default network card so the firmware never boots over PXE: a call of a `create_*machine` launcher defined in neither (disko's `create_test_machine` included) must pass `start_command=machine_command(...)`; the check names each file and line that does not (`forge-ci check-vm-launchers`), and `rust-tests` proves it on fixtures |
 | `sync-develop` | always, on `x86_64-linux` | over local git repositories, `sync-develop` merges `main` through a [bridge commit](../how-to/ci.md#ship-a-hotfix) dated after the last release of `develop` and the previous bridge, and before every pending commit, so no pending commit sits behind the release of a hotfix; without a `v*` tag it merges `main` itself; it does nothing when `develop` holds `main`, leaves `develop` as it was on a conflict, and `main` still fast-forwards to `develop` after each sync |
-| `facter` | always, on `x86_64-linux` | a host with `facter` set to a sample report turns on nixpkgs' facter module |
+| `facter` | always, on `x86_64-linux` | a host with `hardware.facter.reportPath` set to a sample report turns on nixpkgs' facter module |
 | `options-doc` | always | `docs/reference/options.md` matches the registry options |
 | `docs` | always, on `x86_64-linux` | every relative link and `#anchor` of `README.md` and `docs/` resolves (`forge check-docs`, offline); every page of `docs/` is in `docs/README.md`; no page outside `docs/maintenance/` names upstream's examples or repository, unless the line says `<!-- docs-check: allow <name> -->`; every app, feature, hardware module and profile has a heading or first table cell naming it. Violations listed in `modules/flake/docs/pending.txt` pass, and a listed one that no longer fails stops the check |
 
@@ -132,16 +132,16 @@ VM tests run on `x86_64-linux` only: they need KVM, and GitHub's arm64 Linux run
 
 ## How the VM tests are built
 
-Checks are generated from the registry and from the `check.nix` files `modules/checks.nix` lists. `flake.ci.matrix` (`modules/flake/ci/`) lists them; `ci-plan` (`forge-ci plan`, `crates/forge-ci/src/plan.rs`) drops what the binary cache holds and, in a PR, any check that builds a host kernel. `perf-regression` comes from `modules/flake/hosts/perf-check.nix`.
+Checks are generated from the hosts and from the `check.nix` files `modules/checks.nix` lists. `flake.ci.matrix` (`modules/flake/ci/`) lists them; `ci-plan` (`forge-ci plan`, `crates/forge-ci/src/plan.rs`) drops what the binary cache holds and, in a PR, any check that builds a host kernel. `perf-regression` comes from `modules/flake/hosts/perf-check.nix`.
 
 ### Revision and helpers
 
-The helpers below live in `lib/testing/`, except `registryMachine`, in `lib/`. A check imports them by path: `inherit (import ../../../lib/testing { inherit lib inputs config; }) appCheck;`. `diskTest`, the pins and the machine scripts need `lib` alone; `vmCheck` also `inputs`; `moduleCheck`, its wrappers and `layerMachine` `inputs` and `config`; `registryHost` `options`; `appMachine` all of them.
+The helpers below live in `lib/testing/`. A check imports them by path: `inherit (import ../../../lib/testing { inherit lib inputs forge; }) appCheck;`. `diskTest`, the pins and the machine scripts need `lib` alone; `vmCheck` also `inputs`; `moduleCheck`, its wrappers, `layerMachine` and `hostMachine` `inputs` and `forge`.
 
 - Every test machine pins `configurationRevision` to `"test"` through `testRevision`, so a test derivation stays cached from one commit to the next. Only `<host>-toplevel` carries the real revision.
 - Every test machine sets its state version to `testStateVersion`.
 - A module test is named after its namespace and goes through `baseCheck` (`base-<tool>`), `featureCheck` (`feature-<name>`), `profileCheck` (`profile-<name>`), `appCheck` (`app-<name>`, with the app's two parts for a `tester` user) or `vmCheck`, all on `x86_64-linux` only. The first four are `moduleCheck "<layer>"`, which builds the node of each layer (`lib/testing/module-check.nix`).
-- A test system is never a hand-built `nixosSystem`. `registryHost <name> [ <fields> ]` evaluates registry fields into a host and `registryMachine inputs <host> [ <modules> ]` mounts it as `nixosConfigurations` does (`apps-once`, `fork-overrides`, `facter`, `specialisations`); `layerMachine <system> [ <modules> ]` builds `base` plus the listed layers without any registry, for the install tests that need a minimal closure (`feature-rollback`, `feature-hibernate`, `feature-dual-boot`, `feature-migration-without-disk`).
+- A test system is never a hand-built `nixosSystem`. `hostMachine <name> <module>` evaluates a host module through `mkHost`, as `nixosConfigurations` does, with a `tester` user and a file system to boot from (`apps-once`, `fork-overrides`, `facter`, `specialisations`); `layerMachine <system> [ <modules> ]` builds `base` plus the listed layers, for the install tests that need a minimal closure (`feature-rollback`, `feature-hibernate`, `feature-dual-boot`, `feature-migration-without-disk`).
 - A check decided at evaluation is an `evalChecks.<name>` entry (`modules/flake/eval-checks/default.nix`): a `text` and an `expect` set mapping each failure message to a condition that must hold. It builds `<name>` as that text on `x86_64-linux`, and stops the evaluation with every failing message, each prefixed by `<name>: `.
 - Time budget: `vmCheck` and its wrappers take a `globalTimeout` (400 seconds by default), a direct `runNixOSTest` sets its own, and a disko `installTest` goes through `diskTest`. The derivation timeout and the CI job limit sit above it, so the test fails first and names the wait that hung.
 
@@ -157,7 +157,7 @@ No test machine has a network card, so OVMF never tries PXE. The script generato
 
 ### Install, hibernate and rollback tests
 
-- `<host>-disk` is disko's install test: format, install, reboot, then `modules/features/disk/wipe-test.py`, `modules/features/disk/snapshots/snapshot-test.py`, `modules/features/base/doctor/disk-test.py`, `modules/features/base/update/disk-test.py` when the host's `flake` checkout is persisted, and the `wipe-home` scripts on a host with `wipe-home`. It runs Secure Boot and TPM2 under OVMF when the host also imports `secure-boot`. The `home-manager-<user>` services fail there, since disko's harness shares the host store over 9p; `<host>-boots` covers them.
+- `<host>-disk` is disko's install test: format, install, reboot, then `modules/features/disk/wipe-test.py`, `modules/features/disk/snapshots/snapshot-test.py`, `modules/features/base/doctor/disk-test.py`, `modules/features/base/update/disk-test.py` when the checkout of `update.flake` is persisted, and the `wipe-home` scripts on a host with `wipe-home`. It runs Secure Boot and TPM2 under OVMF when the host also imports `secure-boot`. The `home-manager-<user>` services fail there, since disko's harness shares the host store over 9p; `<host>-boots` covers them.
 - A host with `hibernate` runs `<host>-disk` with a 1G swap file, since the test disk has 4 GiB. `feature-hibernate` installs a minimal `disk` and `hibernate` machine and copies its store onto the disk with `storeOnDiskTest`: like nixpkgs' own hibernate test, it does not resume on a store shared with the host.
 - `feature-rollback` (`modules/features/auto-upgrade/rollback-check.nix`) installs a minimal `disk` and `auto-upgrade` machine, `feature-rollback-secure-boot` the same with `secure-boot` after the TPM2 enrollment. Both copy the store onto the disk (nix cannot open the store shared over 9p) and install a second generation whose service required by `boot-complete.target` fails, so `systemd-bless-boot` never blesses it. That generation drops `systemd-boot-check-no-failures` from `boot-complete.target`, and the test checks it never ran, so the health check alone blocks the blessing. The test boots it 3 times (`+2-1`, `+1-2`, `+0-3`) and checks the next boot starts generation 1 again. `feature-rollback-failed-unit` uses a service failing after `multi-user.target`, caught by `systemd-boot-check-no-failures`.
 

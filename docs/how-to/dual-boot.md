@@ -1,10 +1,15 @@
 # Dual boot with Windows (`dual-boot`)
 
-A host with `disk` that adds `dual-boot` to its features shows Windows in the systemd-boot menu. Power on, pick NixOS or Windows, and both start with Secure Boot on. You never open the firmware menu.
+A host with `disk` that imports `forge.features.dual-boot` shows Windows in the systemd-boot menu. Power on, pick NixOS or Windows, and both start with Secure Boot on. You never open the firmware menu.
 
 ```nix
-features = [ "disk" "secure-boot" "dual-boot" ];
-module.dualBoot.windowsPartition = "/dev/disk/by-uuid/0123456789ABCDEF";
+imports = [
+  forge.features.disk
+  forge.features.secure-boot
+  forge.features.dual-boot
+];
+
+dualBoot.windowsPartition = "/dev/disk/by-uuid/0123456789ABCDEF";
 ```
 
 It works with and without `secure-boot`, with Windows on its own disk or on the same disk as NixOS.

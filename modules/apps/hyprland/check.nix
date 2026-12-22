@@ -1,13 +1,12 @@
 {
   lib,
   inputs,
-  config,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib { inherit lib; }) appPart;
-  inherit (import ../../../lib/testing { inherit lib inputs config; }) appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs forge; }) appCheck;
 
   desktopApps = [
     "waybar"
@@ -21,11 +20,11 @@ in
   perSystem = appCheck "hyprland" {
     machine = {
       imports = [
-        config.features.greetd
-        (appPart config.apps "lock" "nixos")
+        forge.features.greetd
+        forge.apps.lock.system
       ];
       users.users.tester.password = "test";
-      home-manager.users.tester.imports = map (app: appPart config.apps app "homeManager") desktopApps;
+      home-manager.users.tester.imports = map (app: forge.apps.${app}.home) desktopApps;
       virtualisation = {
         memorySize = 4096;
         cores = 2;

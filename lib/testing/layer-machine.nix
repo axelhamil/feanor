@@ -1,7 +1,7 @@
 {
   lib,
   inputs,
-  config,
+  forge,
 }:
 
 let
@@ -14,7 +14,7 @@ in
     inputs.nixpkgs.lib.nixosSystem {
       specialArgs = moduleArgs inputs;
       modules = [
-        config.base
+        forge.base
         {
           nixpkgs.hostPlatform = system;
           system.stateVersion = testStateVersion;

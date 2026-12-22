@@ -206,7 +206,7 @@ The branch therefore only moves forward, each promotion holds the previous one, 
 
 Before building on the tip of `deploy/<host>`, `promote` checks it against the public key it derives from the secret (`ssh-keygen -y`). A tip that is not a promotion signed for that host is neither a parent nor a reason to answer `already at or past`, and the run warns about it. So a branch deleted or reset by hand never holds the machines back.
 
-Machines whose host lists the public key in `signers` apply only such commits, signed for them ([updates.md](../explanation/updates.md#signed-deploy-commits)). Without the secret, `promote` prints `unsigned: DEPLOY_SIGNING_KEY is not set, ...` and moves the branches to the commits of `main`, unsigned, which those machines refuse.
+Machines whose host lists the public key in `update.signers` apply only such commits, signed for them ([updates.md](../explanation/updates.md#signed-deploy-commits)). Without the secret, `promote` prints `unsigned: DEPLOY_SIGNING_KEY is not set, ...` and moves the branches to the commits of `main`, unsigned, which those machines refuse.
 
 How the key is kept:
 
@@ -216,7 +216,7 @@ How the key is kept:
 
 ## Mirror to a second forge
 
-The `mirror` workflow copies `main` and the `deploy/*` branches to another forge (Codeberg, a Forgejo, Gitea or GitLab instance, or another GitHub repository), which machines list in their `mirrors` ([updates.md](../explanation/updates.md#sources)). It runs on every push to `main` and to `deploy/*`. The `promote` job pushes `deploy/*` with the App token. Unlike pushes made with `GITHUB_TOKEN`, those trigger workflows, so each promotion reaches the mirror. Runs queue one after the other, and each one pushes the branches as they are when it starts.
+The `mirror` workflow copies `main` and the `deploy/*` branches to another forge (Codeberg, a Forgejo, Gitea or GitLab instance, or another GitHub repository), which machines list in their `update.mirrors` ([updates.md](../explanation/updates.md#sources)). It runs on every push to `main` and to `deploy/*`. The `promote` job pushes `deploy/*` with the App token. Unlike pushes made with `GITHUB_TOKEN`, those trigger workflows, so each promotion reaches the mirror. Runs queue one after the other, and each one pushes the branches as they are when it starts.
 
 The mirror holds the fork's commits, not its inputs. While GitHub is down, a `deploy/<host>` whose `flake.lock` is the one the machine already runs builds from the mirror. One whose `flake.lock` changed, as after every weekly lock update, needs its new `github:` inputs. Neither the mirror nor the binary cache holds them (Cachix keeps no sources). That build fails, the auto-upgrade run is recorded as `failed`, and the next daily auto-upgrade run retries.
 

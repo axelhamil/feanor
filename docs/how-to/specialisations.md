@@ -5,15 +5,21 @@ One machine, several setups: a quiet one for work, one for games. A variant is t
 ## Declare one
 
 ```nix
-configurations.nixos.<host> = {
-  # ... the host's fields
-  specialisations.gaming = {
-    apps = [ "steam" "gamemode" "mangohud" ];
+{ forge, ... }:
+
+{
+  # ... the rest of the host
+  specialisation.gaming.configuration = {
+    imports = [
+      forge.apps.steam
+      forge.apps.gamemode
+      forge.apps.mangohud
+    ];
   };
-};
+}
 ```
 
-A variant takes `features`, `apps`, `hardware` and `module`, by the same names as the host and added to the host's. An unknown name stops the build and names the field, such as `configurations.nixos.<host>.specialisations.gaming.features`. Anything else goes in its `module`, plain NixOS config. To let a variant change a value the host sets, the host sets it with `lib.mkDefault`.
+A variant is a module like the host: it imports features, apps and hardware from `forge`, added to the host's, and sets any NixOS option. To let a variant change a value the host sets, the host sets it with `lib.mkDefault`.
 
 A variant is a NixOS [specialisation](https://wiki.nixos.org/wiki/Specialisation) that inherits the host: one build gives the host and each of its variants.
 
@@ -44,10 +50,10 @@ With `secure-boot`, lanzaboote signs an entry for each variant, like systemd-boo
 | `gamemode` (app) | [Feral GameMode](https://github.com/FeralInteractive/gamemode): put `gamemoderun %command%` in a game's launch options; every user is in the `gamemode` group, which lets it set the CPU governor |
 | `mangohud` (app) | an overlay with FPS, frame times, the average and 1% low FPS, CPU and GPU load: put `mangohud %command%` in a game's launch options; Shift+F2 starts and stops a log in `~/.local/state/mangohud`, kept with `wipe-home` |
 
-Steam's unfree packages are allowed by the app. The GPU driver stays the host's `hardware` (`nvidia`, `amd-gpu`, `intel-gpu`), so the variant changes no kernel and switches without a reboot. The `desktop` profile already runs the `scx_lavd` scheduler, meant for games ([performance.md](../reference/performance.md)).
+Steam's unfree packages are allowed by the app. The GPU driver stays the one the host imports (`nvidia`, `amd-gpu`, `intel-gpu`), so the variant changes no kernel and switches without a reboot. The `desktop` profile already runs the `scx_lavd` scheduler, meant for games ([performance.md](../reference/performance.md)).
 
 No gaming kernel ships here: no public benchmark we found shows a gain in games over the default kernel. The variant above already runs the `scx_lavd` scheduler of the `desktop` profile.
 
-To try one anyway, a variant's `module` can set `boot.kernelPackages = pkgs.linuxPackages_zen;`, which applies from the boot menu only. `pkgs.linuxPackages_zen` comes from nixpkgs and its binary cache. The CachyOS kernel comes from [chaotic-nyx](https://github.com/chaotic-cx/nyx) or [nix-cachyos-kernel](https://github.com/xddxdd/nix-cachyos-kernel), each with its own cache to trust.
+To try one anyway, a variant can set `boot.kernelPackages = pkgs.linuxPackages_zen;`, which applies from the boot menu only. `pkgs.linuxPackages_zen` comes from nixpkgs and its binary cache. The CachyOS kernel comes from [chaotic-nyx](https://github.com/chaotic-cx/nyx) or [nix-cachyos-kernel](https://github.com/xddxdd/nix-cachyos-kernel), each with its own cache to trust.
 
 Measure before keeping it. Play the same scene in both setups with Shift+F2, then compare the average and the 1% low FPS of the two logs. A gain smaller than the spread between two runs of the same setup is noise.

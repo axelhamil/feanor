@@ -2,16 +2,19 @@
   lib,
   inputs,
   config,
+  forge,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs config; })
+  inherit (import ../../../lib/testing { inherit lib inputs forge; })
     testRevision
     baseFlake
     diskTest
     layerMachine
     ;
+
+  inherit (import ./_queries.nix { inherit lib config; }) accountsOf;
 
   host = "example";
 
@@ -55,7 +58,7 @@ let
       environment.etc."migration-test/next".source = nextSystem.system.build.toplevel;
 
       disko.tests.extraChecks = lib.mkForce ''
-        user = ${builtins.toJSON (lib.head (lib.attrNames config.configurations.nixos.${host}.users))}
+        user = ${builtins.toJSON (lib.head (accountsOf next))}
         failing_on_shared_store = ${
           builtins.toJSON (
             map (name: "${name}.service") (
@@ -87,7 +90,7 @@ let
     };
 
   withoutDisk = layerMachine "x86_64-linux" [ ];
-  withDisk = layerMachine "x86_64-linux" [ config.features.disk ];
+  withDisk = layerMachine "x86_64-linux" [ forge.features.disk ];
 
   generated = lib.mapAttrs (_: check: check.drvPath) (
     migrationChecks withoutDisk withDisk // migrationChecks withDisk withoutDisk

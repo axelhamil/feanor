@@ -25,7 +25,7 @@ New here? Read [the README](../README.md) first, then [Install on a machine](tut
 
 ## Reference
 
-- [Host options](reference/options.md): every field of a host and of a person.
+- [Host options](reference/options.md): the fields a host and a person had before they became plain modules.
 - [Features](reference/features.md): the disk layout, Secure Boot and unattended upgrades.
 - [Hardware](reference/hardware.md): what each hardware module turns on.
 - [Apps](reference/apps.md): everything a user runs, with its config in Nix.

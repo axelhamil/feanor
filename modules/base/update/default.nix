@@ -108,7 +108,16 @@ in
   };
 
   config = lib.mkMerge [
-    { system.configurationRevision = lib.mkDefault (self.rev or self.dirtyRev or null); }
+    {
+      system.configurationRevision = lib.mkDefault (self.rev or self.dirtyRev or null);
+
+      assertions = [
+        {
+          assertion = options.system.stateVersion.highestPrio < (lib.mkOptionDefault { }).priority;
+          message = "system.stateVersion is not set: write the NixOS release this machine was first installed with in its host file, such as `system.stateVersion = \"${lib.trivial.release}\";` for a new one, and never change it. Without it, the value moves with nixpkgs, and the state of services and homes with it.";
+        }
+      ];
+    }
 
     (lib.mkIf (flake != null) (
       lib.mkMerge [

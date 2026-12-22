@@ -36,7 +36,9 @@ jobs:
           token: ${{ steps.bot.outputs.token }}
           target-branch: develop
       - if: steps.release.outputs.release_created
-        run: git push origin HEAD:refs/heads/main
+        env:
+          RELEASED: ${{ steps.release.outputs.sha }}
+        run: git fetch origin "$RELEASED" && git push origin "$RELEASED:refs/heads/main"
       - if: steps.release.outputs.release_created
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - if: steps.release.outputs.release_created

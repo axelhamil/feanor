@@ -126,8 +126,8 @@ An app fits its neighbours by reading their home-manager options (`config.progra
 The base tool `accounts` (`modules/base/accounts`) completes every normal user, wherever it is declared:
 
 - the password file `/persist/passwords/<user>` when persistence is on and the user sets no password;
-- the group `networkmanager` when NetworkManager is on;
-- the password `test` in the VM of `system.build.vm`;
+- the group `networkmanager` when NetworkManager is on: every normal user joins it, so a service account is `isSystemUser`;
+- the password `test`, and no other, in the VM of `system.build.vm`;
 - the option `u2fKeys`, which the `fido2` feature reads, so a person can set it for hosts with and without that feature.
 
 `home.stateVersion` follows the host's `system.stateVersion`. The login shell is the one the person sets: `shell = pkgs.zsh;` next to `forge.apps.zsh.system`.

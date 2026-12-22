@@ -80,7 +80,9 @@ Hosts and people left `modules/`, and so did what builds the flake:
 | `modules/flake/hosts/` | `tooling/host-checks/` |
 | `modules/flake/<tool>/` | `tooling/<tool>/` |
 
-git cannot follow a folder of yours: the merge stops with your hosts and your person left in `modules/`, in conflict, and the examples back in `hosts/` and `users/`. While the merge is open, from the root of the fork:
+git cannot follow a folder of yours: the merge stops with your hosts and your person left in `modules/`, in conflict, and the examples back in `hosts/` and `users/`. Run the block below while the merge is open, from the root of the fork.
+
+A fork that kept an example (`init --keep-server`, `--keep-pi`) changes 2 things. Before it, only if `modules/hosts/<example>` is still there: `git rm -rf hosts/<example>`, which is upstream's copy. In it, spare yours: `git rm -rf --ignore-unmatch 'hosts/example*' ':!hosts/<example>'`.
 
 ```sh
 mv -n modules/hosts/* hosts/
@@ -91,7 +93,7 @@ sed -i 's|modules/hosts/|hosts/|' .sops.yaml
 git add -A hosts users modules .sops.yaml
 ```
 
-1. Remove upstream's person too: `git rm -rf --ignore-unmatch users/alice`. Keep an example you use. <!-- docs-check: allow alice -->
+1. Remove upstream's person too: `git rm -rf --ignore-unmatch users/alice`. <!-- docs-check: allow alice -->
 2. Skip an `mv` for a folder already in its new place. It is not `git mv`, which refuses a file in conflict.
 3. If `rmdir` says a folder is not empty, `mv -n` left your index there: keep its list of names in `hosts/default.nix` or `users/default.nix`, then delete it.
 4. Move a module of your own the same way: `mv modules/features/hardware/<name> modules/hardware/`, and its line in `modules/default.nix`. It is one folder higher, so its imports of `lib/` lose one `../`.
@@ -275,7 +277,7 @@ Name both in their index, as a set of names and paths: `my-laptop = ./my-laptop;
 | `apps` | `forge.apps.<name>.home` in `home-manager.users.<you>.imports`; a package in `home.packages` |
 | `module` | `home-manager.users.<you>` |
 
-Two things the registry did on its own are yours to write: `isNormalUser = true;`, and the login shell (`shell = pkgs.zsh;`, no longer deduced from the `zsh` app). The rest stays automatic: the password in `/persist/passwords/<you>`, the `networkmanager` group and the home-manager state version.
+Three things the registry did on its own are yours to write: `isNormalUser = true;`, sudo (`extraGroups = [ "wheel" ];`, which every person got unless `admin = false`), and the login shell (`shell = pkgs.zsh;`, no longer deduced from the `zsh` app). The rest stays automatic: the password in `/persist/passwords/<you>`, the `networkmanager` group and the home-manager state version. Every normal user joins `networkmanager`, not only people: declare a service account with `isSystemUser = true;`.
 
 Another flake that imports a module of yours names it with its namespace: `flake.modules.nixos.features-disk`, `flake.modules.homeManager.apps-zsh`.
 

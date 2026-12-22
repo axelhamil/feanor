@@ -29,7 +29,8 @@
     # forge.features.auto-upgrade # daily, the version CI validated: applied at next boot, no automatic rollback on a Pi (docs/how-to/raspberry-pi.md)
 
     # Hardware: a module of this repository, or any profile of nixos-hardware
-    # (https://github.com/NixOS/nixos-hardware).
+    # (https://github.com/NixOS/nixos-hardware): a profile needs `inputs` on the first line of the
+    # module, as in `{ inputs, forge, ... }:`.
     # forge.hardware.raspberry-pi-4 # Raspberry Pi 4 (docs/how-to/raspberry-pi.md)
     forge.hardware.raspberry-pi-5 # Raspberry Pi 5 (docs/how-to/raspberry-pi.md)
     # forge.hardware.firmware # redistributable firmware, CPU microcode and fwupd

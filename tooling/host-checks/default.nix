@@ -9,6 +9,7 @@
     ./migration-check.nix
     ./perf-check.nix
     ./specialisations-check.nix
+    ./state-version-check.nix
     ./wipe-home-check.nix
   ];
 }

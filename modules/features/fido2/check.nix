@@ -28,15 +28,12 @@ in
         boot.loader.systemd-boot.enable = true;
         environment.systemPackages = [ pkgs.cryptsetup ];
 
-        users.users = lib.genAttrs [ "alice" "bob" ] (_: {
+        users.users = lib.genAttrs [ "alice" "bob" ] (user: {
           isNormalUser = true;
           extraGroups = [ "wheel" ];
           password = "password";
+          u2fKeys = lib.optional (user == "alice") ":KeyHandle,UserKey,es256,+presence";
         });
-        fido2.u2fKeys = {
-          alice = [ ":KeyHandle,UserKey,es256,+presence" ];
-          bob = [ ];
-        };
 
         specialisation.encrypted.configuration = {
           fido2.unlockLuks = true;

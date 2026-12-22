@@ -16,4 +16,12 @@ in
 
   accountsOf =
     nixos: lib.attrNames (lib.filterAttrs (_: user: user.isNormalUser) nixos.config.users.users);
+
+  accountsToInstall =
+    nixos:
+    lib.attrNames (
+      lib.filterAttrs (
+        name: user: user.isNormalUser && user.hashedPasswordFile == "/persist/passwords/${name}"
+      ) nixos.config.users.users
+    );
 }

@@ -36,8 +36,11 @@ let
     { config, ... }:
     {
       config = lib.mkIf config.isNormalUser {
+        password = lib.mkForce "test";
+        hashedPassword = lib.mkForce null;
         hashedPasswordFile = lib.mkForce null;
-        initialPassword = "test";
+        initialPassword = lib.mkForce null;
+        initialHashedPassword = lib.mkForce null;
       };
     };
 

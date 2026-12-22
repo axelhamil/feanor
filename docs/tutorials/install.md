@@ -75,7 +75,7 @@ lsblk /dev/<usb stick>
 Boot the stick in UEFI mode. An assistant starts on the first console:
 
 1. It lists the disks with their size and model, leaving out the stick it runs from, and asks which one to erase. It refuses when another disk already carries this layout's partition labels, since the install could format that one instead. Unplug it or erase its partitions first.
-2. It asks for the disk passphrase twice, then the password of each user of the host twice (hashed with yescrypt into `/persist/passwords/<user>`).
+2. It asks for the disk passphrase twice, then the password of each user of the host twice (hashed with yescrypt into `/persist/passwords/<user>`), except a user whose password the host sets another way.
 3. It shows the host, the disk with its model and the users, and asks you to type the disk's name to confirm. Nothing is erased before that.
 4. It partitions with the host's disko layout, installs the prebuilt system, saves a hardware report in `/persist/facter.json` and offers to reboot.
 

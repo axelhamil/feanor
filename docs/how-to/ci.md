@@ -144,7 +144,7 @@ A hotfix reaches the machines without shipping what waits on `develop`.
 3. Merge it once `ci-ok` is green. `promote` then moves the deploy branches, and `sync-develop` brings the fix into `develop`. In a fork, you are done.
 4. Upstream only: `sync-develop` also opens a release PR into `main`. Merge it once its `ci-ok` is green, before any release PR of `develop`. The patch release is published, the open release PR of `develop` is closed, and a new one opens when commits are waiting there.
 
-Do not merge a hotfix while `release` runs: it could miss the changelog, or the push of the release to `main` could be refused. Do not merge a release PR of one branch just after the other branch published: its version is taken, and CI is about to close it.
+Do not merge a hotfix while `release` runs: it could miss the changelog, or the push of the release to `main` could be refused. Do not merge a release PR of one branch just after the other branch published: its version is taken, and CI is about to close it. Once a hotfix is merged, touch no release PR of `develop` until `sync-develop` and the `release` run it starts are green: merged earlier, the hotfix appears in no changelog.
 
 `sync-develop` does not merge `main` itself but a bridge commit: same files, `main` as its parent, dated just after the last release `develop` made. release-please reads commits by date and stops at the latest release, so a plain merge would hide older `feat` and `fix` commits of `develop` from the next changelog. GitHub does not document that order: before you merge a release PR of `develop` that follows a hotfix, check that it lists every pending `feat` and `fix`. `git log --since` can stop at a bridge and leave out the hotfix behind it; `git log <tag>..` does not.
 

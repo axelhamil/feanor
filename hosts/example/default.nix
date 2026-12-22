@@ -96,7 +96,7 @@
   # hardware.facter.reportPath = ./facter.json;
 
   # Any nixpkgs package, for every user; add `pkgs` to the first line of the module, as in
-  # `{ forge, pkgs, ... }:`. An unfree one also needs its name allowed.
+  # `{ inputs, forge, pkgs, ... }:`. An unfree one also needs its name allowed.
   # environment.systemPackages = [ pkgs.vlc ];
   # nixpkgs.config.allowUnfreePackages = [ "obsidian" ];
 

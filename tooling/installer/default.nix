@@ -7,18 +7,22 @@
 }:
 
 let
-  inherit (import ../host-checks/_queries.nix { inherit lib config; }) installerHostsOn accountsOf;
+  inherit (import ../host-checks/_queries.nix { inherit lib config; })
+    installerHostsOn
+    accountsToInstall
+    ;
   installerSystem = import ./_system.nix {
     inherit
       lib
       inputs
       self
-      accountsOf
+      accountsToInstall
       ;
   };
 in
 {
   imports = [
+    ./accounts-check.nix
     ./check.nix
     ./try-install.nix
   ];

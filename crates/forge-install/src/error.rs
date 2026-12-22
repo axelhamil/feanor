@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use forge_kit::interrupt::Interrupted;
 use forge_kit::os::partitions::PartitionsError;
-use forge_kit::{Coded, ConfigError, Exit, InteractError, ProviderFailure};
+use forge_kit::{Coded, ConfigError, Exit, InteractError, ProviderFailure, RunError};
 
 use crate::domain::args::ParseError;
 
@@ -58,6 +58,8 @@ pub enum Error {
     InputEnded,
     #[error(transparent)]
     System(#[from] ProviderFailure),
+    #[error("{0}")]
+    StepNotRun(#[source] RunError),
     #[error("a step exited with code {0}")]
     ChildFailed(u8),
     #[error(transparent)]
@@ -113,6 +115,7 @@ impl Coded for Error {
             Self::Terminal(_) => "INSTALL_TERMINAL_PROVIDER_FAILURE",
             Self::InputEnded => "INSTALL_INPUT_UNAVAILABLE",
             Self::System(failure) => failure.code(),
+            Self::StepNotRun(_) => "INSTALL_STEP_PROVIDER_FAILURE",
             Self::ChildFailed(_) => "INSTALL_STEP_CHILD_FAILED",
             Self::Interrupted(interrupted) => interrupted.code(),
         }
@@ -246,6 +249,11 @@ mod tests {
                 }
                 .into(),
                 "SYSTEM_PROVIDER_FAILURE",
+                1,
+            ),
+            (
+                Error::StepNotRun(RunError::TimedOut),
+                "INSTALL_STEP_PROVIDER_FAILURE",
                 1,
             ),
             (Error::ChildFailed(4), "INSTALL_STEP_CHILD_FAILED", 4),

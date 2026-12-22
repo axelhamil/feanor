@@ -96,6 +96,9 @@ fn origin(config: &OwnedFd, commands: &dyn Commands) -> Result<Checkout, UrlsInv
     };
 
     let url = answer.line();
+    if url.is_empty() {
+        return Ok(Checkout::NoOrigin);
+    }
     if classify(url)? == UrlClass::Cleartext {
         return Ok(Checkout::Cleartext);
     }
@@ -140,8 +143,11 @@ mod tests {
             };
             Ok(text
                 .lines()
-                .find_map(|line| line.trim().strip_prefix("url = "))
-                .map_or_else(|| Answer::exited(1), |url| Answer::ok(&format!("{url}\n"))))
+                .find_map(|line| line.trim().strip_prefix("url ="))
+                .map_or_else(
+                    || Answer::exited(1),
+                    |url| Answer::ok(&format!("{}\n", url.trim_start())),
+                ))
         }
     }
 
@@ -285,6 +291,13 @@ mod tests {
                 "{origin}"
             );
         }
+    }
+
+    #[test]
+    fn an_empty_origin_adds_no_source() {
+        let checkout = Tree::new("");
+
+        assert_eq!(checkout.inspect(true, OWN_GROUP), Checkout::NoOrigin);
     }
 
     #[test]

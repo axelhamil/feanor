@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use forge_kit::{Answer, Coded, Commands, Invocation, RunError};
 
-use infra::{mirrors_home, recorded, replace_link, top_level_directories, write_record};
+use infra::{
+    is_directory, mirrors_home, recorded, replace_link, top_level_directories, write_record,
+};
 
 pub const USAGE: &str =
     "usage: stow-dotfiles prune|check|apply <dotfiles> <target> <state> [--dotfiles] [package...]";
@@ -53,7 +55,7 @@ pub fn run<C: Commands, O: Write, E: Write>(
     };
     let directory = Path::new(directory);
 
-    if !directory.is_dir() {
+    if !is_directory(directory) {
         if mode == "apply" {
             let _ = writeln!(
                 env.out,
@@ -134,7 +136,7 @@ impl<C: Commands> Stow<'_, C> {
         let mut path = self.directory.as_os_str().to_owned();
         path.push("/");
         path.push(package);
-        Path::new(&path).is_dir()
+        is_directory(Path::new(&path))
     }
 
     fn invocation(&self, package: &OsStr, action: &str) -> Result<Invocation, Error> {

@@ -366,17 +366,64 @@ fn declining_the_prompt_for_the_upstream_remote_changes_nothing() {
     let fork = world.fork("declined");
     world.git(&fork, &["remote", "add", "upstream", &world.starter]);
 
-    let run = world.upstream(&fork, &[], "n\n", false);
+    for reply in ["n\n", "", "\n", "yess\n"] {
+        let run = world.upstream(&fork, &[], reply, false);
+
+        assert_eq!(run.status, 0, "{reply:?}: {}", run.out);
+        assert!(
+            run.out.contains(&format!("Prepare branch {BRANCH}? [y/N]")),
+            "{reply:?}: {}",
+            run.out
+        );
+        assert!(
+            run.out.contains("Nothing changed."),
+            "{reply:?}: {}",
+            run.out
+        );
+        assert!(!world.has_branch(&fork), "{reply:?}");
+        assert!(!world.on_origin("declined"), "{reply:?}");
+    }
+}
+
+#[test]
+fn accepting_the_prompt_prepares_the_branch() {
+    let world = World::new();
+    let fork = world.fork("accepted");
+
+    let run = world.upstream(&fork, &[&world.starter], "YES\n", false);
 
     assert_eq!(run.status, 0, "{}", run.out);
+    assert!(world.on_origin("accepted"));
+}
+
+#[test]
+fn a_status_git_cannot_read_is_not_a_clean_tree() {
+    let world = World::new();
+    let fork = world.fork("unreadable");
+    fs::write(fork.join("x"), "dirty\n").unwrap();
+    let git = world.bin().join("git");
+    let real = world.bin().join("real-git");
+    fs::rename(&git, &real).unwrap();
+    FakeBin::under(world.root()).bash(
+        "git",
+        &format!(
+            "[ \"$3\" = status ] && echo 'fatal: index file corrupt' >&2 && exit 128\nexec {} \"$@\"\n",
+            real.display()
+        ),
+    );
+
+    let run = world.sync(&fork);
+
+    assert_eq!(run.status, 1, "{}", run.out);
     assert!(
-        run.out.contains(&format!("Prepare branch {BRANCH}? [y/N]")),
+        run.out.contains(
+            "forge upstream: cannot tell whether this checkout has changes: fatal: index file corrupt\n"
+        ),
         "{}",
         run.out
     );
-    assert!(run.out.contains("Nothing changed."), "{}", run.out);
     assert!(!world.has_branch(&fork));
-    assert!(!world.on_origin("declined"));
+    assert!(!world.on_origin("unreadable"));
 }
 
 #[test]

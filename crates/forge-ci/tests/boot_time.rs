@@ -193,3 +193,17 @@ fn a_malformed_record_fails_after_writing_the_previous_hosts() {
     assert!(sandbox.recorded().contains("example-pi"));
     assert!(!sandbox.recorded().contains("\"example\""));
 }
+
+#[test]
+fn a_nix_that_cannot_run_is_named_on_its_own_line() {
+    let sandbox = Sandbox::new();
+    fs::remove_file(sandbox.path("bin/nix")).unwrap();
+
+    let output = sandbox.run(&[]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        text(&output.stderr),
+        "cannot run nix: No such file or directory (os error 2)\nci-boot-time: cannot evaluate flake#ci.hosts\n"
+    );
+}

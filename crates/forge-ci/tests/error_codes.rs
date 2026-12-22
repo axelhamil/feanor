@@ -12,7 +12,7 @@ use forge_ci::{
     badges, boot_time, build, closure_diff, drv_unchanged, flaky, mirror, pin_kernels, plan,
     promote, report, reproducibility, try_install, vm_launchers,
 };
-use forge_kit::{Coded, Exit, ProviderFailure, RunError};
+use forge_kit::{Coded, Exit, Pattern, ProviderFailure, RunError};
 
 fn failure() -> io::Error {
     io::ErrorKind::Other.into()
@@ -143,6 +143,7 @@ fn boot_time_closure_diff_mirror_pin_kernels() -> Vec<Box<dyn Coded>> {
         Box::new(boot_time::Error::Files(provider())),
         Box::new(closure_diff::Error::Hosts(invalid())),
         Box::new(closure_diff::Error::Nvd(RunError::TimedOut)),
+        Box::new(closure_diff::Error::Print(failure())),
         Box::new(mirror::Error::Push(RunError::TimedOut)),
         Box::new(pin_kernels::Error::NoToken("forge".to_owned())),
         Box::new(pin_kernels::Error::Pins(invalid())),
@@ -163,6 +164,9 @@ fn try_install_vm_launchers() -> Vec<Box<dyn Coded>> {
         Box::new(try_install::Error::Files(provider())),
         Box::new(try_install::Error::Run(RunError::TimedOut)),
         Box::new(vm_launchers::Error::Read(provider())),
+        Box::new(vm_launchers::Error::Pattern(
+            Pattern::new("(").is_match("").unwrap_err(),
+        )),
     ]
 }
 

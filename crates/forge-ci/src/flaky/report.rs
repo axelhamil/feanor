@@ -222,11 +222,7 @@ fn write_history(
     history: &FlakyHistory,
 ) -> Result<(), ProviderFailure> {
     let path = dir.join("flaky.json");
-    let failed = |source| ProviderFailure {
-        action: "write",
-        path: path.clone(),
-        source,
-    };
+    let failed = |error| ProviderFailure::of("write", &path)(error);
     storage.create_dirs(dir).map_err(failed)?;
     let text = serde_json::to_string_pretty(history).map_err(|error| failed(error.into()))?;
     storage

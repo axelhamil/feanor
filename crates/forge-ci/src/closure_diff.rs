@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -18,6 +18,8 @@ pub enum Error {
     Hosts(#[source] serde_json::Error),
     #[error("closure-diff: {0}")]
     Nvd(#[source] RunError),
+    #[error("closure-diff: cannot write the report: {0}")]
+    Print(#[source] io::Error),
 }
 
 impl Coded for Error {
@@ -25,6 +27,7 @@ impl Coded for Error {
         match self {
             Self::Hosts(_) => "CI_CLOSURE_DIFF_HOSTS_INVALID",
             Self::Nvd(_) => "CI_CLOSURE_DIFF_NVD_PROVIDER_FAILURE",
+            Self::Print(_) => "CI_CLOSURE_DIFF_OUTPUT_PROVIDER_FAILURE",
         }
     }
 }
@@ -57,8 +60,8 @@ struct Differ<'a> {
 }
 
 impl Differ<'_> {
-    fn say(&mut self, line: &str) {
-        let _ = writeln!(self.out, "{line}");
+    fn say(&mut self, line: &str) -> Result<(), Error> {
+        writeln!(self.out, "{line}").map_err(Error::Print)
     }
 
     fn compare(&mut self, base: &Revision, no_build: bool, dir: &str) -> Result<(), Stop> {
@@ -67,10 +70,10 @@ impl Differ<'_> {
             self.commands,
             &["--impure", "--raw", "--expr", "builtins.currentSystem"],
         )?;
-        self.say(&format!("### Closure diff ({system})"));
+        self.say(&format!("### Closure diff ({system})"))?;
         if no_build {
-            self.say("");
-            self.say(NOT_BUILT);
+            self.say("")?;
+            self.say(NOT_BUILT)?;
             return Ok(());
         }
 
@@ -82,18 +85,18 @@ impl Differ<'_> {
 
     fn compare_host(&mut self, base: &str, host: &str) -> Result<(), Stop> {
         let after = self.toplevel(".", host)?;
-        self.say("");
-        self.say(&format!("#### {host}"));
-        self.say(FENCE);
+        self.say("")?;
+        self.say(&format!("#### {host}"))?;
+        self.say(FENCE)?;
 
         if self.has_host(base, host) {
             let before = self.toplevel(base, host)?;
             self.nvd_diff(&before, &after)?;
         } else {
-            self.say(NEW_HOST);
+            self.say(NEW_HOST)?;
         }
 
-        self.say(FENCE);
+        self.say(FENCE)?;
         Ok(())
     }
 
@@ -138,7 +141,7 @@ impl Differ<'_> {
     }
 
     fn nvd_diff(&mut self, before: &str, after: &str) -> Result<(), Stop> {
-        let _ = self.out.flush();
+        self.out.flush().map_err(Error::Print)?;
         let nvd = Invocation::new("nvd", &["diff", before, after]).attached();
         let compared = self.commands.run(&nvd).map_err(Error::Nvd)?;
         if !compared.succeeded() {

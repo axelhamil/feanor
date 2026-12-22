@@ -7,6 +7,7 @@
 )]
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::process::Command;
 
 use serde_json::Value;
@@ -222,4 +223,23 @@ fn every_capability_is_bound_by_forge() {
             .iter()
             .all(|dependency| !BINARIES.contains(&dependency.as_str()))
     }));
+}
+
+#[test]
+fn every_crate_takes_the_workspace_lints() {
+    let metadata = metadata();
+
+    let offenders: Vec<&str> = metadata["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|package| {
+            let manifest = fs::read_to_string(package["manifest_path"].as_str().unwrap()).unwrap();
+            let mut lines = manifest.lines().skip_while(|line| *line != "[lints]");
+            lines.nth(1) != Some("workspace = true")
+        })
+        .map(|package| package["name"].as_str().unwrap())
+        .collect();
+
+    assert_eq!(offenders, Vec::<&str>::new());
 }

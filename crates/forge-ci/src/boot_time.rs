@@ -50,15 +50,6 @@ impl Coded for Error {
     }
 }
 
-fn failed(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> ProviderFailure {
-    let path = path.to_path_buf();
-    move |source| ProviderFailure {
-        action,
-        path,
-        source,
-    }
-}
-
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Record {
@@ -153,7 +144,7 @@ impl Reader<'_> {
                 let _ = writeln!(err, "{host}: the boot test recorded no boot time");
                 return Ok(None);
             }
-            read => read.map_err(failed("read", &file))?,
+            read => read.map_err(ProviderFailure::of("read", &file))?,
         };
         serde_json::from_slice(&json)
             .map(Some)
@@ -183,7 +174,7 @@ fn write(records: &Records, file: &Path, storage: &dyn Storage) -> Result<String
         .map_err(io::Error::from)
         .map(|json| json + "\n")
         .and_then(|json| storage.write(file, json.as_bytes()).map(|()| json))
-        .map_err(failed("write", file))
+        .map_err(ProviderFailure::of("write", file))
 }
 
 pub fn run(
@@ -195,7 +186,7 @@ pub fn run(
 ) -> Result<Exit, Error> {
     machine
         .create_dirs(out_dir)
-        .map_err(failed("create", out_dir))?;
+        .map_err(ProviderFailure::of("create", out_dir))?;
     let reader = Reader { flake, machine };
     let tests = reader.boot_tests()?;
 

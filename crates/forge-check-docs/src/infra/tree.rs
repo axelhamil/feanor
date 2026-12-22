@@ -26,6 +26,23 @@ pub(crate) fn read_pending(root: &Path) -> Result<BTreeSet<String>, Error> {
         .collect())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Missing,
+    Directory,
+    File,
+}
+
+pub(crate) fn kind_of(path: &Path) -> Kind {
+    if path.is_dir() {
+        return Kind::Directory;
+    }
+    if path.exists() {
+        return Kind::File;
+    }
+    Kind::Missing
+}
+
 impl Tree {
     pub(crate) fn load(root: &Path) -> Result<Self, Error> {
         let root = fs::canonicalize(root).map_err(|source| Error::Root {

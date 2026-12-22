@@ -176,12 +176,18 @@ fn create_layout(session: &mut Session, beside_windows: bool, plan: &Plan) -> Re
 
 fn record_hardware(session: &mut Session) -> Result<bool, Interrupted> {
     session.title("Recording the hardware report in /persist/facter.json");
-    let report = session
-        .run(&Invocation::new("nixos-facter", &["-o", "/mnt/persist/facter.json"]).attached())?;
-    if !report.succeeded() {
-        session.print("No hardware report: nixos-facter failed, the install goes on.\n");
-    }
-    Ok(report.succeeded())
+    let facter = Invocation::new("nixos-facter", &["-o", "/mnt/persist/facter.json"]).attached();
+    let ran = session.ports.commands.run(&facter);
+    session.checkpoint()?;
+    let failure = match ran {
+        Ok(report) if report.succeeded() => return Ok(true),
+        Ok(_) => "nixos-facter failed".to_owned(),
+        Err(error) => error.to_string(),
+    };
+    session.print(&format!(
+        "No hardware report: {failure}, the install goes on.\n"
+    ));
+    Ok(false)
 }
 
 fn install_system(session: &mut Session) -> Result<(), Error> {
@@ -528,13 +534,43 @@ mod tests {
 
         assert_eq!(outcome.code, 1);
         assert!(
-            outcome
-                .printed
-                .ends_with("cannot run mkpasswd: No such file or directory (os error 2)"),
+            outcome.printed.ends_with(
+                "\nforge install: cannot run mkpasswd: No such file or directory (os error 2)\n"
+            ),
             "{}",
             outcome.printed
         );
         assert!(!machine.erased());
+    }
+
+    #[test]
+    fn a_killed_mkpasswd_is_named_and_exits_128_plus_the_signal() {
+        let machine = installer().answer("mkpasswd --method=yescrypt --stdin", Answer::killed(9));
+
+        let outcome = run(&UNATTENDED, &machine, &with_files(), &mut Typed::new(&[]));
+
+        assert_eq!(outcome.code, 137);
+        assert!(
+            outcome
+                .printed
+                .ends_with("\nmkpasswd was killed by signal 9\n"),
+            "{}",
+            outcome.printed
+        );
+        assert!(!machine.erased());
+    }
+
+    #[test]
+    fn a_hardware_report_that_cannot_start_says_why_and_the_install_goes_on() {
+        let machine =
+            installer().missing("nixos-facter -o /mnt/persist/facter.json", "nixos-facter");
+
+        let outcome = run(&UNATTENDED, &machine, &with_files(), &mut Typed::new(&[]));
+
+        assert_eq!(outcome.code, 0);
+        assert!(outcome.printed.contains(
+            "No hardware report: cannot run nixos-facter: No such file or directory (os error 2), the install goes on.\n"
+        ));
     }
 
     #[test]
@@ -1084,6 +1120,25 @@ mod tests {
     }
 
     #[test]
+    fn a_step_that_cannot_start_says_why_and_cleans_up() {
+        let machine =
+            installer().missing("/nix/store/disko --yes-wipe-all-disks", "/nix/store/disko");
+        let disk = with_files();
+
+        let outcome = run(&UNATTENDED, &machine, &disk, &mut Typed::new(&[]));
+
+        assert_eq!(outcome.code, 1);
+        assert!(
+            outcome.printed.ends_with(
+                "\nforge install: cannot run /nix/store/disko: No such file or directory (os error 2)\n"
+            ),
+            "{}",
+            outcome.printed
+        );
+        assert!(disk.changes().ends_with(&cleanup()));
+    }
+
+    #[test]
     fn a_failed_layout_exits_with_its_code_and_cleans_up() {
         let machine =
             installer().answer("/nix/store/disko --yes-wipe-all-disks", Answer::exited(3));
@@ -1139,6 +1194,23 @@ mod tests {
                 .ends_with("Reboot when ready with: systemctl reboot\n")
         );
         assert!(!machine.ran_command("systemctl reboot"));
+    }
+
+    #[test]
+    fn an_empty_answer_to_the_reboot_question_reboots() {
+        let machine = installer();
+        let mut args = UNATTENDED.to_vec();
+        args.retain(|&arg| arg != "--yes" && arg != "--no-reboot");
+
+        let outcome = run(
+            &args,
+            &machine,
+            &with_files(),
+            &mut Typed::new(&["/dev/vda", ""]),
+        );
+
+        assert_eq!(outcome.code, 0);
+        assert!(machine.ran_command("systemctl reboot"));
     }
 
     #[test]

@@ -7,7 +7,7 @@ use crate::domain::markdown::{Link, Markdown};
 use crate::domain::model::{Findings, Tree};
 use crate::domain::paths::{join, percent_decode};
 use crate::error::Error;
-use crate::infra::tree::read;
+use crate::infra::tree::{Kind, kind_of, read};
 
 const MISSING_FILE: &str = "File not found. Check if file exists and path is correct";
 const MISSING_FRAGMENT: &str = "Cannot find fragment";
@@ -21,7 +21,8 @@ struct Resolver<'a> {
 impl Resolver<'_> {
     fn problem(&mut self, target: &Target) -> Result<Option<&'static str>, Error> {
         let file = self.root.join(&target.path);
-        if !file.exists() {
+        let kind = kind_of(&file);
+        if kind == Kind::Missing {
             return Ok(Some(MISSING_FILE));
         }
 
@@ -32,9 +33,9 @@ impl Resolver<'_> {
         else {
             return Ok(None);
         };
-        let page = if file.is_dir() {
+        let page = if kind == Kind::Directory {
             let readme = join(&target.path, "README.md");
-            if !self.root.join(&readme).is_file() {
+            if kind_of(&self.root.join(&readme)) != Kind::File {
                 return Ok(Some(MISSING_FRAGMENT));
             }
             readme

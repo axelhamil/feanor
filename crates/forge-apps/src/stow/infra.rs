@@ -7,6 +7,10 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
+pub(super) fn is_directory(path: &Path) -> bool {
+    path.is_dir()
+}
+
 pub(super) fn mirrors_home(directory: &Path) -> bool {
     let Ok(entries) = fs::read_dir(directory) else {
         return false;

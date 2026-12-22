@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use forge_kit::{Commands, Exit, Invocation};
+use forge_kit::{Commands, Exit, Invocation, report};
 
 pub const USAGE: &str =
     "Usage: forge enroll fido2 <LUKS device>, this host has no disk feature to default to";
@@ -20,9 +20,12 @@ pub fn run(
         return Exit::Failure;
     };
 
-    let enrolled = commands
-        .run(&Invocation::new("systemd-cryptenroll", &["--fido2-device=auto", device]).attached())
-        .unwrap_or_default();
+    let cryptenroll =
+        Invocation::new("systemd-cryptenroll", &["--fido2-device=auto", device]).attached();
+    let enrolled = match commands.run(&cryptenroll) {
+        Ok(enrolled) => enrolled,
+        Err(error) => return report("forge enroll fido2", &error, err),
+    };
     if !enrolled.succeeded() {
         return Exit::Child(enrolled.exit_code());
     }

@@ -133,7 +133,7 @@ On a Raspberry Pi (`pi` profile), it builds nothing itself (`autoUpgrade.allowLo
 The host's `flake` is the first source:
 
 - **A flake reference**: a plain `github:<owner>/<repo>` or `git+https://...`, without a query such as `?dir=`.
-- **A checkout**, through its `origin` remote; an SSH remote is turned into its https URL. A checkout with no `.git` yet goes straight to the mirrors.
+- **A checkout**, through its `origin` remote; an SSH remote is turned into its https URL. A checkout with no `.git` yet, or with no `origin` or an empty one, goes straight to the mirrors.
 
 A checkout must belong to an admin. `auto-upgrade` trusts its remote only when root or an admin (`wheel`) owns the checkout, its `.git` folder and `.git/config`, and no one outside root and `wheel` can write to them. Otherwise any user could point it at a repository of their own. `.git` must be a folder, not a file or a link as in a worktree. The owner must be a local account: `auto-upgrade` reads its name from `/etc/passwd` and the members of `wheel` from `/etc/group`, so an owner known only through LDAP or another NSS source counts as an outsider and the checkout is not trusted.
 

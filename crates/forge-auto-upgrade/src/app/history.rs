@@ -1,3 +1,4 @@
+use forge_contracts::auto_upgrade::promotion_prefix;
 use forge_kit::{Git, Revision};
 
 use crate::domain::decision::History;
@@ -17,8 +18,7 @@ impl History for GitHistory<'_> {
         if !subject.succeeded() {
             return None;
         }
-        let promotion = format!("deploy {}: checks passed for ", self.host);
-        if !subject.line().starts_with(&promotion) {
+        if !subject.line().starts_with(&promotion_prefix(self.host)) {
             return Some(commit);
         }
         let parents = self

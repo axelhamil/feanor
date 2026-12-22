@@ -1,7 +1,7 @@
 use std::mem;
 use std::path::Path;
 
-use forge_kit::{Coded, Invocation, ProviderFailure};
+use forge_kit::{Invocation, ProviderFailure};
 use zeroize::Zeroizing;
 
 use crate::app::ports::Session;
@@ -51,17 +51,12 @@ pub(crate) fn ask_twice(session: &mut Session, prompt: &str) -> Result<Zeroizing
 
 pub(crate) fn hash(session: &mut Session, password: &[u8]) -> Result<String, Error> {
     let mkpasswd = Invocation::new("mkpasswd", &["--method=yescrypt", "--stdin"]).input(password);
-    let hashed = session.ports.commands.run(&mkpasswd);
-    session.checkpoint()?;
-    let hashed = match hashed {
-        Ok(hashed) => hashed,
-        Err(error) => {
-            session.print(&error.to_string());
-            return Err(Error::ChildFailed(error.exit().code()));
-        }
-    };
+    let hashed = session.start(&mkpasswd)?;
     if !hashed.succeeded() {
         session.print(&hashed.stderr);
+        if let Some(death) = hashed.death_of(&mkpasswd.program) {
+            session.print(&format!("{death}\n"));
+        }
         return Err(Error::ChildFailed(hashed.exit_code()));
     }
     Ok(hashed.stdout.trim_end_matches('\n').to_owned())

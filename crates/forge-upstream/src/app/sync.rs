@@ -149,20 +149,26 @@ fn ready(git: &Git, release: &Release, yes: bool, ports: &mut Ports) -> Result<b
         return Err(Error::BranchExists(branch.clone()));
     }
 
-    if !git
-        .quiet(&["status", "--porcelain"])
-        .unwrap_or_default()
-        .stdout
-        .is_empty()
-    {
-        return Err(Error::UncommittedChanges);
-    }
+    refuse_changes(git)?;
 
     if yes || accepted(branch, ports) {
         return Ok(true);
     }
     say(ports.out, "Nothing changed.");
     Ok(false)
+}
+
+fn refuse_changes(git: &Git) -> Result<(), Error> {
+    let status = git
+        .quiet(&["status", "--porcelain"])
+        .map_err(Error::StatusNotRun)?;
+    if !status.succeeded() {
+        return Err(Error::Status(status.stderr.trim_end().to_owned()));
+    }
+    if !status.stdout.is_empty() {
+        return Err(Error::UncommittedChanges);
+    }
+    Ok(())
 }
 
 fn accepted(branch: &str, ports: &mut Ports) -> bool {

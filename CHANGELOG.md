@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.8](https://github.com/axelhamil/feanor/compare/v0.2.7...v0.2.8) (2026-12-22)
+
+
+### Bug fixes
+
+* **raspberry-pi:** drop the 128-bit types patch the kernel now ships ([#133](https://github.com/axelhamil/feanor/issues/133)) ([a8b8e10](https://github.com/axelhamil/feanor/commit/a8b8e108513927c954a1f17f7b67712390c54bb6))
+
+
+### Documentation
+
+* match the docs to the rust split, the derivation guard and the lock rule ([#132](https://github.com/axelhamil/feanor/issues/132)) ([0a875d1](https://github.com/axelhamil/feanor/commit/0a875d192ba68cd0ca89d37a8133553ba826bbc7))
+
 ## [0.2.7](https://github.com/axelhamil/nixos-forge/compare/v0.2.6...v0.2.7) (2026-12-12)
 
 

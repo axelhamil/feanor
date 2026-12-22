@@ -9,14 +9,14 @@ use forge_kit::process;
 
 use crate::app::find::Plugin;
 use crate::domain::describe::parse_description;
-use crate::error::PluginError;
+use crate::error::Error;
 
 pub const CONTRACT_VARIABLE: &str = "FORGE_CONTRACT";
 pub const DESCRIBE_FLAG: &str = "--forge-describe";
 pub const DESCRIBE_TIMEOUT: Duration = Duration::from_secs(2);
 
-pub fn describe(plugin: &Plugin, timeout: Duration) -> Result<Description, PluginError> {
-    let spawn_error = |source| PluginError::Spawn {
+pub fn describe(plugin: &Plugin, timeout: Duration) -> Result<Description, Error> {
+    let spawn_error = |source| Error::Spawn {
         path: plugin.path.clone(),
         source,
     };
@@ -29,19 +29,19 @@ pub fn describe(plugin: &Plugin, timeout: Duration) -> Result<Description, Plugi
     .map_err(spawn_error)?;
 
     let Some(captured) = captured else {
-        return Err(PluginError::DescribeTimedOut {
+        return Err(Error::DescribeTimedOut {
             path: plugin.path.clone(),
             timeout,
         });
     };
     if captured.overflowed {
-        return Err(PluginError::DescribeTooLong {
+        return Err(Error::DescribeTooLong {
             path: plugin.path.clone(),
         });
     }
     let _ = io::stderr().write_all(&captured.stderr);
     if !captured.status.success() {
-        return Err(PluginError::DescribeFailed {
+        return Err(Error::DescribeFailed {
             path: plugin.path.clone(),
             status: captured.status,
         });
@@ -68,10 +68,7 @@ mod tests {
 
         let error = describe(&plugin, Duration::from_millis(200)).unwrap_err();
 
-        assert!(
-            matches!(error, PluginError::DescribeTimedOut { .. }),
-            "{error}"
-        );
+        assert!(matches!(error, Error::DescribeTimedOut { .. }), "{error}");
         assert!(started.elapsed() < Duration::from_secs(5));
     }
 }

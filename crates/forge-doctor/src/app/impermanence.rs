@@ -48,16 +48,7 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
             );
         }
     };
-    let pruned = pruned(context, mounts);
-    let owned = recreated_at_boot(context);
-    let files = Walk {
-        root: &context.system.root,
-        pruned: &pruned,
-        owned: &owned,
-        since_micros,
-    }
-    .lost_files();
-
+    let files = lost_files(context, mounts, since_micros);
     if files.is_empty() {
         return report.line(
             Status::Ok,
@@ -75,18 +66,31 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
         ),
         "keep them in environment.persistence.\"/persist\", or list them in doctor.ephemeralPaths",
     )?;
+    list(&files, context.all, report)
+}
 
-    if context.all {
-        for file in &files {
+fn list(files: &[PathBuf], all: bool, report: &mut Report) -> io::Result<()> {
+    if all {
+        for file in files {
             report.detail(&file.display().to_string())?;
         }
         return Ok(());
     }
 
-    for line in summary(&files) {
+    for line in summary(files) {
         report.detail(&line)?;
     }
     report.detail("forge doctor --all lists every file")
+}
+
+fn lost_files(context: &Context, mounts: Vec<Mount>, since_micros: i64) -> Vec<PathBuf> {
+    Walk {
+        root: &context.system.root,
+        pruned: &pruned(context, mounts),
+        owned: &recreated_at_boot(context),
+        since_micros,
+    }
+    .lost_files()
 }
 
 fn pruned(context: &Context, mounts: Vec<Mount>) -> HashSet<PathBuf> {

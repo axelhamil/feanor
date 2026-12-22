@@ -1,7 +1,7 @@
 use fancy_regex::Regex;
 
 use crate::domain::model::{Findings, Page, Tree, compile};
-use crate::error::CheckDocsError;
+use crate::error::Error;
 
 const FIDO2_PAM_ORIGIN: &str = "pam://nixos-forge";
 
@@ -26,7 +26,7 @@ struct Rule {
     marker: String,
 }
 
-pub fn check(tree: &Tree, findings: &mut Findings) -> Result<(), CheckDocsError> {
+pub fn check(tree: &Tree, findings: &mut Findings) -> Result<(), Error> {
     let rules = FORBIDDEN
         .iter()
         .map(|(name, pattern)| {
@@ -36,7 +36,7 @@ pub fn check(tree: &Tree, findings: &mut Findings) -> Result<(), CheckDocsError>
                 marker: format!("<!-- docs-check: allow {name} -->"),
             })
         })
-        .collect::<Result<Vec<_>, CheckDocsError>>()?;
+        .collect::<Result<Vec<_>, Error>>()?;
 
     let pages = tree
         .docs

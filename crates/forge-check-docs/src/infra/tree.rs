@@ -9,9 +9,9 @@ use walkdir::WalkDir;
 use crate::app::check::PENDING_FILE;
 use crate::domain::model::{Page, Tree};
 use crate::domain::paths;
-use crate::error::CheckDocsError;
+use crate::error::Error;
 
-pub(crate) fn read_pending(root: &Path) -> Result<BTreeSet<String>, CheckDocsError> {
+pub(crate) fn read_pending(root: &Path) -> Result<BTreeSet<String>, Error> {
     let path = root.join(PENDING_FILE);
     if !path.is_file() {
         return Ok(BTreeSet::new());
@@ -26,8 +26,8 @@ pub(crate) fn read_pending(root: &Path) -> Result<BTreeSet<String>, CheckDocsErr
 }
 
 impl Tree {
-    pub(crate) fn load(root: &Path) -> Result<Self, CheckDocsError> {
-        let root = fs::canonicalize(root).map_err(|source| CheckDocsError::Root {
+    pub(crate) fn load(root: &Path) -> Result<Self, Error> {
+        let root = fs::canonicalize(root).map_err(|source| Error::Root {
             path: root.to_path_buf(),
             source,
         })?;
@@ -48,7 +48,7 @@ impl Tree {
 }
 
 impl Page {
-    fn load(root: &Path, path: &str) -> Result<Self, CheckDocsError> {
+    fn load(root: &Path, path: &str) -> Result<Self, Error> {
         Ok(Self {
             path: path.to_owned(),
             text: read(&root.join(path))?,
@@ -56,14 +56,14 @@ impl Page {
     }
 }
 
-pub(crate) fn read(path: &Path) -> Result<String, CheckDocsError> {
-    fs::read_to_string(path).map_err(|source| CheckDocsError::Read {
+pub(crate) fn read(path: &Path) -> Result<String, Error> {
+    fs::read_to_string(path).map_err(|source| Error::Read {
         path: path.to_path_buf(),
         source,
     })
 }
 
-fn markdown_files(root: &Path, dir: &str) -> Result<Vec<String>, CheckDocsError> {
+fn markdown_files(root: &Path, dir: &str) -> Result<Vec<String>, Error> {
     let base = root.join(dir);
     if !base.is_dir() {
         return Ok(Vec::new());
@@ -71,7 +71,7 @@ fn markdown_files(root: &Path, dir: &str) -> Result<Vec<String>, CheckDocsError>
 
     let mut files = Vec::new();
     for entry in WalkDir::new(&base) {
-        let entry = entry.map_err(|source| CheckDocsError::Walk {
+        let entry = entry.map_err(|source| Error::Walk {
             path: base.clone(),
             source,
         })?;

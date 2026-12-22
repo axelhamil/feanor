@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use crate::error::CheckDocsError;
+use crate::error::Error;
 
 #[derive(Debug, Default)]
 pub(crate) struct Findings(pub(crate) BTreeMap<String, Vec<String>>);
@@ -31,8 +31,8 @@ impl Tree {
     }
 }
 
-pub(crate) fn compile(pattern: &str) -> Result<fancy_regex::Regex, CheckDocsError> {
-    fancy_regex::Regex::new(pattern).map_err(|source| CheckDocsError::Pattern {
+pub(crate) fn compile(pattern: &str) -> Result<fancy_regex::Regex, Error> {
+    fancy_regex::Regex::new(pattern).map_err(|source| Error::Pattern {
         pattern: pattern.to_owned(),
         source: Box::new(source),
     })

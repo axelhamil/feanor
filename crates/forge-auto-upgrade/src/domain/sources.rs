@@ -6,6 +6,7 @@ use crate::domain::signature::Signers;
 use crate::error::Error;
 
 const SOURCE_TIMEOUT: Duration = Duration::from_secs(60);
+const NO_MATCHING_REF: i32 = 2;
 
 pub(crate) static SSH_URL: Pattern = Pattern::new(r"^ssh://([^@/]+@)?([^/:]+)(:[0-9]+)?/(.+)$");
 pub(crate) static SCP_LIKE: Pattern = Pattern::new(r"^([^@/:]+@)?([^/:]+):(.+)$");
@@ -47,6 +48,12 @@ fn groups<'a>(
         .map(|(first, second)| [first, second]))
 }
 
+enum Listing {
+    Served,
+    NoBranch,
+    NoAnswer,
+}
+
 pub fn find(
     git: &Git,
     sources: &[String],
@@ -58,56 +65,28 @@ pub fn find(
     let mut refusals = Vec::new();
 
     for (index, candidate) in sources.iter().enumerate() {
-        let listed = git
-            .remote(
-                &[
-                    "ls-remote",
-                    "--quiet",
-                    "--exit-code",
-                    "--end-of-options",
-                    candidate,
-                    &head,
-                ],
-                SOURCE_TIMEOUT,
-            )
-            .unwrap_or_default();
-        if listed.code == Some(2) {
-            answered = true;
-            continue;
-        }
-        if !listed.succeeded() {
-            continue;
+        match listing(git, candidate, &head) {
+            Listing::Served => {}
+            Listing::NoBranch => {
+                answered = true;
+                continue;
+            }
+            Listing::NoAnswer => continue,
         }
 
-        let candidate_ref = format!("refs/candidates/{index}");
-        let refspec = format!("+{head}:{candidate_ref}");
-        let fetched = git.fetch(
-            &[
-                "--quiet",
-                "--no-tags",
-                "--end-of-options",
-                candidate,
-                &refspec,
-            ],
-            SOURCE_TIMEOUT,
-        );
-        if !fetched.is_ok_and(|fetched| fetched.succeeded()) {
+        let reference = format!("refs/candidates/{index}");
+        if !fetched(git, candidate, &head, &reference) {
             continue;
         }
+        let commit = commit_of(git, reference)?;
 
-        let parsed = git.loud(&["rev-parse", &candidate_ref]).unwrap_or_default();
-        if !parsed.succeeded() {
-            return Err(Error::Git(format!("rev-parse {candidate_ref}")));
-        }
-        let fetched = parsed.line().to_owned();
-
-        if let Some(reason) = signers.and_then(|signers| signers.refusal(&fetched)) {
+        if let Some(reason) = signers.and_then(|signers| signers.refusal(&commit)) {
             refusals.push(format!("{candidate}: {reason}"));
             continue;
         }
         return Ok(Found::Source {
             source: candidate.clone(),
-            to: fetched,
+            to: commit,
         });
     }
 
@@ -118,6 +97,52 @@ pub fn find(
         return Ok(Found::Waiting);
     }
     Ok(Found::Unreachable)
+}
+
+fn listing(git: &Git, candidate: &str, head: &str) -> Listing {
+    let listed = git
+        .remote(
+            &[
+                "ls-remote",
+                "--quiet",
+                "--exit-code",
+                "--end-of-options",
+                candidate,
+                head,
+            ],
+            SOURCE_TIMEOUT,
+        )
+        .unwrap_or_default();
+    match listed.code {
+        Some(0) => Listing::Served,
+        Some(NO_MATCHING_REF) => Listing::NoBranch,
+        _ => Listing::NoAnswer,
+    }
+}
+
+fn fetched(git: &Git, candidate: &str, head: &str, reference: &str) -> bool {
+    let refspec = format!("+{head}:{reference}");
+    git.fetch(
+        &[
+            "--quiet",
+            "--no-tags",
+            "--end-of-options",
+            candidate,
+            &refspec,
+        ],
+        SOURCE_TIMEOUT,
+    )
+    .is_ok_and(|fetched| fetched.succeeded())
+}
+
+fn commit_of(git: &Git, reference: String) -> Result<String, Error> {
+    match git.loud(&["rev-parse", &reference]) {
+        Ok(parsed) if parsed.succeeded() => Ok(parsed.line().to_owned()),
+        failed => Err(Error::ReadCandidate {
+            reference,
+            source: failed.err(),
+        }),
+    }
 }
 
 #[cfg(test)]

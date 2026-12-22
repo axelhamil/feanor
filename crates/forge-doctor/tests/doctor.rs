@@ -16,7 +16,7 @@ use forge_doctor::{
     self as doctor, Config, DoctorHost, ForkDoctors, ForkReport, Mount, Options, Space, System,
     Totals,
 };
-use forge_kit::{Answer, Commands, Invocation, Output, Owner, RunError};
+use forge_kit::{Answer, Commands, Invocation, Output, Owner, RunError, load_settings};
 use forge_testkit::FakeMachine;
 use insta::assert_snapshot;
 use jiff::Timestamp;
@@ -54,6 +54,10 @@ impl Default for Fake {
             forks: Vec::new(),
         }
     }
+}
+
+fn load(path: &Path) -> Result<Config, doctor::Error> {
+    Ok(load_settings(Some(path))?)
 }
 
 fn now() -> Timestamp {
@@ -1563,7 +1567,7 @@ fn the_report_ends_with_the_totals() {
 
 #[test]
 fn a_missing_config_says_this_is_no_nixos_forge_host() {
-    let error = Config::load(Path::new("/nonexistent/doctor.json")).unwrap_err();
+    let error = load(Path::new("/nonexistent/doctor.json")).unwrap_err();
 
     assert_eq!(
         error.to_string(),
@@ -1577,7 +1581,7 @@ fn an_invalid_config_names_the_file_and_the_error() {
     let path = dir.path().join("doctor.json");
     fs::write(&path, r#"{"secureBoot":true,"unknown":1}"#).unwrap();
 
-    let error = Config::load(&path).unwrap_err();
+    let error = load(&path).unwrap_err();
 
     assert!(
         error.to_string().starts_with(&format!(
@@ -1598,7 +1602,7 @@ fn the_config_the_doctor_module_writes_is_read() {
     )
     .unwrap();
 
-    let config = Config::load(&path).unwrap();
+    let config = load(&path).unwrap();
 
     assert_eq!(config.btrbk_calendar.as_deref(), Some("hourly"));
     assert_eq!(config.deploy_signers, 1);

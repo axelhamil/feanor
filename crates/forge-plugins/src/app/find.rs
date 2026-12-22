@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use forge_kit::is_executable;
 
-use crate::error::PluginError;
+use crate::error::Error;
 
 pub const COMMANDS_PATH_VARIABLE: &str = "FORGE_COMMANDS_PATH";
 const PREFIX: &str = "forge-";
@@ -28,9 +28,9 @@ pub fn search_dirs() -> Vec<PathBuf> {
         .collect()
 }
 
-pub fn find(name: &str, dirs: &[PathBuf]) -> Result<Plugin, PluginError> {
+pub fn find(name: &str, dirs: &[PathBuf]) -> Result<Plugin, Error> {
     if !is_valid_name(name) {
-        return Err(PluginError::InvalidName(name.to_owned()));
+        return Err(Error::InvalidName(name.to_owned()));
     }
     dirs.iter()
         .map(|dir| dir.join(format!("{PREFIX}{name}")))
@@ -39,7 +39,7 @@ pub fn find(name: &str, dirs: &[PathBuf]) -> Result<Plugin, PluginError> {
             name: name.to_owned(),
             path,
         })
-        .ok_or_else(|| PluginError::Unknown(name.to_owned()))
+        .ok_or_else(|| Error::Unknown(name.to_owned()))
 }
 
 fn is_valid_name(name: &str) -> bool {
@@ -110,13 +110,10 @@ pub(crate) mod tests {
 
         for name in ["sub/evil", "x/../../y", "-flag", ""] {
             let error = find(name, &[dir.path().to_path_buf()]).unwrap_err();
-            assert!(
-                matches!(error, PluginError::InvalidName(_)),
-                "{name}: {error}"
-            );
+            assert!(matches!(error, Error::InvalidName(_)), "{name}: {error}");
             assert!(matches!(
                 find(name, &dirs).unwrap_err(),
-                PluginError::InvalidName(_)
+                Error::InvalidName(_)
             ));
         }
     }

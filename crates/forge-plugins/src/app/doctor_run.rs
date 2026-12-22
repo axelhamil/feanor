@@ -6,10 +6,11 @@ use std::process::Command;
 use std::time::Duration;
 
 use forge_contracts::plugin::{CONTRACT, DoctorLine};
-use forge_kit::process;
+use forge_kit::process::{self, Captured};
 
 use crate::app::describe::{CONTRACT_VARIABLE, DESCRIBE_TIMEOUT, describe};
 use crate::app::find::{Plugin, list};
+use crate::error::ForkProblem;
 
 pub const DOCTOR_FLAG: &str = "--forge-doctor";
 pub const ROOT_VARIABLE: &str = "FORGE_DOCTOR_ROOT";
@@ -18,7 +19,7 @@ pub const FORK_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct DoctorRun {
     pub name: String,
     pub lines: Vec<DoctorLine>,
-    pub problem: Option<String>,
+    pub problem: Option<ForkProblem>,
 }
 
 pub struct DoctorForks {
@@ -46,67 +47,71 @@ impl DoctorForks {
 
 fn run(plugin: &Plugin, root: bool, timeout: Duration) -> DoctorRun {
     let name = format!("forge-{}", plugin.name);
-    let captured = process::run_within(
-        Command::new(&plugin.path)
-            .arg(DOCTOR_FLAG)
-            .env(CONTRACT_VARIABLE, CONTRACT.to_string())
-            .env(ROOT_VARIABLE, if root { "1" } else { "0" }),
-        timeout,
-    );
-    let failed = |problem: String| DoctorRun {
-        name: name.clone(),
-        lines: Vec::new(),
-        problem: Some(problem),
-    };
-
-    let captured = match captured {
-        Ok(Some(captured)) => captured,
-        Ok(None) => {
-            return failed(format!(
-                "`{name} {DOCTOR_FLAG}` did not answer within {}s and was stopped",
-                timeout.as_secs_f32()
-            ));
-        }
-        Err(error) => return failed(format!("cannot run {name}: {error}")),
-    };
-
-    if captured.overflowed {
-        return failed(format!(
-            "`{name} {DOCTOR_FLAG}` printed more than {} bytes, its output was cut",
-            process::OUTPUT_LIMIT
-        ));
-    }
-
-    let stdout = String::from_utf8_lossy(&captured.stdout);
-    let mut lines = Vec::new();
-    let mut invalid = None;
-    for text in stdout.lines().filter(|text| !text.trim().is_empty()) {
-        match DoctorLine::parse(text) {
-            Ok(line) => lines.push(line),
-            Err(reason) => {
-                invalid = Some(reason);
-                break;
-            }
-        }
-    }
-
-    let problem = if let Some(reason) = invalid {
-        Some(format!("printed an invalid line: {reason}"))
-    } else if !captured.status.success() {
-        Some(format!(
-            "`{name} {DOCTOR_FLAG}` failed ({})",
-            captured.status
-        ))
-    } else if lines.is_empty() {
-        Some(format!("`{name} {DOCTOR_FLAG}` printed no check"))
-    } else {
-        None
+    let (lines, problem) = match captured(plugin, &name, root, timeout) {
+        Ok(captured) => judged(&name, &captured),
+        Err(problem) => (Vec::new(), Some(problem)),
     };
     DoctorRun {
         name,
         lines,
         problem,
     }
+}
+
+fn captured(
+    plugin: &Plugin,
+    name: &str,
+    root: bool,
+    timeout: Duration,
+) -> Result<Captured, ForkProblem> {
+    let captured = process::run_within(
+        Command::new(&plugin.path)
+            .arg(DOCTOR_FLAG)
+            .env(CONTRACT_VARIABLE, CONTRACT.to_string())
+            .env(ROOT_VARIABLE, if root { "1" } else { "0" }),
+        timeout,
+    )
+    .map_err(|source| ForkProblem::Spawn {
+        name: name.to_owned(),
+        source,
+    })?
+    .ok_or_else(|| ForkProblem::TimedOut {
+        name: name.to_owned(),
+        timeout,
+    })?;
+
+    if captured.overflowed {
+        return Err(ForkProblem::TooLong {
+            name: name.to_owned(),
+        });
+    }
+    Ok(captured)
+}
+
+fn judged(name: &str, captured: &Captured) -> (Vec<DoctorLine>, Option<ForkProblem>) {
+    let stdout = String::from_utf8_lossy(&captured.stdout);
+    let mut lines = Vec::new();
+    for text in stdout.lines().filter(|text| !text.trim().is_empty()) {
+        match DoctorLine::parse(text) {
+            Ok(line) => lines.push(line),
+            Err(error) => return (lines, Some(ForkProblem::InvalidLine(error))),
+        }
+    }
+
+    if !captured.status.success() {
+        let failed = ForkProblem::Failed {
+            name: name.to_owned(),
+            status: captured.status,
+        };
+        return (lines, Some(failed));
+    }
+    if lines.is_empty() {
+        let silent = ForkProblem::NoCheck {
+            name: name.to_owned(),
+        };
+        return (lines, Some(silent));
+    }
+    (lines, None)
 }
 
 #[cfg(test)]
@@ -147,6 +152,10 @@ mod tests {
         runs
     }
 
+    fn problem(run: &DoctorRun) -> Option<String> {
+        run.problem.as_ref().map(ToString::to_string)
+    }
+
     #[test]
     fn only_the_forks_that_join_the_doctor_run_with_the_root_and_contract_variables() {
         let dir = tempfile::tempdir().unwrap();
@@ -168,7 +177,7 @@ mod tests {
         assert_eq!(runs.len(), 1);
         let run = &runs[0];
         assert_eq!(run.name, "forge-backup");
-        assert_eq!(run.problem, None);
+        assert_eq!(problem(run), None);
         assert_eq!(run.lines.len(), 1);
         assert_eq!(run.lines[0].status, DoctorStatus::Warn);
         assert_eq!(run.lines[0].detail, "root=1 contract=1");
@@ -190,9 +199,7 @@ echo '{"status":"OK","check":"Never","detail":"after"}'"#,
 
         assert_eq!(runs[0].lines.len(), 1);
         assert!(
-            runs[0]
-                .problem
-                .as_deref()
+            problem(&runs[0])
                 .unwrap()
                 .starts_with("printed an invalid line: expected ident")
         );
@@ -205,8 +212,8 @@ echo '{"status":"OK","check":"Never","detail":"after"}'"#,
         fork(dir.path(), "silent", true, "exit 0");
 
         let problems: Vec<Option<String>> = runs(dir.path(), Duration::from_secs(5))
-            .into_iter()
-            .map(|run| run.problem)
+            .iter()
+            .map(problem)
             .collect();
 
         assert_eq!(
@@ -232,7 +239,7 @@ echo '{"status":"OK","check":"Never","detail":"after"}'"#,
 
         assert_eq!(runs[0].lines, Vec::new());
         assert_eq!(
-            runs[0].problem.as_deref(),
+            problem(&runs[0]).as_deref(),
             Some(
                 "`forge-chatty --forge-doctor` printed more than 1048576 bytes, its output was cut"
             )
@@ -248,7 +255,7 @@ echo '{"status":"OK","check":"Never","detail":"after"}'"#,
         let runs = runs(dir.path(), Duration::from_millis(300));
 
         assert_eq!(
-            runs[0].problem.as_deref(),
+            problem(&runs[0]).as_deref(),
             Some("`forge-sleepy --forge-doctor` did not answer within 0.3s and was stopped")
         );
         assert!(started.elapsed() < Duration::from_secs(5));

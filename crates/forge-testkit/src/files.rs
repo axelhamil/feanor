@@ -62,6 +62,17 @@ impl Tree {
         self.links.remove(path);
         self.devices.remove(path);
     }
+
+    pub fn forget_under(&mut self, dir: &Path) {
+        let held: Vec<PathBuf> = self
+            .paths()
+            .filter(|path| path.starts_with(dir))
+            .cloned()
+            .collect();
+        for path in held {
+            self.forget(&path);
+        }
+    }
 }
 
 pub(crate) fn efi_variable(name: &str, value: u8) -> (PathBuf, Vec<u8>) {

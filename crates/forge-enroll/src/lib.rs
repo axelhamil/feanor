@@ -7,4 +7,4 @@ mod settings;
 
 pub use app::run::{Method, run};
 pub use error::Error;
-pub use settings::{CONFIG_VARIABLE, Config};
+pub use settings::{CONFIG_VARIABLE, Config, RUNTIME_DIRECTORY_VARIABLE};

@@ -18,8 +18,14 @@ pub fn enroll_command(method: &Enrollment) -> ExitCode {
         },
     };
     let path = env::var_os(enroll::CONFIG_VARIABLE).map(PathBuf::from);
+    let runtime_dir = env::var_os(enroll::RUNTIME_DIRECTORY_VARIABLE).map(PathBuf::from);
     finish(
         &format!("forge enroll {}", method.name()),
-        enroll::run(method, path.as_deref(), &Machine::new(None)),
+        enroll::run(
+            method,
+            path.as_deref(),
+            runtime_dir.as_deref(),
+            &Machine::new(None),
+        ),
     )
 }

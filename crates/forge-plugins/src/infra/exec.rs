@@ -8,10 +8,10 @@ use forge_contracts::plugin::CONTRACT;
 
 use crate::app::describe::{CONTRACT_VARIABLE, DESCRIBE_TIMEOUT, describe};
 use crate::app::find::Plugin;
-use crate::error::PluginError;
+use crate::error::Error;
 
 #[must_use]
-pub fn exec(plugin: &Plugin, args: &[OsString]) -> PluginError {
+pub fn exec(plugin: &Plugin, args: &[OsString]) -> Error {
     if let Err(error) = describe(plugin, DESCRIBE_TIMEOUT) {
         return error;
     }
@@ -19,7 +19,7 @@ pub fn exec(plugin: &Plugin, args: &[OsString]) -> PluginError {
         .args(args)
         .env(CONTRACT_VARIABLE, CONTRACT.to_string())
         .exec();
-    PluginError::Spawn {
+    Error::Spawn {
         path: plugin.path.clone(),
         source,
     }

@@ -23,15 +23,7 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
         return report.line(Status::Skip, CHECK, "no btrbk snapshots on this host");
     };
 
-    let result = context
-        .system
-        .commands
-        .run(&Invocation::new(
-            "systemctl",
-            &["show", "-p", "Result", "--value", SERVICE],
-        ))
-        .unwrap_or_default();
-    if result.stdout.trim_end() != "success" {
+    if !last_run_succeeded(context) {
         return report.hinted(
             Status::Fail,
             CHECK,
@@ -41,12 +33,7 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
     }
 
     let interval = calendar_interval(context, calendar);
-    let last = unix_property(context, "ExecMainStartTimestamp", SERVICE).max(unix_property(
-        context,
-        "LastTriggerUSec",
-        "btrbk-snapshots.timer",
-    ));
-
+    let last = last_run(context);
     if last == 0 {
         return report.hinted(
             Status::Warn,
@@ -71,9 +58,40 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
         );
     }
 
-    let dir = &context.config.snapshot_dir;
-    let names = context.system.files.list(dir);
-    let missing: Vec<&str> = context
+    let missing = subvolumes_without_snapshot(context);
+    if !missing.is_empty() {
+        let dir = context.config.snapshot_dir.display();
+        return report.hinted(
+            Status::Warn,
+            CHECK,
+            &format!("no snapshot of {} in {dir}", missing.join(" ")),
+            "journalctl -u btrbk-snapshots",
+        );
+    }
+    report.line(Status::Ok, CHECK, &schedule)
+}
+
+fn last_run_succeeded(context: &Context) -> bool {
+    let result = context
+        .system
+        .commands
+        .run(&Invocation::new(
+            "systemctl",
+            &["show", "-p", "Result", "--value", SERVICE],
+        ))
+        .unwrap_or_default();
+    result.stdout.trim_end() == "success"
+}
+
+fn last_run(context: &Context) -> i64 {
+    let started = unix_property(context, "ExecMainStartTimestamp", SERVICE);
+    let triggered = unix_property(context, "LastTriggerUSec", "btrbk-snapshots.timer");
+    started.max(triggered)
+}
+
+fn subvolumes_without_snapshot<'a>(context: &Context<'a>) -> Vec<&'a str> {
+    let names = context.system.files.list(&context.config.snapshot_dir);
+    context
         .config
         .snapshot_subvolumes
         .iter()
@@ -82,17 +100,7 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
             !names.iter().any(|name| name.starts_with(&prefix))
         })
         .map(String::as_str)
-        .collect();
-
-    if !missing.is_empty() {
-        return report.hinted(
-            Status::Warn,
-            CHECK,
-            &format!("no snapshot of {} in {}", missing.join(" "), dir.display()),
-            "journalctl -u btrbk-snapshots",
-        );
-    }
-    report.line(Status::Ok, CHECK, &schedule)
+        .collect()
 }
 
 fn calendar_interval(context: &Context, calendar: &str) -> i64 {

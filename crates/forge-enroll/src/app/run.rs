@@ -23,11 +23,16 @@ impl Method<'_> {
     }
 }
 
-pub fn run(method: Method, config_path: Option<&Path>, machine: &Machine) -> Result<Exit, Error> {
+pub fn run(
+    method: Method,
+    config_path: Option<&Path>,
+    runtime_dir: Option<&Path>,
+    machine: &Machine,
+) -> Result<Exit, Error> {
     let config = config_for(method, load_settings(config_path))?;
 
     match method {
-        Method::Tpm2 => tpm2::start(&config, machine),
+        Method::Tpm2 => tpm2::start(&config, runtime_dir, machine),
         Method::Fido2 { device } => Ok(fido2::run(
             device,
             config.luks_device.as_deref(),

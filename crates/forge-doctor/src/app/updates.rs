@@ -26,18 +26,8 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
     let shown = flake.display().to_string();
 
     let git = git(context, flake, &shown);
-    let fetch = git
-        .invocation(&["fetch", "--quiet"])
-        .timeout(FETCH_TIMEOUT)
-        .discard_output();
-    let fetched = git.run(&fetch).is_ok_and(|answer| answer.succeeded());
-
-    let counts = git.quiet(&["rev-list", "--left-right", "--count", "@{upstream}...HEAD"]);
-    let Some((behind, ahead)) = counts
-        .ok()
-        .filter(Answer::succeeded)
-        .and_then(|counts| parse_counts(&counts.stdout))
-    else {
+    let fetched = fetch(&git);
+    let Some((behind, ahead)) = behind_and_ahead(&git) else {
         return report.hinted(
             Status::Warn,
             CHECK,
@@ -53,13 +43,7 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
     if ahead > 0 {
         state.push(format!("ahead by {ahead}"));
     }
-    if !git
-        .quiet(&["status", "--porcelain"])
-        .unwrap_or_default()
-        .stdout
-        .trim()
-        .is_empty()
-    {
+    if is_dirty(&git) {
         state.push("uncommitted changes".to_owned());
     }
     if !fetched {
@@ -83,6 +67,27 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
         CHECK,
         &format!("{shown} is up to date with its upstream"),
     )
+}
+
+fn fetch(git: &Git) -> bool {
+    let fetch = git
+        .invocation(&["fetch", "--quiet"])
+        .timeout(FETCH_TIMEOUT)
+        .discard_output();
+    git.run(&fetch).is_ok_and(|answer| answer.succeeded())
+}
+
+fn behind_and_ahead(git: &Git) -> Option<(u64, u64)> {
+    let counts = git
+        .quiet(&["rev-list", "--left-right", "--count", "@{upstream}...HEAD"])
+        .ok()
+        .filter(Answer::succeeded)?;
+    parse_counts(&counts.stdout)
+}
+
+fn is_dirty(git: &Git) -> bool {
+    let status = git.quiet(&["status", "--porcelain"]).unwrap_or_default();
+    !status.stdout.trim().is_empty()
 }
 
 fn parse_counts(stdout: &str) -> Option<(u64, u64)> {

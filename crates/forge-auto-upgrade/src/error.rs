@@ -1,32 +1,81 @@
-use std::io;
 use std::path::PathBuf;
 
-use forge_kit::{Coded, ConfigError, PatternInvalid};
+use forge_kit::{Coded, ConfigError, PatternInvalid, ProviderFailure, RunError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
     Config(#[from] ConfigError),
-    #[error("git {0} failed")]
-    Git(String),
+    #[error("git init {} failed", repo.display())]
+    InitRepository {
+        repo: PathBuf,
+        #[source]
+        source: Option<RunError>,
+    },
+    #[error("git rev-parse {reference} failed")]
+    ReadCandidate {
+        reference: String,
+        #[source]
+        source: Option<RunError>,
+    },
     #[error(transparent)]
     Pattern(#[from] PatternInvalid),
-    #[error("cannot {action} {}: {source}", path.display())]
-    Io {
-        action: &'static str,
-        path: PathBuf,
-        #[source]
-        source: io::Error,
-    },
+    #[error(transparent)]
+    Provider(#[from] ProviderFailure),
 }
 
 impl Coded for Error {
     fn code(&self) -> &'static str {
         match self {
             Self::Config(error) => error.code(),
-            Self::Git(_) => "AUTO_UPGRADE_GIT_PROVIDER_FAILURE",
+            Self::InitRepository { .. } => "AUTO_UPGRADE_REPOSITORY_PROVIDER_FAILURE",
+            Self::ReadCandidate { .. } => "AUTO_UPGRADE_CANDIDATE_PROVIDER_FAILURE",
             Self::Pattern(error) => error.code(),
-            Self::Io { .. } => "AUTO_UPGRADE_STATE_PROVIDER_FAILURE",
+            Self::Provider(_) => "AUTO_UPGRADE_SYSTEM_PROVIDER_FAILURE",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use forge_kit::Pattern;
+
+    use super::*;
+
+    #[test]
+    fn every_code_maps_to_its_exit() {
+        let errors = [
+            Error::Config(ConfigError::Unset {
+                variable: "CONFIG",
+                hint: "set it",
+            }),
+            Error::InitRepository {
+                repo: PathBuf::from("/state/repo"),
+                source: None,
+            },
+            Error::ReadCandidate {
+                reference: "refs/candidates/0".to_owned(),
+                source: Some(RunError::TimedOut),
+            },
+            Error::Pattern(Pattern::new("(").is_match("").unwrap_err()),
+            Error::Provider(ProviderFailure {
+                action: "lock",
+                path: PathBuf::from("/state/lock"),
+                source: io::ErrorKind::Other.into(),
+            }),
+        ];
+
+        assert_eq!(
+            errors.map(|error| (error.code(), error.exit().code())),
+            [
+                ("SETTINGS_PATH_NOT_FOUND", 1),
+                ("AUTO_UPGRADE_REPOSITORY_PROVIDER_FAILURE", 1),
+                ("AUTO_UPGRADE_CANDIDATE_PROVIDER_FAILURE", 1),
+                ("PATTERN_INVALID", 1),
+                ("AUTO_UPGRADE_SYSTEM_PROVIDER_FAILURE", 1),
+            ]
+        );
     }
 }

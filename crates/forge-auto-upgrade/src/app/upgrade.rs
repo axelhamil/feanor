@@ -1,14 +1,10 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr)]
-
-use std::fs;
 use std::io::{self, Write};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use forge_contracts::auto_upgrade::{Outcome, State};
 
-use forge_kit::{
-    Commands, Files, Git, Invocation, boot_entries, generation_went_back, is_executable,
-};
+use forge_kit::{Answer, Git, Invocation, ProviderFailure, boot_entries, generation_went_back};
 
 use crate::app::ports::Ports;
 use crate::app::state_store as state;
@@ -48,6 +44,7 @@ struct Run<'a> {
     ports: &'a Ports<'a>,
     paths: &'a Paths,
     out: &'a mut dyn Write,
+    err: &'a mut dyn Write,
     state: State,
 }
 
@@ -56,11 +53,7 @@ impl Run<'_> {
         self.state.outcome = outcome;
         message.clone_into(&mut self.state.message);
         let dir = &self.config.state_dir;
-        state::record(&self.state, dir).map_err(|source| Error::Io {
-            action: "record the state in",
-            path: dir.clone(),
-            source,
-        })?;
+        state::record(&self.state, dir).map_err(cannot("record the state in", dir))?;
         let _ = self.out.write_all(state::summary(&self.state).as_bytes());
         Ok(outcome)
     }
@@ -72,14 +65,10 @@ pub fn run(
     paths: &Paths,
     overrides: &Overrides,
     out: &mut dyn Write,
+    err: &mut dyn Write,
 ) -> Result<Option<Outcome>, Error> {
     let lock = state::lock_path(&config.state_dir);
-    let Some(_held) = state::lock(&config.state_dir).map_err(|source| Error::Io {
-        action: "lock",
-        path: lock.clone(),
-        source,
-    })?
-    else {
+    let Some(_held) = state::lock(&config.state_dir).map_err(cannot("lock", &lock))? else {
         let _ = writeln!(
             out,
             "another auto-upgrade run holds {}: this run stops without changing anything",
@@ -93,6 +82,7 @@ pub fn run(
         ports,
         paths,
         out,
+        err,
         state: State {
             time: state::iso_time(ports.clock.now(), &ports.clock.zone()),
             outcome: Outcome::Failed,
@@ -109,59 +99,122 @@ pub fn run(
 fn attempt(run: &mut Run, overrides: &Overrides) -> Result<Outcome, Error> {
     let config = run.config;
     let ports = run.ports;
-    let paths = run.paths;
 
-    let mut candidates = Vec::new();
-    if let Some(checkout) = &config.checkout {
-        match trust::inspect(checkout, &ports.accounts.directory(), ports.commands) {
-            Ok(Checkout::Origin(url)) => candidates.push(url),
-            Ok(Checkout::Absent | Checkout::NoOrigin) => {}
-            Ok(Checkout::Untrusted) => {
-                return run.finish(Outcome::Refused, &decision::untrusted(checkout));
-            }
-            Ok(Checkout::Cleartext) => {
-                return run.finish(Outcome::Refused, &decision::cleartext(checkout));
-            }
-            Err(InspectError::Io(source)) => {
-                return Err(Error::Io {
-                    action: "open the checkout",
-                    path: checkout.clone(),
-                    source,
-                });
-            }
-            Err(InspectError::Pattern(error)) => return Err(error.into()),
-        }
-    }
-    candidates.extend(config.sources.iter().filter(|url| !url.is_empty()).cloned());
+    let candidates = match candidates(config, ports)? {
+        ControlFlow::Continue(candidates) => candidates,
+        ControlFlow::Break(refusal) => return run.finish(Outcome::Refused, &refusal),
+    };
 
     let repo = config.state_dir.join("repo");
     init_repo(ports, &repo)?;
-    clear_stale_locks(ports.files, &repo);
-
-    let branch = config.branch();
+    clear_stale_locks(ports, &repo);
     let git = Git::new(ports.commands, &repo.display().to_string());
-    let signers = config
-        .allowed_signers
-        .as_deref()
-        .map(|allowed| Signers::new(&git, &config.host, allowed));
-    let (source, to) = match sources::find(&git, &candidates, &branch, signers.as_ref())? {
-        Found::Source { source, to } => (source, to),
+
+    let to = match find_source(config, &git, &candidates)? {
+        Found::Source { source, to } => {
+            run.state.source = source;
+            run.state.to.clone_from(&to);
+            to
+        }
         missing => {
-            let (outcome, message) = decision::not_found(missing, &branch);
+            let (outcome, message) = decision::not_found(missing, &config.branch());
             return run.finish(outcome, &message);
         }
     };
-    run.state.source.clone_from(&source);
-    run.state.to.clone_from(&to);
+
+    if let Some((outcome, message)) = verdict(run, &git, &to, overrides) {
+        return run.finish(outcome, &message);
+    }
+    upgrade(run, &git, &to)
+}
+
+fn candidates(config: &Config, ports: &Ports) -> Result<ControlFlow<String, Vec<String>>, Error> {
+    let mut candidates = Vec::new();
+    if let Some(checkout) = &config.checkout {
+        match inspect(checkout, ports)? {
+            Checkout::Origin(url) => candidates.push(url),
+            Checkout::Absent | Checkout::NoOrigin => {}
+            Checkout::Untrusted => return Ok(ControlFlow::Break(decision::untrusted(checkout))),
+            Checkout::Cleartext => return Ok(ControlFlow::Break(decision::cleartext(checkout))),
+        }
+    }
+    candidates.extend(config.sources.iter().filter(|url| !url.is_empty()).cloned());
+    Ok(ControlFlow::Continue(candidates))
+}
+
+fn inspect(checkout: &Path, ports: &Ports) -> Result<Checkout, Error> {
+    trust::inspect(checkout, &ports.accounts.directory(), ports.commands).map_err(|error| {
+        match error {
+            InspectError::Io(source) => cannot("open the checkout", checkout)(source),
+            InspectError::Pattern(error) => error.into(),
+        }
+    })
+}
+
+fn init_repo(ports: &Ports, repo: &Path) -> Result<(), Error> {
+    if ports.files.is_dir(repo) {
+        return Ok(());
+    }
+
+    let fresh = repo.with_extension("new");
+    match ports.storage.remove_dir_all(&fresh) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => {
+            return Err(cannot("remove", &fresh)(error));
+        }
+        _ => {}
+    }
+
+    let fresh_arg = fresh.display().to_string();
+    let init = ports
+        .commands
+        .run(&Invocation::new("git", &["init", "--quiet", "--bare", &fresh_arg]).loud());
+    if !init.as_ref().is_ok_and(Answer::succeeded) {
+        return Err(Error::InitRepository {
+            repo: repo.to_path_buf(),
+            source: init.err(),
+        });
+    }
+
+    ports
+        .storage
+        .rename(&fresh, repo)
+        .map_err(cannot("move the new repository to", repo))
+}
+
+fn clear_stale_locks(ports: &Ports, repo: &Path) {
+    let candidates = repo.join("refs/candidates");
+    for name in ports.files.list(&candidates) {
+        let path = candidates.join(name);
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "lock")
+        {
+            ports.storage.remove(&path);
+        }
+    }
+}
+
+fn find_source(config: &Config, git: &Git, candidates: &[String]) -> Result<Found, Error> {
+    let signers = config
+        .allowed_signers
+        .as_deref()
+        .map(|allowed| Signers::new(git, &config.host, allowed));
+    sources::find(git, candidates, &config.branch(), signers.as_ref())
+}
+
+fn verdict(run: &mut Run, git: &Git, to: &str, overrides: &Overrides) -> Option<(Outcome, String)> {
+    let config = run.config;
+    let ports = run.ports;
+    let paths = run.paths;
 
     let running = overrides
         .current_rev
         .clone()
-        .unwrap_or_else(|| revision_of(ports.commands, &paths.current_system));
+        .unwrap_or_else(|| revision_of(ports, &paths.current_system));
     let next = overrides
         .next_rev
         .clone()
-        .unwrap_or_else(|| revision_of(ports.commands, &paths.system_profile));
+        .unwrap_or_else(|| revision_of(ports, &paths.system_profile));
     run.state.from.clone_from(&running);
     let (next, failed) = decision::settle(&running, &next, || {
         next_did_not_start(ports, paths, overrides)
@@ -171,72 +224,25 @@ fn attempt(run: &mut Run, overrides: &Overrides) -> Result<Outcome, Error> {
         running: &running,
         next,
         failed,
-        to: &to,
+        to,
     };
     let history = GitHistory {
-        git: &git,
+        git,
         host: &config.host,
     };
     let decision = decision::decide(&revisions, &history);
     if decision != Decision::Uncommitted {
-        keep(&git, "current", &running);
-        keep(&git, "next", next);
+        keep(git, "current", &running);
+        keep(git, "next", next);
     }
+
     let short = || {
-        git.loud(&["rev-parse", "--short", &to])
+        git.loud(&["rev-parse", "--short", to])
             .unwrap_or_default()
             .line()
             .to_owned()
     };
-    if let Some((outcome, message)) = decision::verdict(decision, &branch, short) {
-        return run.finish(outcome, &message);
-    }
-
-    upgrade(run, &git, &to)
-}
-
-fn init_repo(ports: &Ports, repo: &Path) -> Result<(), Error> {
-    if ports.files.is_dir(repo) {
-        return Ok(());
-    }
-    let fresh = repo.with_extension("new");
-    match fs::remove_dir_all(&fresh) {
-        Ok(()) => {}
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Err(source) => {
-            return Err(Error::Io {
-                action: "remove",
-                path: fresh,
-                source,
-            });
-        }
-    }
-
-    let fresh_arg = fresh.display().to_string();
-    let init = ports
-        .commands
-        .run(&Invocation::new("git", &["init", "--quiet", "--bare", &fresh_arg]).loud());
-    if !init.is_ok_and(|init| init.succeeded()) {
-        return Err(Error::Git(format!("init {}", repo.display())));
-    }
-    fs::rename(&fresh, repo).map_err(|source| Error::Io {
-        action: "move the new repository to",
-        path: repo.to_path_buf(),
-        source,
-    })
-}
-
-fn clear_stale_locks(files: &dyn Files, repo: &Path) {
-    let candidates = repo.join("refs/candidates");
-    for name in files.list(&candidates) {
-        let path = candidates.join(name);
-        if path
-            .extension()
-            .is_some_and(|extension| extension == "lock")
-        {
-            let _ = fs::remove_file(path);
-        }
-    }
+    decision::verdict(decision, &config.branch(), short)
 }
 
 fn upgrade(run: &mut Run, git: &Git, to: &str) -> Result<Outcome, Error> {
@@ -258,36 +264,9 @@ fn upgrade(run: &mut Run, git: &Git, to: &str) -> Result<Outcome, Error> {
     }
     let old_system = ports.files.canonicalize(&paths.current_system);
 
-    let log = config.state_dir.join("rebuild.log");
     let invocation = apply::rebuild(config, git.repo(), to, variant.as_deref());
-    let streamed = ports
-        .streams
-        .stream(&invocation, &log)
-        .map_err(|source| Error::Io {
-            action: "run the rebuild, logging to",
-            path: log.clone(),
-            source,
-        })?;
-    if let Err(error) = &streamed.logged {
-        eprintln!(
-            "forge auto-upgrade: cannot write {}, the rebuild went on without it: {error}",
-            log.display()
-        );
-    }
-    if !streamed.succeeded {
-        let output = ports.files.read(&log).unwrap_or_default();
-        let cache_miss = streamed.logged.is_ok()
-            && apply::classify(&String::from_utf8_lossy(&output)) == Failure::CacheLacksVersion;
-        if cache_miss {
-            return run.finish(Outcome::Waiting, "the cache does not have this version yet");
-        }
-        return run.finish(
-            Outcome::Failed,
-            &format!(
-                "nixos-rebuild {} failed: journalctl -u auto-upgrade shows why",
-                config.operation.as_str()
-            ),
-        );
+    if let ControlFlow::Break((outcome, message)) = rebuild(run, &invocation)? {
+        return run.finish(outcome, &message);
     }
 
     keep(git, "next", to);
@@ -303,18 +282,69 @@ fn upgrade(run: &mut Run, git: &Git, to: &str) -> Result<Outcome, Error> {
     run.finish(Outcome::Upgraded, message)
 }
 
+fn rebuild(
+    run: &mut Run,
+    invocation: &Invocation,
+) -> Result<ControlFlow<(Outcome, String)>, Error> {
+    let log = run.config.state_dir.join("rebuild.log");
+    let streamed = run
+        .ports
+        .streams
+        .stream(invocation, &log)
+        .map_err(cannot("run the rebuild, logging to", &log))?;
+    if let Err(error) = &streamed.logged {
+        let _ = writeln!(
+            run.err,
+            "forge auto-upgrade: cannot write {}, the rebuild went on without it: {error}",
+            log.display()
+        );
+    }
+    if streamed.succeeded {
+        return Ok(ControlFlow::Continue(()));
+    }
+
+    let output = run.ports.files.read(&log).unwrap_or_default();
+    let cache_miss = streamed.logged.is_ok()
+        && apply::classify(&String::from_utf8_lossy(&output)) == Failure::CacheLacksVersion;
+    if cache_miss {
+        return Ok(ControlFlow::Break((
+            Outcome::Waiting,
+            "the cache does not have this version yet".to_owned(),
+        )));
+    }
+    Ok(ControlFlow::Break((
+        Outcome::Failed,
+        format!(
+            "nixos-rebuild {} failed: journalctl -u auto-upgrade shows why",
+            run.config.operation.as_str()
+        ),
+    )))
+}
+
+fn cannot(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Error {
+    move |source| {
+        ProviderFailure {
+            action,
+            path: path.to_path_buf(),
+            source,
+        }
+        .into()
+    }
+}
+
 fn keep(git: &Git, name: &str, commit: &str) {
     let reference = format!("refs/auto-upgrade/{name}");
     let _ = git.quiet(&["update-ref", &reference, commit]);
 }
 
-fn revision_of(commands: &dyn Commands, system: &Path) -> String {
+fn revision_of(ports: &Ports, system: &Path) -> String {
     let program = system.join("sw/bin/nixos-version");
-    if !is_executable(&program) {
+    if !ports.files.is_executable(&program) {
         return String::new();
     }
     let program = program.display().to_string();
-    commands
+    ports
+        .commands
         .run(&Invocation::new(&program, &["--configuration-revision"]))
         .unwrap_or_default()
         .line()
@@ -350,9 +380,10 @@ fn profile_generation(link: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
+    use std::fs;
 
     use forge_contracts::auto_upgrade::STATE_FILE;
-    use forge_kit::{Answer, Streamed, Streams};
+    use forge_kit::{RunError, Streamed, Streams};
     use forge_testkit::{Expect, FakeMachine};
     use tempfile::TempDir;
 
@@ -363,12 +394,18 @@ mod tests {
         "git ls-remote --quiet --exit-code --end-of-options https://a refs/heads/deploy/machine";
 
     const INIT: &str = "git init --quiet --bare ";
+    const NO_SUCH_FILE: i32 = 2;
+    const NO_SPACE_LEFT: i32 = 28;
 
     struct Machine {
         dir: TempDir,
         fake: FakeMachine,
+        checkout: Option<PathBuf>,
         rebuild: Option<&'static str>,
+        rebuild_starts: bool,
+        log_is_full: bool,
         rebuilt: RefCell<Vec<String>>,
+        err: RefCell<String>,
     }
 
     impl Machine {
@@ -385,8 +422,12 @@ mod tests {
             Self {
                 dir,
                 fake,
+                checkout: None,
                 rebuild: None,
-                rebuilt: RefCell::new(Vec::new()),
+                rebuild_starts: true,
+                log_is_full: false,
+                rebuilt: RefCell::default(),
+                err: RefCell::default(),
             }
         }
 
@@ -431,19 +472,21 @@ mod tests {
             let config = Config {
                 host: "machine".to_owned(),
                 state_dir: self.dir.path().to_path_buf(),
-                checkout: None,
+                checkout: self.checkout.clone(),
                 sources: vec!["https://a".to_owned()],
                 operation,
                 rebuild_command: "rebuild".to_owned(),
                 allow_local_build: false,
                 allowed_signers: None,
             };
+            let disk = forge_kit::Machine::new(None);
             let ports = Ports {
                 commands: &self.fake,
                 streams: self,
                 clock: &self.fake,
                 accounts: &self.fake,
-                files: &forge_kit::Machine::new(None),
+                files: &disk,
+                storage: &disk,
             };
             let paths = Paths {
                 current_system: self.dir.path().join("current-system"),
@@ -455,9 +498,26 @@ mod tests {
                 next_rev: Some(next.to_owned()),
                 next_did_not_start: Some((!started).to_string()),
             };
-            let mut out = Vec::new();
-            let result = run(&config, &ports, &paths, &overrides, &mut out);
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let result = run(&config, &ports, &paths, &overrides, &mut out, &mut err);
+            self.err.replace(String::from_utf8(err).unwrap());
             (result, String::from_utf8(out).unwrap())
+        }
+
+        fn without_repository(self) -> Self {
+            fs::remove_dir(self.path("repo")).unwrap();
+            self
+        }
+
+        fn path(&self, name: &str) -> PathBuf {
+            self.dir.path().join(name)
+        }
+
+        fn stopped_by(&self) -> String {
+            let (result, out) = self.attempt("a", "a", true, Operation::Boot);
+
+            assert_eq!(out, "");
+            result.unwrap_err().to_string()
         }
 
         fn run(
@@ -478,10 +538,18 @@ mod tests {
     impl Streams for Machine {
         fn stream(&self, invocation: &Invocation, log: &Path) -> io::Result<Streamed> {
             self.rebuilt.borrow_mut().push(invocation.command_line());
+            if !self.rebuild_starts {
+                return Err(io::Error::from_raw_os_error(NO_SUCH_FILE));
+            }
             fs::write(log, self.rebuild.unwrap_or_default())?;
+            let logged = if self.log_is_full {
+                Err(io::Error::from_raw_os_error(NO_SPACE_LEFT))
+            } else {
+                Ok(())
+            };
             Ok(Streamed {
                 succeeded: self.rebuild.is_none(),
-                logged: Ok(()),
+                logged,
             })
         }
     }
@@ -618,13 +686,213 @@ mod tests {
 
     #[test]
     fn an_interrupted_init_leaves_no_repository_behind() {
-        let machine = Machine::new().answer(Expect::starts_with(INIT), Answer::exited(1));
-        fs::remove_dir(machine.dir.path().join("repo")).unwrap();
+        let machine = Machine::new()
+            .answer(Expect::starts_with(INIT), Answer::exited(1))
+            .without_repository();
+
+        let stopped = machine.stopped_by();
+
+        let repo = machine.path("repo");
+        assert_eq!(stopped, format!("git init {} failed", repo.display()));
+        assert!(!repo.exists());
+        assert!(!machine.path(STATE_FILE).exists());
+    }
+
+    #[test]
+    fn a_git_that_cannot_start_stops_the_init_and_stays_the_cause() {
+        let mut machine = Machine::new().without_repository();
+        machine.fake = machine.fake.missing(Expect::starts_with(INIT), "git");
 
         let (result, _) = machine.attempt("a", "a", true, Operation::Boot);
 
-        assert!(result.is_err());
-        assert!(!machine.dir.path().join("repo").exists());
+        let error = result.unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("git init {} failed", machine.path("repo").display())
+        );
+        assert!(matches!(
+            error,
+            Error::InitRepository {
+                source: Some(RunError::Spawn { program, .. }),
+                ..
+            } if program == "git"
+        ));
+    }
+
+    #[test]
+    fn a_leftover_that_cannot_be_removed_stops_before_the_init() {
+        let machine = Machine::new().without_repository();
+        let leftover = machine.path("repo.new");
+        fs::write(&leftover, "").unwrap();
+
+        assert_eq!(
+            machine.stopped_by(),
+            format!(
+                "cannot remove {}: Not a directory (os error 20)",
+                leftover.display()
+            )
+        );
+        assert_eq!(machine.fake.ran_starting(INIT), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_repository_that_cannot_be_moved_into_place_stops_the_run() {
+        let machine = Machine::new().without_repository();
+        let moved = machine.path("repo.new");
+        let machine = Machine {
+            fake: machine.fake.on(Expect::starts_with(INIT), move |_, _| {
+                fs::remove_dir(&moved).unwrap();
+            }),
+            ..machine
+        };
+
+        assert_eq!(
+            machine.stopped_by(),
+            format!(
+                "cannot move the new repository to {}: No such file or directory (os error 2)",
+                machine.path("repo").display()
+            )
+        );
+    }
+
+    #[test]
+    fn a_lock_that_cannot_be_opened_stops_the_run() {
+        let machine = Machine::new();
+        let lock = machine.path("lock");
+        fs::create_dir(&lock).unwrap();
+
+        assert_eq!(
+            machine.stopped_by(),
+            format!(
+                "cannot lock {}: Is a directory (os error 21)",
+                lock.display()
+            )
+        );
+        assert_eq!(machine.fake.ran(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_state_that_cannot_be_recorded_stops_the_run_without_a_summary() {
+        let machine = Machine::new().answer(LIST.to_owned(), Answer::exited(2));
+        fs::create_dir(machine.path(STATE_FILE)).unwrap();
+
+        assert_eq!(
+            machine.stopped_by(),
+            format!(
+                "cannot record the state in {}: Is a directory (os error 21)",
+                machine.dir.path().display()
+            )
+        );
+    }
+
+    #[test]
+    fn a_checkout_that_cannot_be_opened_stops_the_run() {
+        let checkout = Path::new("/").join("x".repeat(256));
+        let machine = Machine {
+            checkout: Some(checkout.clone()),
+            ..Machine::new()
+        };
+
+        assert_eq!(
+            machine.stopped_by(),
+            format!(
+                "cannot open the checkout {}: File name too long (os error 36)",
+                checkout.display()
+            )
+        );
+    }
+
+    #[test]
+    fn a_checkout_no_admin_owns_is_refused_before_any_source_is_asked() {
+        let checkout = tempfile::tempdir().unwrap();
+        let machine = Machine {
+            checkout: Some(checkout.path().to_path_buf()),
+            ..Machine::new()
+        };
+
+        let (outcome, state, _) = machine.run("a", "a", true, Operation::Boot);
+
+        assert_eq!(outcome, Outcome::Refused);
+        assert_eq!(state.message, decision::untrusted(checkout.path()));
+        assert_eq!(machine.fake.ran(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_fetched_commit_git_cannot_name_stops_the_run() {
+        let machine = Machine::new().serving(&[("a", "A")]);
+        let parse = machine.git("rev-parse refs/candidates/0");
+        let machine = machine.answer(parse, Answer::exited(128));
+
+        assert_eq!(
+            machine.stopped_by(),
+            "git rev-parse refs/candidates/0 failed"
+        );
+        assert!(!machine.path(STATE_FILE).exists());
+    }
+
+    #[test]
+    fn a_rebuild_that_cannot_start_stops_the_run() {
+        let mut machine = Machine::new().serving(&[("a", "A"), ("b", "B")]);
+        machine.rebuild_starts = false;
+
+        assert_eq!(
+            machine.stopped_by(),
+            format!(
+                "cannot run the rebuild, logging to {}: No such file or directory (os error 2)",
+                machine.path("rebuild.log").display()
+            )
+        );
+        assert!(!machine.path(STATE_FILE).exists());
+    }
+
+    #[test]
+    fn a_log_that_cannot_be_written_is_said_and_the_upgrade_goes_on() {
+        let mut machine = Machine::new().serving(&[("a", "A"), ("b", "B")]);
+        machine.log_is_full = true;
+
+        let (outcome, _, _) = machine.run("a", "a", true, Operation::Boot);
+
+        assert_eq!(outcome, Outcome::Upgraded);
+        assert_eq!(
+            *machine.err.borrow(),
+            format!(
+                "forge auto-upgrade: cannot write {}, the rebuild went on without it: No space left on device (os error 28)\n",
+                machine.path("rebuild.log").display()
+            )
+        );
+    }
+
+    #[test]
+    fn a_cut_log_never_passes_for_a_cache_miss() {
+        let mut machine = Machine::new().serving(&[("a", "A"), ("b", "B")]);
+        machine.rebuild = Some("error: local builds are disabled\n");
+        machine.log_is_full = true;
+
+        let (outcome, _, _) = machine.run("a", "a", true, Operation::Boot);
+
+        assert_eq!(outcome, Outcome::Failed);
+    }
+
+    #[test]
+    fn the_revisions_come_from_the_systems_when_nothing_overrides_them() {
+        let fake = FakeMachine::new()
+            .file("/run/current-system/sw/bin/nixos-version", "")
+            .answer(
+                "/run/current-system/sw/bin/nixos-version --configuration-revision",
+                Answer::ok("a\n"),
+            );
+        let streams = Machine::new();
+        let ports = Ports {
+            commands: &fake,
+            streams: &streams,
+            clock: &fake,
+            accounts: &fake,
+            files: &fake,
+            storage: &fake,
+        };
+
+        assert_eq!(revision_of(&ports, Path::new("/run/current-system")), "a");
+        assert_eq!(revision_of(&ports, Path::new("/nowhere")), "");
     }
 
     #[test]

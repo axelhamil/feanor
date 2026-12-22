@@ -23,3 +23,26 @@ impl Coded for Error {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_code_maps_to_its_exit() {
+        let errors = [
+            Error::NoFlake,
+            Error::Pull(RunError::TimedOut),
+            Error::Switch(io::ErrorKind::NotFound.into()),
+        ];
+
+        assert_eq!(
+            errors.map(|error| (error.code(), error.exit().code())),
+            [
+                ("UPDATE_FLAKE_NOT_FOUND", 1),
+                ("COMMAND_TIMEOUT_UNAVAILABLE", 1),
+                ("UPDATE_SWITCH_PROVIDER_FAILURE", 1),
+            ]
+        );
+    }
+}

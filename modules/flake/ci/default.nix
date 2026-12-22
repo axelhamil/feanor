@@ -167,6 +167,10 @@ in
             command = "mirror";
             runtimeInputs = [ pkgs.git ];
           };
+          ci-pr-policy = {
+            command = "pr-policy";
+            runtimeInputs = [ pkgs.gh ];
+          };
           ci-pin-kernels = {
             command = "pin-kernels";
             runtimeInputs = [

@@ -1,0 +1,17 @@
+name: Maintenance
+description: CI, refactoring, dependencies, releases. Nothing a user sees.
+labels: [maintenance, needs-triage]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What to change
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why now
+      description: What it costs to leave it as it is.
+    validations:
+      required: true

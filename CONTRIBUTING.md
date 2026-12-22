@@ -10,6 +10,16 @@ Thanks for helping improve Fëanor, the forge where you build your own NixOS dis
 
 Fork the repository on GitHub, clone your fork and run `nix develop` once. It installs a pre-push hook (treefmt, `nix flake check --no-build`, actionlint) that runs in seconds, and gives the Rust toolchain of the flake. You need Nix with flakes, and KVM to run the boot tests.
 
+## Work tracking
+
+Every PR closes an issue that a maintainer accepted, so talk about a change there before you write it.
+
+1. Find or open the issue. The forms set its type label (`bug`, `enhancement`, `documentation` or `maintenance`) and `needs-triage`.
+2. A maintainer triages it: the `accepted` label, a type label and an assignee.
+3. Write `Closes #N` in the body of your PR. The maintainer gives the PR its type label and its assignee.
+
+The `linked-issue` check of the PR lists what is missing and runs again on its own when the PR or its issue changes. The issue closes when the PR is merged.
+
 ## Before a PR
 
 | Command | When |
@@ -41,4 +51,4 @@ fix: keep the boot test working without home-manager users
 
 1. Branch from `develop` (`feat/`, `fix/`, `refactor/`, `chore/`, `docs/` plus a slug).
 2. Run the commands above.
-3. Open the PR from your fork against `develop`. CI builds and boots every host and posts the package diff.
+3. Open the PR from your fork against `develop`, with `Closes #N` ([work tracking](#work-tracking)). CI builds and boots every host and posts the package diff.

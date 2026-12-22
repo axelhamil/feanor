@@ -3,7 +3,7 @@
 mod commands;
 
 use std::ffi::OsString;
-use std::io;
+use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -11,7 +11,7 @@ use clap::builder::NonEmptyStringValueParser;
 use clap::{Parser, Subcommand};
 use forge_ci::{
     badges, boot_time, build, closure_diff, drv_unchanged, flaky, mirror, pin_kernels, plan,
-    promote, report, reproducibility, try_install, vm_launchers,
+    pr_policy, promote, report, reproducibility, try_install, vm_launchers,
 };
 use forge_kit::interrupt::Flag;
 use forge_kit::{Coded, Exit, Machine, Revision};
@@ -181,6 +181,11 @@ enum Command {
         )]
         cache: String,
     },
+    #[command(about = "Require a triaged issue behind every pull request")]
+    PrPolicy {
+        #[command(subcommand)]
+        step: PrPolicyStep,
+    },
     #[command(
         about = "Install a host from its installer ISO in a local QEMU window",
         long_about = TRY_INSTALL,
@@ -211,6 +216,25 @@ enum Command {
             help = "A script, relative to that folder, that may start a NixOS run script"
         )]
         run_scripts: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum PrPolicyStep {
+    #[command(about = "Say what a pull request and its issue still need, and fail if anything")]
+    Check {
+        #[arg(help = "The number of the pull request")]
+        pull_request: u64,
+    },
+    #[command(about = "Run the policy again on the open pull requests that close an issue")]
+    Rerun {
+        #[arg(help = "The number of the issue")]
+        issue: u64,
+    },
+    #[command(about = "Close the issues of the pull request a commit merged")]
+    Close {
+        #[arg(help = "The commit pushed by the merge")]
+        sha: String,
     },
 }
 
@@ -295,6 +319,7 @@ fn main() -> ExitCode {
             out,
             err,
         )),
+        Command::PrPolicy { step } => finish(pr_policy_step(step, &machine, out, err)),
         Command::TryInstall {
             host,
             disk_size,
@@ -311,6 +336,19 @@ fn main() -> ExitCode {
             flake_dir,
             run_scripts,
         } => finish(vm_launchers::run(&flake_dir, &run_scripts, err)),
+    }
+}
+
+fn pr_policy_step(
+    step: PrPolicyStep,
+    machine: &Machine,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<Exit, pr_policy::Error> {
+    match step {
+        PrPolicyStep::Check { pull_request } => pr_policy::check(pull_request, machine, out),
+        PrPolicyStep::Rerun { issue } => pr_policy::rerun(issue, machine, out, err),
+        PrPolicyStep::Close { sha } => pr_policy::close(&sha, machine, out),
     }
 }
 

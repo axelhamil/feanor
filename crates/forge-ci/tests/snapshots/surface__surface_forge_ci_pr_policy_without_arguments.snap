@@ -1,0 +1,19 @@
+---
+source: forge-ci/tests/surface.rs
+expression: "forge_ci(&[\"pr-policy\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+Require a triaged issue behind every pull request
+
+Usage: forge-ci pr-policy <COMMAND>
+
+Commands:
+  check  Say what a pull request and its issue still need, and fail if anything
+  rerun  Run the policy again on the open pull requests that close an issue
+  close  Close the issues of the pull request a commit merged
+  help   Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help

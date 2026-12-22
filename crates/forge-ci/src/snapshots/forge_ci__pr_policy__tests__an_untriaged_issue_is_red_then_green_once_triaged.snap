@@ -1,0 +1,11 @@
+---
+source: forge-ci/src/pr_policy.rs
+expression: "String::from_utf8(out).unwrap()"
+---
+This pull request is not triaged yet. What is left to do:
+
+- Issue #12 is not accepted yet: a maintainer adds the `accepted` label.
+- Assign issue #12 to someone.
+
+Only a maintainer can set a label or an assignee: ask in a comment if you cannot. This check runs again on its own when the pull request or its issue changes. The rule is in CONTRIBUTING.md, under Work tracking.
+This pull request and its issue are triaged.

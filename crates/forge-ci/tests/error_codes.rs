@@ -10,7 +10,7 @@ use forge_ci::report::CausesError;
 use forge_ci::results::ResultsError;
 use forge_ci::{
     badges, boot_time, build, closure_diff, drv_unchanged, flaky, mirror, pin_kernels, plan,
-    promote, report, reproducibility, try_install, vm_launchers,
+    pr_policy, promote, report, reproducibility, try_install, vm_launchers,
 };
 use forge_kit::{Coded, Exit, Pattern, ProviderFailure, RunError};
 
@@ -150,6 +150,23 @@ fn boot_time_closure_diff_mirror_pin_kernels() -> Vec<Box<dyn Coded>> {
     ]
 }
 
+fn pr_policy() -> Vec<Box<dyn Coded>> {
+    vec![
+        Box::new(pr_policy::Error::Run {
+            command: "gh pr view".to_owned(),
+            source: RunError::TimedOut,
+        }),
+        Box::new(pr_policy::Error::GitHub {
+            command: "gh pr view".to_owned(),
+            reason: "HTTP 502".to_owned(),
+        }),
+        Box::new(pr_policy::Error::Answer {
+            command: "gh pr view".to_owned(),
+            source: invalid(),
+        }),
+    ]
+}
+
 fn try_install_vm_launchers() -> Vec<Box<dyn Coded>> {
     vec![
         Box::new(try_install::Error::Device("/dev/sda".to_owned())),
@@ -177,6 +194,7 @@ fn error_codes() {
         .chain(plan_build_report_promote_badges())
         .chain(derivations_reproducibility_flaky())
         .chain(boot_time_closure_diff_mirror_pin_kernels())
+        .chain(pr_policy())
         .chain(try_install_vm_launchers());
 
     let table: Vec<String> = errors

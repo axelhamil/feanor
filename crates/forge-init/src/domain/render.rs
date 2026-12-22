@@ -225,13 +225,13 @@ pub(crate) fn render_index(
 
 #[must_use]
 pub(crate) fn point_readme(text: &str, host: &str, login: &str) -> String {
-    let target = format!("modules/hosts/{host}/default.nix");
-    let person = format!("modules/users/{login}/default.nix");
+    let target = format!("hosts/{host}/default.nix");
+    let person = format!("users/{login}/default.nix");
     let pointed = lines(text).map(|line| {
-        if line.starts_with("The commented [`example`](modules/hosts/example/default.nix) host ") {
+        if line.starts_with("The commented [`example`](hosts/example/default.nix) host ") {
             return format!("Your [`{host}`]({target}) host has one line for every profile, feature, hardware module and app upstream shipped when you ran `nix run .#init`, commented out when the example does not use it. Read it top to bottom and keep what you like.");
         }
-        if line.starts_with("   - writes `modules/hosts/<host>/default.nix` from the [example host]") {
+        if line.starts_with("   - writes `hosts/<host>/default.nix` from the [example host]") {
             return format!("   - writes your host, [`{target}`]({target}), from the example host and your person, [`{person}`]({person}), from the example person;");
         }
         line.to_owned()

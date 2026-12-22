@@ -2,7 +2,7 @@
 source: forge-init/src/domain/render.rs
 expression: "format!(\"{}\\n{}\\n{}\", render_host(HOST, &answers, \"\", SIGNER).unwrap(),\nrender_person(PERSON, &answers).unwrap(), point_readme(README, \"rec\", \"in\"))"
 ---
-# One machine, one file, named by its line in modules/hosts/default.nix.
+# One machine, one file, named by its line in hosts/default.nix.
 { inputs, forge, ... }:
 
 {
@@ -18,7 +18,7 @@ expression: "format!(\"{}\\n{}\\n{}\", render_host(HOST, &answers, \"\", SIGNER)
     inputs.nixos-hardware.nixosModules.common-pc-ssd # weekly TRIM
     forge.hardware.nvidia # NVIDIA GPU with the open kernel module
 
-    # Shell tools usually go in the person's file (modules/users/in).
+    # Shell tools usually go in the person's file (users/in).
     forge.apps.firefox # Firefox with telemetry off
     # forge.apps.zsh # zsh with suggestions
 
@@ -71,8 +71,8 @@ expression: "format!(\"{}\\n{}\\n{}\", render_host(HOST, &answers, \"\", SIGNER)
 
 # A fork
 
-Your [`rec`](modules/hosts/rec/default.nix) host has one line for every profile, feature, hardware module and app upstream shipped when you ran `nix run .#init`, commented out when the example does not use it. Read it top to bottom and keep what you like.
+Your [`rec`](hosts/rec/default.nix) host has one line for every profile, feature, hardware module and app upstream shipped when you ran `nix run .#init`, commented out when the example does not use it. Read it top to bottom and keep what you like.
 
 1. Run `nix run .#init`, which:
-   - writes your host, [`modules/hosts/rec/default.nix`](modules/hosts/rec/default.nix), from the example host and your person, [`modules/users/in/default.nix`](modules/users/in/default.nix), from the example person;
+   - writes your host, [`hosts/rec/default.nix`](hosts/rec/default.nix), from the example host and your person, [`users/in/default.nix`](users/in/default.nix), from the example person;
    - removes the examples.

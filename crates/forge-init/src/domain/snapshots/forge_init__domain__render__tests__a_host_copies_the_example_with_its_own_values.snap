@@ -2,7 +2,7 @@
 source: forge-init/src/domain/render.rs
 expression: "render_host(HOST, &laptop(), \"\", SIGNER).unwrap()"
 ---
-# One machine, one file, named by its line in modules/hosts/default.nix.
+# One machine, one file, named by its line in hosts/default.nix.
 { inputs, forge, ... }:
 
 {
@@ -18,7 +18,7 @@ expression: "render_host(HOST, &laptop(), \"\", SIGNER).unwrap()"
     inputs.nixos-hardware.nixosModules.common-pc-ssd # weekly TRIM
     forge.hardware.nvidia # NVIDIA GPU with the open kernel module
 
-    # Shell tools usually go in the person's file (modules/users/bob).
+    # Shell tools usually go in the person's file (users/bob).
     forge.apps.firefox # Firefox with telemetry off
     # forge.apps.zsh # zsh with suggestions
 

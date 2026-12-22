@@ -3,11 +3,9 @@ use crate::domain::model::{Findings, Tree};
 pub(crate) const KINDS: [(&str, &str); 4] = [
     ("app", "modules/apps"),
     ("feature", "modules/features"),
-    ("hardware", "modules/features/hardware"),
-    ("profile", "modules/features/profiles"),
+    ("hardware", "modules/hardware"),
+    ("profile", "modules/profiles"),
 ];
-
-const NOT_FEATURES: [&str; 3] = ["base", "profiles", "hardware"];
 
 struct Coverage<'a> {
     headings: Vec<&'a str>,
@@ -48,9 +46,6 @@ pub(crate) fn check(tree: &Tree, findings: &mut Findings) {
 
     for (kind, dir) in KINDS {
         for name in tree.modules.get(dir).into_iter().flatten() {
-            if kind == "feature" && NOT_FEATURES.contains(&name.as_str()) {
-                continue;
-            }
             if coverage.names(name) {
                 continue;
             }

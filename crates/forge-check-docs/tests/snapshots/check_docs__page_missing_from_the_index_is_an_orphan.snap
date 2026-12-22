@@ -3,4 +3,4 @@ source: forge/tests/check_docs.rs
 expression: fixture.report()
 ---
 docs/how-to/orphan.md: no link to it in docs/README.md, the docs index [orphan docs/how-to/orphan.md]
-check-docs: 1 problem(s); a known violation waiting for its fix goes in modules/flake/docs/pending.txt as "<rule> <what>"
+check-docs: 1 problem(s); a known violation waiting for its fix goes in tooling/docs/pending.txt as "<rule> <what>"

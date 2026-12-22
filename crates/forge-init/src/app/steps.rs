@@ -190,11 +190,11 @@ struct Fork<'f> {
 
 impl Fork<'_> {
     fn target(&self) -> String {
-        format!("modules/hosts/{}/default.nix", self.answers.host)
+        format!("hosts/{}/default.nix", self.answers.host)
     }
 
     fn person(&self) -> String {
-        format!("modules/users/{}/default.nix", self.answers.login)
+        format!("users/{}/default.nix", self.answers.login)
     }
 
     fn write(&self, ports: &mut Ports, sources: &Sources) -> Result<(), Error> {
@@ -275,17 +275,14 @@ impl Fork<'_> {
 
     fn remove_examples(&self, ports: &Ports, removed: &[&str]) -> Result<(), Error> {
         for example in removed {
-            let dir = format!("modules/hosts/{example}");
+            let dir = format!("hosts/{example}");
             if !ports.files.is_dir(&self.root.join(&dir)) {
                 continue;
             }
             git(ports, &["rm", "-r", "-q", "--", &dir])?;
         }
         for person in dropped_people(self.answers) {
-            git(
-                ports,
-                &["rm", "-r", "-q", "--", &format!("modules/users/{person}")],
-            )?;
+            git(ports, &["rm", "-r", "-q", "--", &format!("users/{person}")])?;
         }
         Ok(())
     }
@@ -420,10 +417,7 @@ mod tests {
 
     #[test]
     fn a_failing_step_names_itself_then_the_kept_key() {
-        let machine = fork().answer(
-            "git -C . rm -r -q -- modules/hosts/example",
-            Answer::exited(128),
-        );
+        let machine = fork().answer("git -C . rm -r -q -- hosts/example", Answer::exited(128));
 
         let outcome = run_init(
             &machine,
@@ -436,7 +430,7 @@ mod tests {
         assert_eq!(outcome.code, 1);
         assert_eq!(
             outcome.err,
-            format!("forge init: git rm -r -q -- modules/hosts/example failed\n{KEPT}")
+            format!("forge init: git rm -r -q -- hosts/example failed\n{KEPT}")
         );
     }
 
@@ -453,15 +447,15 @@ mod tests {
         );
 
         assert_eq!(
-            machine.text("modules/hosts/default.nix").unwrap(),
+            machine.text("hosts/default.nix").unwrap(),
             "{\n  box = ./box;\n}\n"
         );
         assert_eq!(
-            machine.text("modules/users/default.nix").unwrap(),
+            machine.text("users/default.nix").unwrap(),
             "{\n  bob = ./bob;\n}\n"
         );
         assert!(machine.ran().contains(
-            &"git -C . add -- modules/hosts/box/default.nix modules/users/bob/default.nix modules/hosts/default.nix modules/users/default.nix".to_owned()
+            &"git -C . add -- hosts/box/default.nix users/bob/default.nix hosts/default.nix users/default.nix".to_owned()
         ));
     }
 
@@ -475,11 +469,11 @@ mod tests {
         for (machine, expected) in [
             (
                 invalid,
-                "forge init: modules/users/default.nix is not a set with one `name = ./folder;` per line, so init cannot add yours\n",
+                "forge init: users/default.nix is not a set with one `name = ./folder;` per line, so init cannot add yours\n",
             ),
             (
                 missing,
-                "forge init: cannot read modules/hosts/default.nix, which lists the folders next to it: ",
+                "forge init: cannot read hosts/default.nix, which lists the folders next to it: ",
             ),
         ] {
             let outcome = run_init(
@@ -492,7 +486,7 @@ mod tests {
 
             assert_eq!(outcome.code, 1);
             assert!(outcome.err.starts_with(expected), "{}", outcome.err);
-            assert_eq!(machine.text("modules/hosts/box/default.nix"), None);
+            assert_eq!(machine.text("hosts/box/default.nix"), None);
             assert!(!machine.ran().iter().any(|line| line.contains("ssh-keygen")));
         }
     }
@@ -532,7 +526,7 @@ mod tests {
     #[test]
     fn nix_fmt_runs_only_when_nix_is_there_and_its_failure_only_warns() {
         let machine = fork().answer(
-            "nix fmt -- modules/hosts/box/default.nix modules/users/bob/default.nix",
+            "nix fmt -- hosts/box/default.nix users/bob/default.nix",
             Answer::exited(1),
         );
         let env = Environment {
@@ -576,7 +570,7 @@ mod tests {
 
         insta::assert_snapshot!(outcome.out);
         assert!(!outcome.out.contains("PRIVATE"));
-        assert!(machine.text("modules/hosts/box/default.nix").is_some());
+        assert!(machine.text("hosts/box/default.nix").is_some());
     }
 
     #[test]

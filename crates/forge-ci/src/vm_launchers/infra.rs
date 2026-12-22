@@ -8,7 +8,7 @@ use walkdir::WalkDir;
 
 use super::scan::Script;
 
-const SCANNED: [&str; 2] = ["lib", "modules"];
+const SCANNED: [&str; 4] = ["hosts", "lib", "modules", "tooling"];
 
 pub(super) fn scripts(flake: &Path) -> Result<Vec<Script>, ProviderFailure> {
     let mut scripts = Vec::new();

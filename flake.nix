@@ -74,11 +74,11 @@
       inherit (inputs.nixpkgs) lib;
       inherit (import ./lib { inherit lib; }) forgeModules mkHost;
 
-      hosts = import ./modules/hosts;
+      hosts = import ./hosts;
 
       forge = forgeModules {
         modules = import ./modules;
-        users = import ./modules/users;
+        users = import ./users;
       };
     in
     inputs.flake-parts.lib.mkFlake
@@ -88,7 +88,7 @@
       }
       {
         imports = [
-          ./modules/flake
+          ./tooling
           ./modules/checks.nix
         ];
 

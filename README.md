@@ -80,7 +80,7 @@ Why it is different:
 ## A machine is one file
 
 ```nix
-# modules/hosts/my-laptop/default.nix
+# hosts/my-laptop/default.nix
 { inputs, forge, ... }:
 
 {
@@ -109,14 +109,14 @@ Why it is different:
 
 The words this README uses:
 
-- A **host** is one machine: a NixOS module in `modules/hosts/<name>`, named in `modules/hosts/default.nix`. That name is the machine's host name.
+- A **host** is one machine: a NixOS module in `hosts/<name>`, named in `hosts/default.nix`. That name is the machine's host name.
 - `forge` holds every module of the repository by name: `forge.features.disk` is `modules/features/disk`. Importing one turns it on.
 - A **profile** is a role (`desktop`, `laptop`, `server` or `pi`), which sets the kernel, power and memory tuning.
 - **Features** are system modules, such as the encrypted `disk` or `secure-boot`; **hardware** modules bring drivers and firmware, next to the profiles of [nixos-hardware](https://github.com/NixOS/nixos-hardware).
 - **Apps** are what users run, each with its config.
-- A **person** is a module of `modules/users/<name>`, and `forge.users.<name>` in a host gives that person an account there.
+- A **person** is a module of `users/<name>`, and `forge.users.<name>` in a host gives that person an account there.
 
-`forge.users.alice` above is the module of `modules/users/alice/default.nix`: account, SSH keys, shell, apps and her own home-manager config. Every machine that imports her gets the same person.
+`forge.users.alice` above is the module of `users/alice/default.nix`: account, SSH keys, shell, apps and her own home-manager config. Every machine that imports her gets the same person.
 
 ```nix
 { forge, pkgs, ... }:
@@ -144,7 +144,7 @@ The words this README uses:
 
 That is the whole host. It gets a `nixosConfigurations` entry, a build check and a VM boot test. With `disk`, it also gets an installer ISO (`nix build .#installer-my-laptop`). The disk it erases is picked at install, never written in the host. Everything else in the file is a [NixOS option](https://search.nixos.org/options).
 
-The commented [`example`](modules/hosts/example/default.nix) host lists every profile, feature, hardware module and app Fëanor ships, one line each to uncomment. `example-server` shows a headless machine with `wipe-home`, `example-pi` a Raspberry Pi. Read them top to bottom and keep what you like.
+The commented [`example`](hosts/example/default.nix) host lists every profile, feature, hardware module and app Fëanor ships, one line each to uncomment. `example-server` shows a headless machine with `wipe-home`, `example-pi` a Raspberry Pi. Read them top to bottom and keep what you like.
 
 ## Quick start
 
@@ -152,7 +152,7 @@ You need Nix with flakes, and an x86_64 Linux machine with KVM to run the tests 
 
 1. **Fork and clone** the repo.
 2. **Make it yours** with `nix run .#init`. It asks for your host name, which example to start from, login, name, email, time zone, keyboard and locale, then:
-   - writes `modules/hosts/<host>/default.nix` from the [example host](modules/hosts/example/default.nix) and `modules/users/<login>/default.nix` from the [example person](modules/users/alice/default.nix);
+   - writes `hosts/<host>/default.nix` from the [example host](hosts/example/default.nix) and `users/<login>/default.nix` from the [example person](users/alice/default.nix);
    - removes the examples you do not keep and stages the result;
    - generates the SSH key that signs your deploy branches: the public key goes in the `update.signers` of your hosts, the private key in a file outside the repository that only you can read, and init prints the `gh secret set` command that stores it and shreds the file ([ci](docs/how-to/ci.md#sign-the-deploy-branches));
    - points the `update.flake` of the example hosts you keep at your fork, read from the `origin` remote. Without an `origin` of your own, `update.flake` and `auto-upgrade` are commented out there, so a kept host never pulls from someone else's repository.
@@ -164,7 +164,7 @@ You need Nix with flakes, and an x86_64 Linux machine with KVM to run the tests 
    <details>
    <summary>Rather do it by hand?</summary>
 
-   Copy the example host to `modules/hosts/<host>` and the example person to `modules/users/<login>`, rename `alice`, uncomment what you want, name the two folders in `modules/hosts/default.nix` and `modules/users/default.nix`, and `git add` them: a flake only sees what git tracks.
+   Copy the example host to `hosts/<host>` and the example person to `users/<login>`, rename `alice`, uncomment what you want, name the two folders in `hosts/default.nix` and `users/default.nix`, and `git add` them: a flake only sees what git tracks.
 
    </details>
 
@@ -244,13 +244,13 @@ Fork it, run `nix run .#init`, [turn CI on](docs/how-to/ci.md#turn-ci-on-in-your
 | `forge.apps.<name>` | an app of `modules/apps/<name>` with its config, for every user: `hyprland`, `direnv`, `firefox`, `stow`, ... |
 | `forge.hardware.<name>` | drivers and firmware: `firmware`, `audio`, `bluetooth`, `nvidia`, `amd-gpu`, `raspberry-pi-5`, ... |
 | `inputs.nixos-hardware.nixosModules.<name>` | a nixos-hardware profile |
-| `forge.users.<name>` | an account for the person of `modules/users/<name>` |
+| `forge.users.<name>` | an account for the person of `users/<name>` |
 | `environment.systemPackages` | any nixpkgs package, for every user |
 | `hardware.facter.reportPath` | the hardware report the installer saves in `/persist/facter.json`, copied next to the host file: `./facter.json` |
 | `update.flake` | where the machine updates from: your checkout or `github:<you>/<fork>` |
 | anything else | a plain NixOS option |
 
-A person (`modules/users/<name>`) sets their account in `users.users.<name>`, and in `home-manager.users.<name>` their apps (`forge.apps.<name>.home`), packages and own config, on every machine that imports them.
+A person (`users/<name>`) sets their account in `users.users.<name>`, and in `home-manager.users.<name>` their apps (`forge.apps.<name>.home`), packages and own config, on every machine that imports them.
 
 > [!NOTE]
 > A mistyped name stops the evaluation (Nix says `attribute 'dsk' missing` and often suggests the right one), so a typo never builds a machine without what you asked for. An unfree package you add yourself needs its name in `nixpkgs.config.allowUnfreePackages`.
@@ -273,34 +273,32 @@ A person (`modules/users/<name>`) sets their account in `users.users.<name>`, an
 }
 ```
 
-**Add your home config.** `home-manager.users.<you>` in `modules/users/<you>` is home-manager config that follows you on every machine ([docs/reference/apps.md](docs/reference/apps.md#change-a-default)). Every setting a shipped app writes, its `enable` flags aside, is a default you override there without `mkForce`.
+**Add your home config.** `home-manager.users.<you>` in `users/<you>` is home-manager config that follows you on every machine ([docs/reference/apps.md](docs/reference/apps.md#change-a-default)). Every setting a shipped app writes, its `enable` flags aside, is a default you override there without `mkForce`.
 
 **Change your system.** Edit the checkout, try it with `nh os test`, switch with `nh os switch`, then commit and push so your other machines follow ([docs/explanation/updates.md](docs/explanation/updates.md#the-edit-loop)).
 
 ## Layout
 
-`features/`, `apps/`, `users/` and `hosts/` hold plain NixOS and home-manager modules. `modules/default.nix` lists the first two by name, `users/default.nix` and `hosts/default.nix` your people and machines; `flake.nix` turns those lists into systems. `flake/` holds [flake-parts](https://flake.parts) modules, which `flake.nix` imports along with `modules/checks.nix`, the list of the module tests. Add a file, add its line: the `imports` check names one you forgot. A file starting with `_` is not a module but a value its neighbours import. `lib/` holds the functions modules share, imported by path where they are used, and `lib/testing/` those of the tests.
+Five folders, one role each. `flake.nix` turns the machines named in `hosts/default.nix` into systems. Every file is imported by hand: add a file, add its line, and the `imports` check names one you forgot. The `boundaries` check stops an import that goes the wrong way ([architecture](docs/explanation/architecture.md#the-five-roots)).
 
 ```text
-lib/           functions shared by modules: defaults, home persistence, forge wrappers, mkHost
-└── testing/   functions of the tests: module checks, test machines, disk tests
-
-modules/
-├── default.nix   the index: every feature, profile, hardware module and app, by name
-├── checks.nix    the list of the module tests
-├── flake/     flake wiring: checks of the hosts, installer ISO, init, upstream,
-│              formatter, dev shell, CI scripts, rust/ (builds and checks crates/, the
-│              forge command)
-├── features/  the system: base/ (nix, home-manager, accounts, impermanence, resolved,
-│              journald, doctor, update, forge), profiles/ (desktop, laptop, server, pi),
-│              hardware/ (firmware, audio, bluetooth, GPUs, Raspberry Pi), and disk,
-│              wipe-home, hibernate, secure-boot, fido2, dual-boot, ssh, secrets,
+hosts/         one folder per machine: its imports, its options, an optional test
+users/         one folder per person: account, SSH and security keys, apps, home config
+modules/       what a machine can run, listed by name in default.nix, its tests in checks.nix
+├── base/      on every host: nix, home-manager, accounts, impermanence, resolved, journald,
+│              doctor, update, forge
+├── profiles/  the role of a machine: desktop, laptop, server, pi
+├── features/  disk, wipe-home, hibernate, secure-boot, fido2, dual-boot, ssh, secrets,
 │              auto-upgrade, docker, libvirt, nix-ld, greetd, plymouth, printing
-├── apps/      everything a user runs, with its config: hyprland, waybar, fuzzel, kitty, mako,
-│              lock, zsh, starship, git, delta, neovim, fzf, zoxide, eza, bat, btop, direnv,
-│              stow, firefox, upgrade-notify, steam, gamemode, mangohud, nix-index, gh
-├── users/     one folder per person: name, email, SSH and security keys, apps, home config
-└── hosts/     one file per machine, giving accounts to people
+├── hardware/  firmware, audio, bluetooth, GPUs, Raspberry Pi
+└── apps/      everything a user runs, with its config: hyprland, waybar, fuzzel, kitty, mako,
+               lock, zsh, starship, git, delta, neovim, fzf, zoxide, eza, bat, btop, direnv,
+               stow, firefox, upgrade-notify, steam, gamemode, mangohud, nix-index, gh
+lib/           functions the modules share: defaults, home persistence, mkHost
+└── testing/   functions of the tests: module checks, test machines, disk tests
+tooling/       checks of the hosts, CI scripts, installer ISO, init, upstream, formatter,
+               dev shell, build of crates/
+crates/        the forge command and the CI programs, in Rust
 ```
 
 ## Docs

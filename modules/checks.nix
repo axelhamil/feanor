@@ -14,15 +14,15 @@
     ./apps/stow/check.nix
     ./apps/upgrade-notify/check.nix
     ./apps/zsh/check.nix
+    ./base/doctor/check.nix
+    ./base/forge/check.nix
+    ./base/journald/check.nix
+    ./base/nix/check.nix
+    ./base/resolved/check.nix
+    ./base/update/check.nix
     ./features/auto-upgrade/check.nix
     ./features/auto-upgrade/rollback-check.nix
     ./features/auto-upgrade/sources-check.nix
-    ./features/base/doctor/check.nix
-    ./features/base/forge/check.nix
-    ./features/base/journald/check.nix
-    ./features/base/nix/check.nix
-    ./features/base/resolved/check.nix
-    ./features/base/update/check.nix
     ./features/docker/check.nix
     ./features/dual-boot/check.nix
     ./features/fido2/check.nix
@@ -31,11 +31,11 @@
     ./features/nix-ld/check.nix
     ./features/plymouth/check.nix
     ./features/printing/check.nix
-    ./features/profiles/desktop/check.nix
-    ./features/profiles/laptop/check.nix
-    ./features/profiles/pi/check.nix
-    ./features/profiles/server/check.nix
     ./features/secrets/check.nix
     ./features/ssh/check.nix
+    ./profiles/desktop/check.nix
+    ./profiles/laptop/check.nix
+    ./profiles/pi/check.nix
+    ./profiles/server/check.nix
   ];
 }

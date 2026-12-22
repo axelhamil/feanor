@@ -1,21 +1,21 @@
 {
   base = [
-    ./features/base/update
-    ./features/base/accounts
-    ./features/base/doctor
-    ./features/base/forge
-    ./features/base/home-manager
-    ./features/base/impermanence
-    ./features/base/journald
-    ./features/base/nix
-    ./features/base/resolved
+    ./base/update
+    ./base/accounts
+    ./base/doctor
+    ./base/forge
+    ./base/home-manager
+    ./base/impermanence
+    ./base/journald
+    ./base/nix
+    ./base/resolved
   ];
 
   profiles = {
-    desktop = ./features/profiles/desktop;
-    laptop = ./features/profiles/laptop;
-    pi = ./features/profiles/pi;
-    server = ./features/profiles/server;
+    desktop = ./profiles/desktop;
+    laptop = ./profiles/laptop;
+    pi = ./profiles/pi;
+    server = ./profiles/server;
   };
 
   features = {
@@ -37,14 +37,14 @@
   };
 
   hardware = {
-    amd-gpu = ./features/hardware/amd-gpu;
-    audio = ./features/hardware/audio;
-    bluetooth = ./features/hardware/bluetooth;
-    firmware = ./features/hardware/firmware;
-    intel-gpu = ./features/hardware/intel-gpu;
-    nvidia = ./features/hardware/nvidia;
-    raspberry-pi-4 = ./features/hardware/raspberry-pi/raspberry-pi-4.nix;
-    raspberry-pi-5 = ./features/hardware/raspberry-pi/raspberry-pi-5.nix;
+    amd-gpu = ./hardware/amd-gpu;
+    audio = ./hardware/audio;
+    bluetooth = ./hardware/bluetooth;
+    firmware = ./hardware/firmware;
+    intel-gpu = ./hardware/intel-gpu;
+    nvidia = ./hardware/nvidia;
+    raspberry-pi-4 = ./hardware/raspberry-pi/raspberry-pi-4.nix;
+    raspberry-pi-5 = ./hardware/raspberry-pi/raspberry-pi-5.nix;
   };
 
   apps = {

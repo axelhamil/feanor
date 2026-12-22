@@ -202,7 +202,7 @@ fn a_fork_gets_its_host_person_and_signing_key_and_loses_the_examples() {
     let fork = Fork::new();
     fork.initialised(&DESKTOP);
 
-    let host = "modules/hosts/my-box/default.nix";
+    let host = "hosts/my-box/default.nix";
     assert_lines(
         &fork,
         host,
@@ -229,14 +229,14 @@ fn a_fork_gets_its_host_person_and_signing_key_and_loses_the_examples() {
         !fork.read(host).contains("alice"),
         "{host} still names alice"
     );
-    let pi = "modules/hosts/example-pi/default.nix";
+    let pi = "hosts/example-pi/default.nix";
     assert!(
         fork.read(pi)
             .lines()
             .any(|line| line == "    forge.users.bob")
     );
 
-    let person = "modules/users/bob/default.nix";
+    let person = "users/bob/default.nix";
     assert_lines(
         &fork,
         person,
@@ -249,27 +249,27 @@ fn a_fork_gets_its_host_person_and_signing_key_and_loses_the_examples() {
         ],
     );
     assert!(!fork.read(person).contains("alice"));
-    assert!(!fork.exists("modules/users/alice"));
-    assert!(!fork.exists("modules/hosts/example"));
-    assert!(!fork.exists("modules/hosts/example-server"));
+    assert!(!fork.exists("users/alice"));
+    assert!(!fork.exists("hosts/example"));
+    assert!(!fork.exists("hosts/example-server"));
     assert!(fork.exists(pi));
     assert_eq!(
         fork.status(),
         [
-            "A  modules/hosts/my-box/default.nix",
-            "A  modules/users/bob/default.nix",
-            "D  modules/hosts/example-server/default.nix",
-            "D  modules/hosts/example/default.nix",
-            "D  modules/users/alice/default.nix",
+            "A  hosts/my-box/default.nix",
+            "A  users/bob/default.nix",
+            "D  hosts/example-server/default.nix",
+            "D  hosts/example/default.nix",
+            "D  users/alice/default.nix",
             "M  README.md",
-            "M  modules/hosts/default.nix",
-            "M  modules/hosts/example-pi/default.nix",
-            "M  modules/users/default.nix",
+            "M  hosts/default.nix",
+            "M  hosts/example-pi/default.nix",
+            "M  users/default.nix",
         ]
     );
 
     fork.refuses(
-        "modules/hosts/example/default.nix is missing: init starts from the example host, which a previous run already replaced",
+        "hosts/example/default.nix is missing: init starts from the example host, which a previous run already replaced",
         &[
             "--yes",
             "--host",
@@ -289,9 +289,9 @@ fn the_private_key_stays_outside_the_fork_readable_by_its_owner_and_matches_the_
     let fork = Fork::new();
     let printed = fork.initialised(&DESKTOP);
 
-    let signing_key = signer(&fork.read("modules/hosts/my-box/default.nix"))
+    let signing_key = signer(&fork.read("hosts/my-box/default.nix"))
         .expect("the host holds no deploy signing key");
-    let pi = "modules/hosts/example-pi/default.nix";
+    let pi = "hosts/example-pi/default.nix";
     assert_eq!(
         signer(&fork.read(pi)).as_deref(),
         Some(signing_key.as_str())
@@ -367,7 +367,7 @@ fn refused_answers_leave_the_checkout_untouched() {
         |extra: &[&'static str]| -> Vec<&str> { base.iter().chain(extra).copied().collect() };
 
     fork.refuses(
-        "--host: modules/hosts/example-server already exists: pick another host name, init never overwrites a host",
+        "--host: hosts/example-server already exists: pick another host name, init never overwrites a host",
         &with(&["--host", "example-server", "--login", "bob", "--keep-server"]),
     );
     fork.refuses("1 to 63", &with(&["--host", "-bad", "--login", "bob"]));
@@ -388,12 +388,12 @@ fn refused_answers_leave_the_checkout_untouched() {
         "--example: the example is one of: example example-server example-pi",
         &with(&["--host", "box", "--login", "bob", "--example", "nope"]),
     );
-    fs::create_dir_all(fork.root.join("modules/users/carol")).unwrap();
+    fs::create_dir_all(fork.root.join("users/carol")).unwrap();
     fork.refuses(
-        "modules/users/carol already exists",
+        "users/carol already exists",
         &with(&["--host", "box", "--login", "carol"]),
     );
-    fs::remove_dir(fork.root.join("modules/users/carol")).unwrap();
+    fs::remove_dir(fork.root.join("users/carol")).unwrap();
 
     assert!(fork.status().is_empty(), "{:?}", fork.status());
     assert_eq!(fs::read_dir(&fork.runtime).unwrap().count(), 0);
@@ -448,7 +448,7 @@ fn outside_a_git_checkout_init_says_where_to_run_it() {
 fn an_aarch64_fork_copies_the_pi_and_gets_a_key_of_its_own() {
     let desktop = Fork::new();
     desktop.initialised(&DESKTOP);
-    let desktop_key = signer(&desktop.read("modules/hosts/my-box/default.nix"));
+    let desktop_key = signer(&desktop.read("hosts/my-box/default.nix"));
 
     let fork = Fork::new();
     fork.initialised(&[
@@ -465,7 +465,7 @@ fn an_aarch64_fork_copies_the_pi_and_gets_a_key_of_its_own() {
         "",
     ]);
 
-    let host = "modules/hosts/pi-box/default.nix";
+    let host = "hosts/pi-box/default.nix";
     let key = signer(&fork.read(host));
     assert!(key.is_some() && key != desktop_key);
     assert_lines(
@@ -482,10 +482,10 @@ fn an_aarch64_fork_copies_the_pi_and_gets_a_key_of_its_own() {
     );
     assert_lines(
         &fork,
-        "modules/users/bob/default.nix",
+        "users/bob/default.nix",
         &[r#"      # email = "bob@example\.org";.*"#],
     );
-    assert!(!fork.exists("modules/hosts/example-pi"));
+    assert!(!fork.exists("hosts/example-pi"));
 }
 
 #[test]
@@ -505,7 +505,7 @@ fn nix_keywords_are_quoted_and_the_readme_points_at_the_new_host_and_person() {
 
     assert_lines(
         &fork,
-        "modules/hosts/rec/default.nix",
+        "hosts/rec/default.nix",
         &[
             r#"    forge\.users\."in""#,
             r#"  # users\.users\."in"\.extraGroups = .*"#,
@@ -513,22 +513,18 @@ fn nix_keywords_are_quoted_and_the_readme_points_at_the_new_host_and_person() {
     );
     assert_lines(
         &fork,
-        "modules/users/in/default.nix",
+        "users/in/default.nix",
         &[
             r#"  users\.users\."in" = \{"#,
             r#"  home-manager\.users\."in" = \{"#,
             r#".* by importing .forge\.users\."in".*"#,
         ],
     );
-    assert_lines(
-        &fork,
-        "modules/hosts/default.nix",
-        &[r#"  "rec" = \./rec;"#],
-    );
-    assert_lines(&fork, "modules/users/default.nix", &[r#"  "in" = \./in;"#]);
+    assert_lines(&fork, "hosts/default.nix", &[r#"  "rec" = \./rec;"#]);
+    assert_lines(&fork, "users/default.nix", &[r#"  "in" = \./in;"#]);
     let readme = fork.read("README.md");
-    assert!(readme.contains("Your [`rec`](modules/hosts/rec/default.nix) host"));
-    assert!(readme.contains("[`modules/users/in/default.nix`](modules/users/in/default.nix)"));
+    assert!(readme.contains("Your [`rec`](hosts/rec/default.nix) host"));
+    assert!(readme.contains("[`users/in/default.nix`](users/in/default.nix)"));
 }
 
 #[test]
@@ -549,12 +545,12 @@ fn keeping_alice_keeps_her_account_on_the_kept_server() {
 
     assert_lines(
         &fork,
-        "modules/users/alice/default.nix",
+        "users/alice/default.nix",
         &[r#"    description = "Alice Fork";.*"#],
     );
     assert_lines(
         &fork,
-        "modules/hosts/example-server/default.nix",
+        "hosts/example-server/default.nix",
         &[
             r"    forge\.users\.alice",
             r"    # forge\.features\.auto-upgrade # .*",
@@ -578,7 +574,7 @@ fn a_server_copy_follows_the_fork_like_a_kept_example() {
         "--email",
         "",
     ];
-    let host = "modules/hosts/box/default.nix";
+    let host = "hosts/box/default.nix";
 
     let alone = Fork::new();
     alone.initialised(&args);
@@ -622,7 +618,7 @@ fn kept_flake(origin: &str) -> Fork {
     fork
 }
 
-const SERVER: &str = "modules/hosts/example-server/default.nix";
+const SERVER: &str = "hosts/example-server/default.nix";
 
 #[test]
 fn a_github_fork_becomes_the_flake_of_the_kept_examples() {
@@ -638,7 +634,7 @@ fn a_github_fork_becomes_the_flake_of_the_kept_examples() {
     );
     assert_lines(
         &fork,
-        "modules/hosts/example-pi/default.nix",
+        "hosts/example-pi/default.nix",
         &[r#"  # update\.flake = "github:bob/my-nixos";"#],
     );
 }
@@ -699,10 +695,10 @@ fn a_checkout_whose_path_is_not_utf8_is_initialised() {
 
     fork.initialised(&DESKTOP);
 
-    assert!(fork.exists("modules/hosts/my-box/default.nix"));
+    assert!(fork.exists("hosts/my-box/default.nix"));
     assert!(
         fork.status()
-            .contains(&"A  modules/hosts/my-box/default.nix".to_owned())
+            .contains(&"A  hosts/my-box/default.nix".to_owned())
     );
 }
 
@@ -761,7 +757,7 @@ fn interactive_answers_are_asked_in_order_and_a_wrong_one_is_asked_again() {
     );
     assert_lines(
         &fork,
-        "modules/hosts/box/default.nix",
+        "hosts/box/default.nix",
         &[
             r"    forge\.profiles\.desktop # .*",
             r#"  time\.timeZone = "UTC";.*"#,
@@ -770,11 +766,11 @@ fn interactive_answers_are_asked_in_order_and_a_wrong_one_is_asked_again() {
     );
     assert_lines(
         &fork,
-        "modules/users/bob/default.nix",
+        "users/bob/default.nix",
         &[r#"      # email = "bob@example\.org";.*"#],
     );
-    assert!(fork.exists("modules/hosts/example-pi"));
-    assert!(!fork.exists("modules/hosts/example-server"));
+    assert!(fork.exists("hosts/example-pi"));
+    assert!(!fork.exists("hosts/example-server"));
 }
 
 #[test]

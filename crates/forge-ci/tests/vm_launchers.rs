@@ -5,7 +5,7 @@ use std::process::{Command, Output};
 
 fn check(files: &[(&str, &str)], run_scripts: &[&str]) -> Output {
     let dir = tempfile::tempdir().unwrap();
-    for scanned in ["lib", "modules"] {
+    for scanned in ["hosts", "lib", "modules", "tooling"] {
         fs::create_dir(dir.path().join(scanned)).unwrap();
     }
     for (name, text) in files {
@@ -47,14 +47,38 @@ modules/features/disk/test.py:1: create_test_machine needs start_command=machine
 fn a_run_script_named_on_the_command_line_passes_silently() {
     let output = check(
         &[(
-            "modules/flake/perf-test.py",
+            "tooling/host-checks/perf-test.py",
             "machine = create_machine(run)\n",
         )],
-        &["modules/flake/perf-test.py"],
+        &["tooling/host-checks/perf-test.py"],
     );
 
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert!(output.stdout.is_empty() && output.stderr.is_empty());
+}
+
+#[test]
+fn the_test_of_a_host_and_the_tooling_are_checked_too() {
+    let output = check(
+        &[
+            ("hosts/box/test.py", "machine = create_machine(disk)\n"),
+            (
+                "tooling/installer/test.py",
+                "machine = create_machine(disk)\n",
+            ),
+        ],
+        &[],
+    );
+
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        stderr.lines().skip(1).collect::<Vec<_>>(),
+        [
+            "hosts/box/test.py:1: create_machine needs start_command=machine_command(...)",
+            "tooling/installer/test.py:1: create_machine needs start_command=machine_command(...)",
+        ]
+    );
 }
 
 #[test]

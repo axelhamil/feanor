@@ -6,13 +6,13 @@ This page takes a Pi from a host file to a flashed card, then keeps it up to dat
 
 ## Use it
 
-A Pi host is a module like any other, with `nixpkgs.hostPlatform = "aarch64-linux"`, and imports `forge.profiles.pi`, `forge.hardware.raspberry-pi-5` (or `raspberry-pi-4`), `forge.features.ssh` and a person. `nix run .#init -- --system aarch64-linux` writes one. Give your person an SSH key in `modules/users/<you>/default.nix`: a Pi starts headless, and SSH refuses passwords.
+A Pi host is a module like any other, with `nixpkgs.hostPlatform = "aarch64-linux"`, and imports `forge.profiles.pi`, `forge.hardware.raspberry-pi-5` (or `raspberry-pi-4`), `forge.features.ssh` and a person. `nix run .#init -- --system aarch64-linux` writes one. Give your person an SSH key in `users/<you>/default.nix`: a Pi starts headless, and SSH refuses passwords.
 
 ```nix
 users.users.<you>.openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAA... you@laptop" ];
 ```
 
-A fork without a Pi can delete the `nixos-raspberrypi` input together with `modules/features/hardware/raspberry-pi`, its only reader: the input otherwise fetches its own nixpkgs at every evaluation.
+A fork without a Pi can delete the `nixos-raspberrypi` input together with `modules/hardware/raspberry-pi`, its only reader: the input otherwise fetches its own nixpkgs at every evaluation.
 
 ## What is in it
 

@@ -65,9 +65,40 @@ It never merges into `main` on its own: upstream's code reaches your machines on
 
 A fork that shares no history with upstream (made by copying its files) gets git's `refusing to merge unrelated histories` and the same clean exit.
 
-The conflict that comes back is a release editing the examples your fork removed (its hosts and person under `modules/hosts` and `modules/users`). git reports a modify/delete conflict. Read their diff, which shows what a new line looks like, then keep them deleted (`git rm` them, then commit the merge). When `modules/hosts/default.nix` or `modules/users/default.nix` conflicts, keep your list: it names the folders your fork has. Upstream keeps `modules/hosts` and `modules/users` minimal, so other conflicts stay rare while your own config lives there.
+The conflict that comes back is a release editing the examples your fork removed (its hosts and person under `hosts/` and `users/`). git reports a modify/delete conflict. Read their diff, which shows what a new line looks like, then keep them deleted (`git rm` them, then commit the merge). When `hosts/default.nix` or `users/default.nix` conflicts, keep your list: it names the folders your fork has. Upstream keeps `hosts/` and `users/` minimal, so other conflicts stay rare while your own config lives there.
 
 Only upstream publishes releases (`release` is skipped in forks, [releases.md](../maintenance/releases.md)), so `CHANGELOG.md` and the version files never conflict. Upstream tries every change as an upgrade of the previous version before it releases it ([ci.md](../maintenance/ci.md#upgrades-from-the-previous-release)).
+
+### Your folders moved
+
+Hosts and people left `modules/`, and so did what builds the flake:
+
+| Before | Now |
+|---|---|
+| `modules/hosts/`, `modules/users/` | `hosts/`, `users/` |
+| `modules/features/base/`, `modules/features/profiles/`, `modules/features/hardware/` | `modules/base/`, `modules/profiles/`, `modules/hardware/` |
+| `modules/flake/hosts/` | `tooling/host-checks/` |
+| `modules/flake/<tool>/` | `tooling/<tool>/` |
+
+git cannot follow a folder of yours: the merge stops with your hosts and your person left in `modules/`, in conflict, and the examples back in `hosts/` and `users/`. While the merge is open, from the root of the fork:
+
+```sh
+mv -n modules/hosts/* hosts/
+mv -n modules/users/* users/
+rmdir modules/hosts modules/users
+git rm -rf --ignore-unmatch 'hosts/example*'
+sed -i 's|modules/hosts/|hosts/|' .sops.yaml
+git add -A hosts users modules .sops.yaml
+```
+
+1. Remove upstream's person too: `git rm -rf --ignore-unmatch users/alice`. Keep an example you use. <!-- docs-check: allow alice -->
+2. Skip an `mv` for a folder already in its new place. It is not `git mv`, which refuses a file in conflict.
+3. If `rmdir` says a folder is not empty, `mv -n` left your index there: keep its list of names in `hosts/default.nix` or `users/default.nix`, then delete it.
+4. Move a module of your own the same way: `mv modules/features/hardware/<name> modules/hardware/`, and its line in `modules/default.nix`. It is one folder higher, so its imports of `lib/` lose one `../`.
+5. The `.sops.yaml` rules now match the new paths. The encrypted files did not change, so no key needs an update.
+6. Settle the other conflicts, such as `README.md`, then rewrite your modules, hosts and person as below before you commit the merge.
+
+`nix build .#checks.x86_64-linux.imports` names a folder an index forgot, `nix build .#checks.x86_64-linux.boundaries` an import that crosses two roots.
 
 ### Migrate your own module
 
@@ -141,7 +172,7 @@ A host and a person were entries of a registry (`configurations.nixos.<host>` an
 becomes:
 
 ```nix
-# modules/hosts/my-laptop/default.nix, after
+# hosts/my-laptop/default.nix, after
 { inputs, forge, pkgs, ... }:
 
 {
@@ -184,7 +215,7 @@ And a person that read:
 becomes:
 
 ```nix
-# modules/users/<you>/default.nix, after
+# users/<you>/default.nix, after
 { forge, pkgs, ... }:
 
 {
@@ -213,7 +244,7 @@ becomes:
 }
 ```
 
-Name both in their index, as a set of names and paths: `my-laptop = ./my-laptop;` in `modules/hosts/default.nix`, `<you> = ./<you>;` in `modules/users/default.nix`. The name of a host in that file is its host name.
+Name both in their index, as a set of names and paths: `my-laptop = ./my-laptop;` in `hosts/default.nix`, `<you> = ./<you>;` in `users/default.nix`. The name of a host in that file is its host name.
 
 | Field of a host | Write instead |
 |---|---|

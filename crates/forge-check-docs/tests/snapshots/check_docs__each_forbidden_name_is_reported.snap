@@ -11,4 +11,4 @@ docs/how-to/guide.md:13,14: names "feanor", which a fork does not have (or mark 
 docs/how-to/guide.md:11: names "nixos-forge", which a fork does not have (or mark the line with <!-- docs-check: allow nixos-forge -->) [forbidden docs/how-to/guide.md nixos-forge]
 docs/how-to/guide.md:12: names "nixos-starter", which a fork does not have (or mark the line with <!-- docs-check: allow nixos-starter -->) [forbidden docs/how-to/guide.md nixos-starter]
 docs/how-to/guide.md:16: names "the starter", which a fork does not have (or mark the line with <!-- docs-check: allow the starter -->) [forbidden docs/how-to/guide.md the starter]
-check-docs: 9 problem(s); a known violation waiting for its fix goes in modules/flake/docs/pending.txt as "<rule> <what>"
+check-docs: 9 problem(s); a known violation waiting for its fix goes in tooling/docs/pending.txt as "<rule> <what>"

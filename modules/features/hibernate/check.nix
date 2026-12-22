@@ -48,7 +48,7 @@ in
     { system, ... }:
     {
       checks = lib.optionalAttrs (system == "x86_64-linux") {
-        feature-hibernate = diskTest 1300 (hibernatingMachine system).config.system.build.installTest;
+        feature-hibernate = diskTest 1300 (hibernatingMachine system);
       };
     };
 }

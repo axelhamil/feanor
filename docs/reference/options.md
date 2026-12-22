@@ -1,8 +1,8 @@
 # Options
 
-Every option this flake adds, next to [those of NixOS](https://search.nixos.org/options) and [home-manager](https://home-manager-options.extranix.com). Set one in a host, `modules/hosts/<host>/default.nix`. One marked home-manager goes in `home-manager.users.<you>`, in your person's file.
+Every option this flake adds, next to [those of NixOS](https://search.nixos.org/options) and [home-manager](https://home-manager-options.extranix.com). Set one in a host, `hosts/<host>/default.nix`. One marked home-manager goes in `home-manager.users.<you>`, in your person's file.
 
-An option exists once the module that declares it is imported; every host imports those of `modules/features/base`.
+An option exists once the module that declares it is imported; every host imports those of `modules/base`.
 
 Generated from the modules by `nix run .#options-doc`: do not edit by hand.
 
@@ -14,7 +14,7 @@ Whether `auto-upgrade` may build what the binary cache lacks on the machine itse
 
 - Type: `boolean`
 - Default: `true`
-- Declared in [`modules/features/base/update`](../../modules/features/base/update)
+- Declared in [`modules/base/update`](../../modules/base/update)
 
 ### `autoUpgrade.operation`
 
@@ -22,7 +22,7 @@ How `auto-upgrade` applies a new version: `boot` makes it the default for the ne
 
 - Type: `one of "boot", "switch"`
 - Default: `"boot"`
-- Declared in [`modules/features/base/update`](../../modules/features/base/update)
+- Declared in [`modules/base/update`](../../modules/base/update)
 
 ## `disk.*`
 
@@ -83,7 +83,7 @@ Paths on / whose loss at boot is expected: `forge doctor` leaves what they hold 
   ]
   ```
 
-- Declared in [`modules/features/base/doctor`](../../modules/features/base/doctor)
+- Declared in [`modules/base/doctor`](../../modules/base/doctor)
 
 ## `dualBoot.*`
 
@@ -141,7 +141,7 @@ Packages whose `bin/forge-<name>` programs run as `forge <name>`, found through 
 - Type: `list of package`
 - Default: `[ ]`
 - Example: `[ pkgs.forge-backup ]`
-- Declared in [`modules/features/base/forge`](../../modules/features/base/forge)
+- Declared in [`modules/base/forge`](../../modules/base/forge)
 
 ## `greetd.*`
 
@@ -181,7 +181,7 @@ Prefix for state read before the impermanence bind mounts exist (activation scri
 
 - Type: `string`, read-only
 - Default: `lib.optionalString config.environment.persistence."/persist".enable "/persist"`
-- Declared in [`modules/features/base/impermanence`](../../modules/features/base/impermanence)
+- Declared in [`modules/base/impermanence`](../../modules/base/impermanence)
 
 ### `impermanence.wipeHome`
 
@@ -189,7 +189,7 @@ Whether /home starts empty at every boot. Set by importing `wipe-home`.
 
 - Type: `boolean`
 - Default: `false`
-- Declared in [`modules/features/base/impermanence`](../../modules/features/base/impermanence)
+- Declared in [`modules/base/impermanence`](../../modules/base/impermanence)
 
 ## `update.*`
 
@@ -200,7 +200,7 @@ Where the machine updates from: a git checkout on the machine, which `forge upda
 - Type: `null or string`
 - Default: `null`
 - Example: `"/home/<user>/nixos"`
-- Declared in [`modules/features/base/update`](../../modules/features/base/update)
+- Declared in [`modules/base/update`](../../modules/base/update)
 
 ### `update.mirrors`
 
@@ -216,7 +216,7 @@ Extra git URLs of the fork, tried in order when the first one is unreachable: `h
   ]
   ```
 
-- Declared in [`modules/features/base/update`](../../modules/features/base/update)
+- Declared in [`modules/base/update`](../../modules/base/update)
 
 ### `update.signers`
 
@@ -232,7 +232,7 @@ SSH public keys that sign the deploy commits CI promotes (the secret `DEPLOY_SIG
   ]
   ```
 
-- Declared in [`modules/features/base/update`](../../modules/features/base/update)
+- Declared in [`modules/base/update`](../../modules/base/update)
 
 ## `users.*`
 
@@ -250,7 +250,7 @@ Security keys that log the user in and run `sudo` without a password on a host w
   ]
   ```
 
-- Declared in [`modules/features/base/accounts`](../../modules/features/base/accounts)
+- Declared in [`modules/base/accounts`](../../modules/base/accounts)
 
 ## `stow.*`, home-manager
 

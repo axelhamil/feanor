@@ -1,6 +1,6 @@
 # Hardware
 
-What each module of `modules/features/hardware` turns on. Import the ones your machine needs in the host. [nixos-hardware](https://github.com/NixOS/nixos-hardware) covers more machines and parts: its profiles are `inputs.nixos-hardware.nixosModules.<name>` (`common-pc-ssd`, `framework-13-7040-amd`, ...).
+What each module of `modules/hardware` turns on. Import the ones your machine needs in the host. [nixos-hardware](https://github.com/NixOS/nixos-hardware) covers more machines and parts: its profiles are `inputs.nixos-hardware.nixosModules.<name>` (`common-pc-ssd`, `framework-13-7040-amd`, ...).
 
 ```nix
 imports = [

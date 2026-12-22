@@ -3,9 +3,9 @@ use std::path::Path;
 use forge_kit::{Pattern, PatternInvalid};
 
 pub(crate) const EXAMPLE_PERSON: &str = "alice";
-pub(crate) const PERSON_TEMPLATE: &str = "modules/users/alice/default.nix";
-pub(crate) const HOSTS_INDEX: &str = "modules/hosts/default.nix";
-pub(crate) const PEOPLE_INDEX: &str = "modules/users/default.nix";
+pub(crate) const PERSON_TEMPLATE: &str = "users/alice/default.nix";
+pub(crate) const HOSTS_INDEX: &str = "hosts/default.nix";
+pub(crate) const PEOPLE_INDEX: &str = "users/default.nix";
 
 pub(crate) const SYSTEMS: [&str; 2] = ["x86_64-linux", "aarch64-linux"];
 
@@ -53,9 +53,9 @@ impl Example {
 
     pub(crate) fn file(self) -> &'static str {
         match self {
-            Self::Desktop => "modules/hosts/example/default.nix",
-            Self::Server => "modules/hosts/example-server/default.nix",
-            Self::Pi => "modules/hosts/example-pi/default.nix",
+            Self::Desktop => "hosts/example/default.nix",
+            Self::Server => "hosts/example-server/default.nix",
+            Self::Pi => "hosts/example-pi/default.nix",
         }
     }
 
@@ -105,9 +105,7 @@ pub enum AnswerRejected {
         "a host name has 1 to 63 letters, digits, - and _, and starts and ends with a letter or digit"
     )]
     HostName,
-    #[error(
-        "modules/hosts/{0} already exists: pick another host name, init never overwrites a host"
-    )]
+    #[error("hosts/{0} already exists: pick another host name, init never overwrites a host")]
     HostTaken(String),
     #[error("the system is one of: {}", SYSTEMS.join(" "))]
     System,
@@ -117,7 +115,7 @@ pub enum AnswerRejected {
         "a login has at most 32 lowercase letters, digits, - and _, and starts with a letter or _"
     )]
     Login,
-    #[error("modules/users/{0} already exists: pick another login, init never overwrites a person")]
+    #[error("users/{0} already exists: pick another login, init never overwrites a person")]
     LoginTaken(String),
     #[error("a non-empty value on one line")]
     Text,

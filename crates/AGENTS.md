@@ -4,6 +4,7 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 
 ## Crates
 
+- `forge` runs on hosts; `forge-ci` holds the CI scripts and developer tools (`try-install`), never on a host.
 - **A capability is a crate** (`forge-<capability>`, one per built-in command), so that seeing another one is a compile error and a fork can drop it. It depends on `forge-kit` and `forge-contracts` only, plus `forge-testkit` for its tests; what it needs from another capability is a port that `forge` binds (`ForkDoctors` in `forge/src/commands/doctor.rs`).
 - `forge-ci` is one crate because its subcommands are one pipeline: they share a few modules, not each other (`forge-ci/AGENTS.md`).
 - A new crate carries `[lints] workspace = true`, or no rule below reaches it: `crate_graph.rs` requires it.

@@ -135,6 +135,33 @@ A check under 100 % fails on code that did not change: read the log of its faile
 
 The weekly lock PR (`chore/update-flake-lock`) targets `main`, and `flake-checker` fails the `lint` job there when `nixpkgs` is more than 30 days old. On any other branch it only warns. When an input update breaks the flake, push the fix as a commit on `chore/update-flake-lock` itself: a fix on `develop` would reach `main` only with the next release, and the lock PR would stay red every week until then.
 
+## Ship a hotfix
+
+A hotfix reaches the machines without shipping what waits on `develop`.
+
+1. Branch from `main`: `git fetch origin && git switch -c hotfix/<slug> origin/main`.
+2. Commit the fix as `fix: <what changes>` and open a PR into `main` with that same title: a squash merge of a single commit keeps the commit's subject. A `chore`, `ci` or `refactor` title publishes no release.
+3. Merge it once `ci-ok` is green. `promote` then moves the deploy branches, and `sync-develop` brings the fix into `develop`. In a fork, you are done.
+4. Upstream only: `sync-develop` also opens a release PR into `main`. Merge it once its `ci-ok` is green, before any release PR of `develop`. The patch release is published, the open release PR of `develop` is closed, and a new one opens when commits are waiting there.
+
+Do not merge a hotfix while `release` runs: it could miss the changelog, or the push of the release to `main` could be refused. Do not merge a release PR of one branch just after the other branch published: its version is taken, and CI is about to close it.
+
+`sync-develop` does not merge `main` itself but a bridge commit: same files, `main` as its parent, dated just after the last release `develop` made. release-please reads commits by date and stops at the latest release, so a plain merge would hide older `feat` and `fix` commits of `develop` from the next changelog. GitHub does not document that order: before you merge a release PR of `develop` that follows a hotfix, check that it lists every pending `feat` and `fix`. `git log --since` can stop at a bridge and leave out the hotfix behind it; `git log <tag>..` does not.
+
+### When the sync conflicts
+
+`sync-develop` fails and leaves `develop` as it was. Upstream, `release` also waits until `develop` holds `main`. Run the same script on your machine, so the merge still goes through a bridge, then resolve and push:
+
+```
+git switch develop && git pull --ff-only
+nix run .#sync-develop
+# resolve the conflicts, then git add each file
+git commit --no-edit
+git push origin HEAD:develop
+```
+
+Never merge `origin/main` by hand, and never bring the resolution through a squashed PR: the first hides pending commits from the changelog, the second loses `main` from the history of `develop`. When `sync-develop` failed because `develop` moved during the run, rerun it from the Actions tab.
+
 ## Rename the bot
 
 The comments and PRs come from your bot GitHub App ([setup](#turn-ci-on-in-your-fork)). To give it a name and a face, open the App's settings (Settings, Developer settings, GitHub Apps, Edit):

@@ -68,7 +68,10 @@ let
   )) (checks.describe hostChecks);
 in
 {
-  imports = [ ./vm-launchers-check.nix ];
+  imports = [
+    ./sync-develop-check.nix
+    ./vm-launchers-check.nix
+  ];
 
   flake.ci = {
     inherit
@@ -177,6 +180,14 @@ in
             name = "sync-develop";
             runtimeInputs = [ pkgs.git ];
             text = builtins.readFile ./sync-develop.sh;
+          };
+          close-release-pr = pkgs.writeShellApplication {
+            name = "close-release-pr";
+            runtimeInputs = [
+              pkgs.gh
+              pkgs.findutils
+            ];
+            text = builtins.readFile ./close-release-pr.sh;
           };
         };
     };

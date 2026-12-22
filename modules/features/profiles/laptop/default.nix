@@ -1,6 +1,8 @@
 { config, ... }:
 
 {
+  imports = [ ./check.nix ];
+
   profiles.laptop = {
     imports = [ config.profiles.desktop ];
 

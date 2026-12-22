@@ -4,6 +4,8 @@ let
   inherit (config.helpers) mkDefaults relativeToHome;
 in
 {
+  imports = [ ./check.nix ];
+
   apps.neovim.homeManager =
     { config, pkgs, ... }:
     {

@@ -1,4 +1,10 @@
 {
+  imports = [
+    ./check.nix
+    ./rollback-check.nix
+    ./sources-check.nix
+  ];
+
   features.auto-upgrade =
     {
       lib,

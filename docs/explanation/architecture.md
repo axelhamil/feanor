@@ -16,18 +16,23 @@ Your fork is not bound by that rule. Once `nix run .#init` made it yours, it set
 | Word | Meaning |
 |---|---|
 | module | a Nix file that adds settings; NixOS merges all modules into one system |
-| dendritic | the layout where every file under `modules/` is a module loaded on its own, with no import list |
+| index | the `default.nix` of a folder, whose `imports` lists what the folder holds |
 | registry | every host entry of the fork, `configurations.nixos.<name>` |
 | namespace | a named group a module publishes into: `features`, `apps`, `hardware`, `profiles` |
 | generation | one built version of a system; the boot menu lists the recent ones |
 | closure | a system and everything it needs from the Nix store |
 | impermanence | `/` wiped at every boot, with the state you declare kept in `/persist` ([doctor](../how-to/doctor.md#what-the-next-boot-erases)) |
 
-## Every file is a module
+## Every file is imported by its folder
 
-`flake.nix` hands the whole `modules/` tree to [import-tree](https://github.com/vic/import-tree), with [flake-parts](https://flake.parts). Every `.nix` file under `modules/` is a flake-parts module, imported on its own. Adding a file adds what it defines, deleting it removes it. A path segment starting with `_` is skipped.
+`flake.nix` lists the five folders of `modules/` and hands them to [flake-parts](https://flake.parts). From there, each `default.nix` imports what its folder holds:
 
-A file does not import NixOS config. It publishes it under a name, in the namespace of its folder:
+- a folder that only groups others (`modules/apps`, `modules/features/base`...) has a `default.nix` that is only a sorted `imports` list, its index;
+- a tool folder imports its neighbours (`check.nix`, `home.nix`...) and sub-folders at the top of its own `default.nix`.
+
+Follow the imports from `flake.nix` and you reach every file. A new file or folder needs its line, and a deleted one loses it. The `imports` check stops on a file or folder that no `default.nix` imports, and names it. Every file is a flake-parts module, except one whose name starts with `_`: a value a neighbour imports by hand, which the check skips.
+
+A file does not import NixOS config of another folder. It publishes its own under a name, in the namespace of its folder:
 
 | Folder | Publishes |
 |---|---|
@@ -97,7 +102,7 @@ Helpers live in `config.helpers`, one file per topic under `modules/flake/helper
 
 Several files may write to the same name, and the module system merges them: `features/disk/snapshots`, a sub-folder of the feature it extends, adds to `disk`; an app's `default.nix` and `home.nix` both define it. A name published by two namespaces stops the evaluation (the `flake-modules` check).
 
-`flake.modules.nixos.<name>` and `flake.modules.homeManager.<name>` are outputs only, for other dendritic flakes to import. `modules/flake/flake-parts/modules.nix` maps them from `base`, the three namespaces and the app parts some file defines (an app with no `nixos` part is absent from `flake.modules.nixos`). Nothing in the flake reads them.
+`flake.modules.nixos.<name>` and `flake.modules.homeManager.<name>` are outputs only, for other flakes to import. `modules/flake/flake-parts/modules.nix` maps them from `base`, the three namespaces and the app parts some file defines (an app with no `nixos` part is absent from `flake.modules.nixos`). Nothing in the flake reads them.
 
 ## How names resolve
 

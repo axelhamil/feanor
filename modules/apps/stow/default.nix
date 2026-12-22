@@ -4,6 +4,8 @@ let
   inherit (config.helpers) flakePackage relativeToHome;
 in
 {
+  imports = [ ./check.nix ];
+
   apps.stow.homeManager =
     {
       config,

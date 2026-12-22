@@ -65,7 +65,7 @@ It never merges into `main` on its own: upstream's code reaches your machines on
 
 A fork that shares no history with upstream (made by copying its files) gets git's `refusing to merge unrelated histories` and the same clean exit.
 
-The conflict that comes back is a release editing the examples your fork removed (its hosts and person under `modules/hosts` and `modules/users`). git reports a modify/delete conflict. Read their diff, which shows what a new field looks like, then keep them deleted (`git rm` them, then commit the merge). Upstream keeps `modules/hosts` and `modules/users` minimal, so other conflicts stay rare while your own config lives there.
+The conflict that comes back is a release editing the examples your fork removed (its hosts and person under `modules/hosts` and `modules/users`). git reports a modify/delete conflict. Read their diff, which shows what a new field looks like, then keep them deleted (`git rm` them, then commit the merge). When `modules/hosts/default.nix` or `modules/users/default.nix` conflicts, keep your list: it names the folders your fork has. Upstream keeps `modules/hosts` and `modules/users` minimal, so other conflicts stay rare while your own config lives there.
 
 Only upstream publishes releases (`release` is skipped in forks, [releases.md](../maintenance/releases.md)), so `CHANGELOG.md` and the version files never conflict. Upstream tries every change as an upgrade of the previous version before it releases it ([ci.md](../maintenance/ci.md#upgrades-from-the-previous-release)).
 

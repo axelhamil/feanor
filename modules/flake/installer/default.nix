@@ -4,6 +4,12 @@ let
   inherit (config.helpers) installerSystem installerHostsOn;
 in
 {
+  imports = [
+    ./check.nix
+    ./system.nix
+    ./try-install.nix
+  ];
+
   options.installer.testedHosts = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ ];

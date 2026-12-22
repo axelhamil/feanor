@@ -1,4 +1,6 @@
 {
+  imports = [ ./check.nix ];
+
   profiles.server = {
     services.tuned = {
       enable = true;

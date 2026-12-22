@@ -4,6 +4,8 @@ let
   inherit (config.helpers) mkDefaults;
 in
 {
+  imports = [ ./check.nix ];
+
   base = {
     services.resolved = {
       enable = true;

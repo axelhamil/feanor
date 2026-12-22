@@ -1,6 +1,12 @@
 { inputs, ... }:
 
 {
+  imports = [
+    ./beside-windows
+    ./rollback.nix
+    ./snapshots
+  ];
+
   features.disk =
     { lib, config, ... }:
     let

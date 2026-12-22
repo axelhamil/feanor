@@ -4,6 +4,8 @@ let
   inherit (config.helpers) mkDefaults;
 in
 {
+  imports = [ ./check.nix ];
+
   apps.git.homeManager.programs.git = mkDefaults {
 
     enable = true;

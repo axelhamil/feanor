@@ -4,6 +4,8 @@ let
   inherit (config.helpers) flakePackage wrapForge;
 in
 {
+  imports = [ ./check.nix ];
+
   base =
     {
       lib,

@@ -4,6 +4,8 @@ let
   inherit (config) profiles;
 in
 {
+  imports = [ ./check.nix ];
+
   profiles.pi =
     { lib, config, ... }:
     {

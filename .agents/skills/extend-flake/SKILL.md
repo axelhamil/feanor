@@ -9,7 +9,8 @@ description: Recipes to add an app, feature, hardware module, profile, base tool
 
 ## Rules for every recipe
 
-- One folder per tool under its layer (`modules/apps/<name>/`, `modules/features/<name>/`...), never a loose `.nix` at layer level. A path segment starting with `_` is not imported: use it for files a neighbour imports by hand.
+- One folder per tool under its layer (`modules/apps/<name>/`, `modules/features/<name>/`...), never a loose `.nix` at layer level. A file starting with `_` is not a flake-parts module: use it for a value a neighbour imports by hand.
+- Nothing is loaded on its own. A new folder is a line `./<name>` in the `imports` of its parent's `default.nix`, sorted; a new file (`check.nix`...) is `imports = [ ./check.nix ];` at the top of its folder's own `default.nix`. Each recipe names the index; the `imports` check names what you forgot.
 - `git add` every new file before any `nix` command, or nix does not see it.
 - No comments in `.nix` and `.sh`, except the example hosts and `modules/users/alice`.
 - Values a user may override go through `helpers.mkDefaults`. `enable` flags and lists meant to be extended stay plain.
@@ -38,6 +39,7 @@ in
 }
 ```
 
+- Index: `modules/apps/default.nix`.
 - Two parts, each optional: `nixos` (a NixOS module, on the host) and `homeManager` (a home-manager module, for every user). A home-manager option in the `nixos` part throws.
 - Smallest real one: `modules/apps/btop/default.nix`. With persistence and a test: `modules/apps/firefox/`.
 - Test: `check.nix` with `{ config, ... }: { perSystem = config.helpers.appCheck "<name>" { testScripts = [ ./test.py ]; }; }`, giving `app-<name>`. The machine has user `tester`; `test.py` starts with `machine.wait_for_unit("home-manager-tester.service")`.
@@ -53,24 +55,28 @@ in
 }
 ```
 
+- Index: `modules/features/default.nix`.
 - Real ones: `nix-ld` (smallest), `printing` (`doctor.ephemeralPaths`), `docker` (home state through `persistInEveryHome`, reached with an outer `{ config, ... }:` and an inner NixOS module).
 - Test: `config.helpers.featureCheck "<name>" { machine = { }; testScripts = [ ./test.py ]; }`, giving `feature-<name>`. Persistence in the test: `machine.environment.persistence."/persist".enable = true;`. An emulated device that needs another QEMU build: `qemu = pkgs: pkgs.qemu_test.override { canokeySupport = true; };`, as `fido2`. A test longer than 2 minutes in CI sets `globalTimeout` (seconds, 400 by default) to about 3 times its duration, as `plymouth`.
 - Docs: a section in the matching `docs/` page (`reference/services.md`, `reference/dev.md`...), whose heading names the feature in backticks (the `docs` check fails otherwise), and its name in the `features` row of the README's "Make it yours" table.
 
 ## Hardware: `modules/features/hardware/<name>/`
 
+- Index: `modules/features/hardware/default.nix`.
 - `{ hardware.<name> = { ... }; }`. One file may publish several names (`raspberry-pi`).
 - A name in `hardware = [ ]` resolves to the `hardware.<name>` namespace, else to `inputs.nixos-hardware.nixosModules.<name>`: add a module only for what nixos-hardware lacks.
 - No module check: the hosts' `<host>-toplevel` covers it.
 
 ## Profile: `modules/features/profiles/<name>/`
 
+- Index: `modules/features/profiles/default.nix`.
 - `{ profiles.<name> = { ... }; }`, one role per host (`profile = "<name>";`).
 - Test: `config.helpers.profileCheck "<name>" { testScripts = [ ./test.py ]; }`, giving `profile-<name>`.
 - Name it in the comment of the `profile` field of every example host, in the `profile` description of `modules/flake/hosts/_fields.nix`, then run `nix run .#options-doc`.
 
 ## Base tool: `modules/features/base/<tool>/`
 
+- Index: `modules/features/base/default.nix`.
 - `{ base = { ... }; }`: on every host, merged with the other base tools. Think twice: a feature is opt-in, base is not.
 - Test: `config.helpers.baseCheck "<tool>" { testScripts = [ ./test.py ]; }`, giving `base-<tool>`.
 
@@ -90,6 +96,7 @@ in
 }
 ```
 
+- Index: `modules/hosts/default.nix`.
 - Every field with its type: `docs/reference/options.md`. Name: 1 to 63 letters, digits, `-`, `_`.
 - Copy `modules/hosts/example` rather than writing from scratch; a fresh fork runs `nix run .#init` instead.
 - Optional: `installer.testedHosts = [ "<name>" ];` adds `<name>-installer`. Checks `<name>-toplevel`, `<name>-boots` and the disk ones are generated.
@@ -97,7 +104,8 @@ in
 
 ## Person: `modules/users/<name>/default.nix`
 
-- `{ users.<name> = { fullName = ""; email = null; sshKeys = [ ]; apps = [ ]; module = { }; }; }`. `module` is the person's home-manager config; several files of the folder may each set part of it.
+- Index: `modules/users/default.nix`.
+- `{ users.<name> = { fullName = ""; email = null; sshKeys = [ ]; apps = [ ]; module = { }; }; }`. `module` is the person's home-manager config; several files of the folder may each set part of it, imported by its `default.nix`.
 - A host gets the account with `users.<name> = { admin = true; groups = [ ]; apps = [ ]; };`.
 
 ## Registry field: `modules/flake/hosts/_fields.nix` or `users.nix`
@@ -109,6 +117,7 @@ in
 
 ## Helper: `modules/flake/helpers/<topic>.nix`
 
+- Index: `modules/flake/helpers/default.nix`.
 - `{ lib, ... }: { helpers.<name> = ...; }`, read with `inherit (config.helpers) <name>;`. One file per topic.
 - A check that needs a whole system reuses `registryHost` and `registryMachine` (from registry fields) or `layerMachine` (`base` plus layers), and `testStateVersion`; never a hand-built `nixosSystem`.
 - A check decided at evaluation is `evalChecks.<name> = { text = "..."; expect."<failure message>" = <condition>; };`, never a `perSystem` with `assert` and `writeText`.
@@ -122,6 +131,7 @@ in
 
 ## Flake package or CI script
 
+- Index: `modules/flake/default.nix`.
 - Folder `modules/flake/<tool>/` (CI: `modules/flake/ci/`) with `<tool>.sh` and a `default.nix`:
 
 ```nix

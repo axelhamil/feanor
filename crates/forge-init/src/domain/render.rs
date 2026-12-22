@@ -224,6 +224,34 @@ pub(crate) fn update_kept_example(
     Ok(joined(trust_signer(updated, signer)?))
 }
 
+fn imported(line: &str) -> Option<&str> {
+    line.split_whitespace().next()?.strip_prefix("./")
+}
+
+#[must_use]
+pub(crate) fn render_index(text: &str, dropped: &[&str], added: &str) -> Option<String> {
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let start = lines.iter().position(|line| line.trim() == "imports = [")? + 1;
+    let (head, rest) = lines.split_at_checked(start)?;
+    let end = rest.iter().position(|line| line.trim() == "];")?;
+    let (list, tail) = rest.split_at_checked(end)?;
+
+    let mut kept: Vec<&str> = list
+        .iter()
+        .copied()
+        .filter(|line| imported(line).is_none_or(|name| !dropped.contains(&name)))
+        .collect();
+    let entry = format!("    ./{added}\n");
+    if !kept.iter().any(|line| imported(line) == Some(added)) {
+        let place = kept
+            .iter()
+            .position(|line| imported(line).is_some_and(|name| name > added))
+            .unwrap_or(kept.len());
+        kept.insert(place, &entry);
+    }
+    Some([head.concat(), kept.concat(), tail.concat()].concat())
+}
+
 #[must_use]
 pub(crate) fn point_readme(text: &str, host: &str, login: &str) -> String {
     let target = format!("modules/hosts/{host}/default.nix");
@@ -243,7 +271,7 @@ pub(crate) fn point_readme(text: &str, host: &str, login: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::fake::{HOST, PERSON, PI, README};
+    use crate::app::fake::{HOST, HOSTS, PEOPLE, PERSON, PI, README};
 
     const SIGNER: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy";
 
@@ -345,6 +373,77 @@ mod tests {
             "{person}"
         );
         assert!(!person.contains("alicexx"), "{person}");
+    }
+
+    fn index(folders: &[&str]) -> String {
+        let list = joined(folders.iter().map(|folder| format!("    ./{folder}")));
+        format!("{{\n  imports = [\n{list}  ];\n}}\n")
+    }
+
+    #[test]
+    fn an_index_swaps_the_dropped_examples_for_the_new_folder() {
+        let examples = ["example", "example-server", "example-pi"];
+
+        assert_eq!(
+            render_index(HOSTS, &examples, "box").unwrap(),
+            index(&["box"])
+        );
+        assert_eq!(
+            render_index(PEOPLE, &["alice"], "bob").unwrap(),
+            index(&["bob"])
+        );
+    }
+
+    #[test]
+    fn an_index_keeps_the_examples_that_stay_and_sorts_the_new_folder_among_them() {
+        assert_eq!(
+            render_index(HOSTS, &["example"], "box").unwrap(),
+            index(&["box", "example-pi", "example-server"])
+        );
+        assert_eq!(
+            render_index(HOSTS, &["example"], "zed").unwrap(),
+            index(&["example-pi", "example-server", "zed"])
+        );
+    }
+
+    #[test]
+    fn an_index_does_not_double_a_folder_it_already_lists() {
+        assert_eq!(render_index(HOSTS, &[], "example").unwrap(), HOSTS);
+        assert_eq!(render_index(PEOPLE, &[], "alice").unwrap(), PEOPLE);
+    }
+
+    #[test]
+    fn an_index_takes_a_keyword_or_a_leading_digit_as_a_bare_path() {
+        assert_eq!(
+            render_index(PEOPLE, &["alice"], "rec").unwrap(),
+            index(&["rec"])
+        );
+        assert_eq!(
+            render_index(HOSTS, &["example"], "1box").unwrap(),
+            index(&["1box", "example-pi", "example-server"])
+        );
+    }
+
+    #[test]
+    fn an_index_keeps_every_other_line_byte_for_byte() {
+        let text = "# mine\n{ lib, ... }:\n{\n  imports = [\n    # work\n    ./zeta # old\n    ./example\n    ../shared.nix\n  ];\n\n  x = [\n  ];\n}";
+
+        assert_eq!(
+            render_index(text, &["example"], "box").unwrap(),
+            "# mine\n{ lib, ... }:\n{\n  imports = [\n    # work\n    ./box\n    ./zeta # old\n    ../shared.nix\n  ];\n\n  x = [\n  ];\n}"
+        );
+    }
+
+    #[test]
+    fn an_index_without_a_line_based_imports_list_is_refused() {
+        for text in [
+            "",
+            "{ }\n",
+            "{ imports = [ ./a ]; }\n",
+            "  imports = [\n    ./a\n",
+        ] {
+            assert_eq!(render_index(text, &[], "box"), None, "{text:?}");
+        }
     }
 
     #[test]

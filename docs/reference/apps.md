@@ -54,7 +54,7 @@ A name with no folder in `modules/apps` installs the nixpkgs package of that nam
 
 ## Add an app
 
-Create `modules/apps/<name>/default.nix`, `git add` it, and name it in `apps`:
+Create `modules/apps/<name>/default.nix`, add `./<name>` to the `imports` of `modules/apps/default.nix`, `git add` both, and name the app in `apps`:
 
 ```nix
 {
@@ -64,7 +64,7 @@ Create `modules/apps/<name>/default.nix`, `git add` it, and name it in `apps`:
 }
 ```
 
-A `check.nix` with `config.helpers.appCheck "<name>" { testScripts = [ ./test.py ]; }` boots it in a VM test, `app-<name>`. [`modules/apps/firefox`](../../modules/apps/firefox/default.nix) is the model.
+A `check.nix` with `config.helpers.appCheck "<name>" { testScripts = [ ./test.py ]; }`, imported by the app's `default.nix` (`imports = [ ./check.nix ];`), boots it in a VM test, `app-<name>`. [`modules/apps/firefox`](../../modules/apps/firefox/default.nix) is the model.
 
 ## Change a default
 
@@ -80,7 +80,7 @@ Every setting an app writes goes through `helpers.mkDefaults`. Set the same opti
 }
 ```
 
-It grows with you: any other file of `modules/users/<you>`, such as `git.nix` or `neovim.nix`, may set its own part of `users.<you>.module`, and the parts merge. Settings you want on several people, or on a host's users, belong in an app instead.
+It grows with you: any other file of `modules/users/<you>`, such as `git.nix` or `neovim.nix`, may set its own part of `users.<you>.module` once the `default.nix` of the folder imports it (`imports = [ ./git.nix ];`, next to `users.<you>`), and the parts merge. Settings you want on several people, or on a host's users, belong in an app instead.
 
 ## The shell
 

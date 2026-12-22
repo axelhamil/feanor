@@ -4,6 +4,8 @@ let
   inherit (config.helpers) persistInEveryHome;
 in
 {
+  imports = [ ./check.nix ];
+
   features.docker =
     { lib, ... }:
     {

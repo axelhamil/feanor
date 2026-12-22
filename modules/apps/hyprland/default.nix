@@ -1,4 +1,10 @@
 {
+  imports = [
+    ./alone-check.nix
+    ./check.nix
+    ./home.nix
+  ];
+
   apps.hyprland.nixos =
     {
       lib,

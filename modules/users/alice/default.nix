@@ -37,7 +37,7 @@
     ];
 
     # Own home-manager config, on every machine: packages, git aliases, editor settings.
-    # Any other file of modules/users/alice may set part of it (docs/reference/apps.md).
+    # Another file of modules/users/alice may set part of it, once imported here (docs/reference/apps.md).
     # module = { pkgs, ... }: { home.packages = [ pkgs.gimp ]; };
   };
 }

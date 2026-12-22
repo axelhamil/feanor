@@ -34,7 +34,7 @@
     <td>Built on</td>
     <td>
       <a href="https://nixos.org"><img alt="NixOS unstable" src="https://img.shields.io/badge/NixOS-unstable-3F4D66?style=flat-square&logo=nixos&logoColor=white"></a>
-      <a href="https://flake.parts"><img alt="flake-parts" src="https://img.shields.io/badge/flake--parts-dendritic-3F4D66?style=flat-square&logo=nixos&logoColor=white"></a>
+      <a href="https://flake.parts"><img alt="flake-parts" src="https://img.shields.io/badge/flake--parts-modules-3F4D66?style=flat-square&logo=nixos&logoColor=white"></a>
       <a href="https://github.com/nix-community/home-manager"><img alt="home-manager" src="https://img.shields.io/badge/home--manager-3F4D66?style=flat-square&logo=nixos&logoColor=white"></a>
       <a href="https://github.com/nix-community/disko"><img alt="disko" src="https://img.shields.io/badge/disko-3F4D66?style=flat-square&logo=nixos&logoColor=white"></a>
       <a href="https://github.com/nix-community/lanzaboote"><img alt="lanzaboote" src="https://img.shields.io/badge/lanzaboote-Secure%20Boot-3F4D66?style=flat-square&logo=nixos&logoColor=white"></a>
@@ -62,8 +62,8 @@
 Why it is different:
 
 - **CI proves every machine before it reaches you.** CI builds each host of your fork and boots it in a VM. A host with `disk` is also installed on a blank encrypted disk, rebooted and checked. You add a host, CI tests it: no YAML to write.
-- **One file per machine, and everything is in it.** Profile, features, hardware, apps and accounts are plain lists of names. No import list, no `enable = true` scattered around.
-- **One file, one module.** Every `.nix` file under `modules/` is loaded on its own (the "dendritic" pattern). Adding a file adds the feature, deleting it removes it.
+- **One file per machine, and everything is in it.** Profile, features, hardware, apps and accounts are plain lists of names. No `enable = true` scattered around.
+- **Nothing hidden.** `flake.nix` imports the folders of `modules/`, and each folder imports what it holds: follow the imports and you have read everything. A check names a file nobody imports.
 
 > [!TIP]
 > Fork it, then run `nix run .#init`. It asks a few questions, writes your first host and your person, and removes the examples you do not keep. Then [boot it in a VM](#quick-start).
@@ -138,7 +138,7 @@ You need Nix with flakes, and an x86_64 Linux machine with KVM to run the tests 
    <details>
    <summary>Rather do it by hand?</summary>
 
-   Copy the example host to `modules/hosts/<host>` and the example person to `modules/users/<login>`, rename `example` and `alice`, uncomment what you want, and `git add` them: a flake only sees what git tracks.
+   Copy the example host to `modules/hosts/<host>` and the example person to `modules/users/<login>`, rename `example` and `alice`, uncomment what you want, list the two folders in `modules/hosts/default.nix` and `modules/users/default.nix`, and `git add` them: a flake only sees what git tracks.
 
    </details>
 
@@ -227,9 +227,9 @@ A person (`modules/users/<name>`, every field in [docs/reference/options.md](doc
 > [!NOTE]
 > An unknown name stops the evaluation with the list of known ones, so a typo never builds a machine without what you asked for. In `apps`, that is a name that is no app and no nixpkgs package; in `users`, a person with no folder in `modules/users`.
 
-**Add a feature.** Publish `features.<name>` from a file under `modules/features/<name>` and name it in `features`. Another desktop, Plasma or GNOME, plugs in as an app, a sibling of `hyprland`.
+**Add a feature.** Publish `features.<name>` from `modules/features/<name>/default.nix`, import the folder in `modules/features/default.nix` and name it in `features`. Another desktop, Plasma or GNOME, plugs in as an app, a sibling of `hyprland`.
 
-**Add an app with its config** ([docs/reference/apps.md](docs/reference/apps.md)). Create `modules/apps/<name>/default.nix` and name it in `apps`. An app brings no other app; it reads their home-manager options to fit with them when they are listed. A `check.nix` with `helpers.appCheck` gives it a VM test, `app-<name>`. [`modules/apps/firefox`](modules/apps/firefox/default.nix) is the model to copy.
+**Add an app with its config** ([docs/reference/apps.md](docs/reference/apps.md)). Create `modules/apps/<name>/default.nix`, import the folder in `modules/apps/default.nix` and name it in `apps`. An app brings no other app; it reads their home-manager options to fit with them when they are listed. A `check.nix` with `helpers.appCheck` gives it a VM test, `app-<name>`. [`modules/apps/firefox`](modules/apps/firefox/default.nix) is the model to copy.
 
 ```nix
 {
@@ -245,7 +245,7 @@ A person (`modules/users/<name>`, every field in [docs/reference/options.md](doc
 
 ## Layout
 
-Every `.nix` file under `modules/` is a [flake-parts](https://flake.parts) module, loaded by [import-tree](https://github.com/vic/import-tree): adding a file adds the feature, deleting it removes it. A path with a segment starting with `_` is skipped: those files are helpers their neighbours import by hand.
+Every `.nix` file under `modules/` is a [flake-parts](https://flake.parts) module. `flake.nix` imports the five folders below, and the `default.nix` of each folder imports what it holds, one line each: add a file or a folder, add its line. The `imports` check names one you forgot. A file starting with `_` is not a module but a value its neighbours import.
 
 ```text
 modules/

@@ -1,7 +1,7 @@
-{ config, ... }:
+{ lib, ... }:
 
 let
-  inherit (config.helpers) relativeToHome;
+  inherit (import ../../../lib { inherit lib; }) relativeToHome;
 in
 {
   apps.steam.nixos =

@@ -1,7 +1,7 @@
-{ config, ... }:
+{ lib, ... }:
 
 let
-  inherit (config.helpers) secureMachineScript;
+  inherit (import ../../../lib/testing { inherit lib; }) secureMachineScript;
 in
 {
   features.secure-boot =

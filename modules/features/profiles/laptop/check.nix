@@ -1,7 +1,10 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../../lib/testing { inherit lib config; }) profileCheck;
+in
 {
-  perSystem = config.helpers.profileCheck "laptop" {
+  perSystem = profileCheck "laptop" {
     testScripts = [
       ../desktop/test.py
       ./test.py

@@ -1,7 +1,7 @@
-{ inputs, config, ... }:
+{ lib, inputs, ... }:
 
 let
-  inherit (config.helpers) relativeToHome;
+  inherit (import ../../../../lib { inherit lib; }) relativeToHome;
 in
 {
   base = {

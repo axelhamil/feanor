@@ -1,5 +1,8 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../lib/testing { inherit lib config; }) appCheck;
+in
 {
-  perSystem = config.helpers.appCheck "firefox" { testScripts = [ ./test.py ]; };
+  perSystem = appCheck "firefox" { testScripts = [ ./test.py ]; };
 }

@@ -1,7 +1,8 @@
 { lib, config, ... }:
 
 let
-  inherit (config.helpers) forgeCommand installerHostsOn;
+  inherit (import ../../../lib { inherit lib; }) forgeCommand;
+  inherit (import ../hosts/_queries.nix { inherit lib config; }) installerHostsOn;
 in
 {
   perSystem =

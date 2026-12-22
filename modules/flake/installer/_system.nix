@@ -1,17 +1,12 @@
 {
   lib,
   inputs,
+  self,
   config,
-  ...
 }:
 
 let
-  inherit (config.helpers)
-    flakePackage
-    hasDisk
-    hostsOn
-    wrapForge
-    ;
+  inherit (import ../../../lib { inherit lib; }) wrapForge;
 
   targetLink = "/run/install-host/disk";
 
@@ -40,7 +35,7 @@ let
         }
       );
 
-      unwrapped = flakePackage pkgs "forge";
+      unwrapped = self.packages.${pkgs.stdenv.hostPlatform.system}.forge;
 
       forge = wrapForge pkgs unwrapped {
         runtimeInputs = [
@@ -66,20 +61,15 @@ let
       image.baseName = lib.mkForce "${name}-installer";
     };
 in
-{
-  helpers.installerSystem =
-    target: modules:
-    let
-      host = config.configurations.nixos.${target.config.networking.hostName};
-    in
-    inputs.nixpkgs.lib.nixosSystem {
-      modules = [
-        "${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
-        (isoModule target (lib.attrNames host.users))
-        { nixpkgs.hostPlatform = host.system; }
-      ]
-      ++ modules;
-    };
-
-  helpers.installerHostsOn = system: lib.filterAttrs (name: _: hasDisk name) (hostsOn system);
+target: modules:
+let
+  host = config.configurations.nixos.${target.config.networking.hostName};
+in
+inputs.nixpkgs.lib.nixosSystem {
+  modules = [
+    "${inputs.nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
+    (isoModule target (lib.attrNames host.users))
+    { nixpkgs.hostPlatform = host.system; }
+  ]
+  ++ modules;
 }

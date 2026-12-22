@@ -1,11 +1,11 @@
 { lib, config, ... }:
 
 let
-  inherit (config.helpers) appPart;
+  inherit (import ../../../lib { inherit lib; }) appPart;
 
   appParts =
     part:
-    lib.mapAttrs (name: _: appPart name part) (
+    lib.mapAttrs (name: _: appPart config.apps name part) (
       lib.filterAttrs (_: app: app.${part} != null) config.apps
     );
 

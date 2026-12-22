@@ -1,7 +1,8 @@
-{ config, ... }:
+{ lib, config, ... }:
 
 let
-  inherit (config.helpers) appPart;
+  inherit (import ../../../lib { inherit lib; }) appPart;
+  inherit (import ../../../lib/testing { inherit lib config; }) appCheck;
 
   desktopApps = [
     "waybar"
@@ -12,14 +13,14 @@ let
   ];
 in
 {
-  perSystem = config.helpers.appCheck "hyprland" {
+  perSystem = appCheck "hyprland" {
     machine = {
       imports = [
         config.features.greetd
-        (appPart "lock" "nixos")
+        (appPart config.apps "lock" "nixos")
       ];
       users.users.tester.password = "test";
-      home-manager.users.tester.imports = map (app: appPart app "homeManager") desktopApps;
+      home-manager.users.tester.imports = map (app: appPart config.apps app "homeManager") desktopApps;
       virtualisation = {
         memorySize = 4096;
         cores = 2;

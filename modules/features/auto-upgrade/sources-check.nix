@@ -1,8 +1,13 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  config,
+  ...
+}:
 
 let
   inherit (config) features;
-  inherit (config.helpers) layerMachine;
+  inherit (import ../../../lib/testing { inherit lib inputs config; }) layerMachine;
 
   outcome =
     mirrors:

@@ -6,7 +6,7 @@ Status: draft, 2026-12-12. Replaces the dendritic layout and the host registry w
 
 The maintainer cannot tell where a machine enters the flake or how it is assembled. Two facts cause it:
 
-- **No visible entry point.** `flake.nix` hands `modules/` to import-tree; every file publishes into a shared flake-parts config (`features.docker = ...`, `config.helpers`, generated checks). Nothing in a file says what it reads or who uses it. A public critique of the dendritic pattern says the same: dependents are found by grep ([Discourse, 2026-10-10](https://discourse.nixos.org/t/notes-from-a-multi-host-config-what-should-the-nix-language-be-able-to-check/80507)).
+- **No visible entry point.** `flake.nix` hands `modules/` to import-tree; every file publishes into a shared flake-parts config (`features.docker = ...`, the global helpers option, generated checks). Nothing in a file says what it reads or who uses it. A public critique of the dendritic pattern says the same: dependents are found by grep ([Discourse, 2026-10-10](https://discourse.nixos.org/t/notes-from-a-multi-host-config-what-should-the-nix-language-be-able-to-check/80507)).
 - **Names as strings, resolved by a home-made registry.** A host lists `features = [ "docker" ]`; about 690 lines (`_fields`, `_resolve`, `_account`, `options`, `namespaces`, `users`) turn names into modules, evaluate it a second time out of the flake for `wrong-namespace`, compute unfree names, split home-manager parts and build accounts. This is a framework on top of the module system, which already composes modules.
 
 The target is the architecture of the maintainer's TypeScript monorepos: three roots with one role each, dependencies pointing inward, the deployable only composing, and boundaries held by a check.
@@ -117,7 +117,7 @@ nixosConfigurations = {
 | `users.<person>` and per-host account fields | `users/<person>` module; per-host fields as plain options in the host (`users.users.<p>.extraGroups`) |
 | `testScript` | `hosts/<host>/test.py`, passed to `mkHost` |
 | `wrong-namespace`, unknown name errors | removed: Nix reports a missing attribute |
-| `config.helpers` (29 global keys) | `lib/`, imported by path; test helpers in `lib/testing/` |
+| the global helpers option (29 keys) | `lib/`, imported by path; test helpers in `lib/testing/` |
 
 ## Decisions
 
@@ -135,7 +135,7 @@ Each lot is one PR into `develop`, CI green, and its guardrail added to `ROADMAP
 
 1. **Guardrail first.** `drv-unchanged` against the base revision of the PR, the `develop` commit the lot starts from, not the `migration-base` input (upstream's `main`). It blocks only `refactor` PRs and reports on the others; a change is declared by a `Drv-change: <reason>` commit trailer. No other change.
 2. **Explicit composition root.** import-tree removed; `flake.nix` imports an explicit list of flake-parts files, one index per folder. Derivations unchanged.
-3. **Kit out of the global config.** `config.helpers` becomes `lib/`, imported by path; test-only helpers move to `lib/testing/`. Derivations unchanged.
+3. **Kit out of the global config.** the global helpers option becomes `lib/`, imported by path; test-only helpers move to `lib/testing/`. Derivations unchanged.
 4. **Modules as plain modules.** Each feature, app, hardware module and profile becomes a plain NixOS (and home-manager) module, exported through the `modules/default.nix` index; the namespaces read that index, so the registry keeps working on top of it.
 5. **Hosts and users as modules.** `mkHost`; the three example hosts and `alice` rewritten as plain modules; host checks derived from `nixosConfigurations`. Derivations unchanged.
 6. **Fork tooling on the new format.** `forge init` reduced as decided above; `examples-check` and `check-docs` read `forge.<ns>.<name> # description` lines; the `init` check runs on a fork.

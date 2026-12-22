@@ -229,7 +229,7 @@ A person (`modules/users/<name>`, every field in [docs/reference/options.md](doc
 
 **Add a feature.** Publish `features.<name>` from `modules/features/<name>/default.nix`, import the folder in `modules/features/default.nix` and name it in `features`. Another desktop, Plasma or GNOME, plugs in as an app, a sibling of `hyprland`.
 
-**Add an app with its config** ([docs/reference/apps.md](docs/reference/apps.md)). Create `modules/apps/<name>/default.nix`, import the folder in `modules/apps/default.nix` and name it in `apps`. An app brings no other app; it reads their home-manager options to fit with them when they are listed. A `check.nix` with `helpers.appCheck` gives it a VM test, `app-<name>`. [`modules/apps/firefox`](modules/apps/firefox/default.nix) is the model to copy.
+**Add an app with its config** ([docs/reference/apps.md](docs/reference/apps.md)). Create `modules/apps/<name>/default.nix`, import the folder in `modules/apps/default.nix` and name it in `apps`. An app brings no other app; it reads their home-manager options to fit with them when they are listed. A `check.nix` with `appCheck` (`lib/testing`) gives it a VM test, `app-<name>`. [`modules/apps/firefox`](modules/apps/firefox/default.nix) is the model to copy.
 
 ```nix
 {
@@ -245,13 +245,16 @@ A person (`modules/users/<name>`, every field in [docs/reference/options.md](doc
 
 ## Layout
 
-Every `.nix` file under `modules/` is a [flake-parts](https://flake.parts) module. `flake.nix` imports the five folders below, and the `default.nix` of each folder imports what it holds, one line each: add a file or a folder, add its line. The `imports` check names one you forgot. A file starting with `_` is not a module but a value its neighbours import.
+Every `.nix` file under `modules/` is a [flake-parts](https://flake.parts) module. `flake.nix` imports the five folders below, and the `default.nix` of each folder imports what it holds, one line each: add a file or a folder, add its line. The `imports` check names one you forgot. A file starting with `_` is not a module but a value its neighbours import. `lib/` holds the functions modules share, imported by path where they are used, and `lib/testing/` those of the tests.
 
 ```text
+lib/           functions shared by modules: defaults, home persistence, forge wrappers
+└── testing/   functions of the tests: module checks, test machines, disk tests
+
 modules/
 ├── flake/     flake wiring: host registry and its checks, installer ISO, init, upstream,
 │              formatter, dev shell, CI scripts, rust/ (builds and checks crates/, the
-│              forge command), helpers/ (functions shared by modules)
+│              forge command)
 ├── features/  the system: base/ (nix, home-manager, impermanence, resolved, journald,
 │              doctor, update, forge), profiles/ (desktop, laptop, server, pi),
 │              hardware/ (firmware, audio, bluetooth, GPUs, Raspberry Pi), and disk,

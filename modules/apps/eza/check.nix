@@ -1,19 +1,20 @@
-{ config, ... }:
+{ lib, config, ... }:
 
 let
-  inherit (config.helpers) appPart;
+  inherit (import ../../../lib { inherit lib; }) appPart;
+  inherit (import ../../../lib/testing { inherit lib config; }) appCheck;
 in
 {
-  perSystem = config.helpers.appCheck "eza" {
+  perSystem = appCheck "eza" {
     machine =
       { pkgs, ... }:
       {
-        imports = [ (appPart "zsh" "nixos") ];
+        imports = [ (appPart config.apps "zsh" "nixos") ];
         users.users.tester.shell = pkgs.zsh;
-        home-manager.users.tester.imports = [ (appPart "zsh" "homeManager") ];
+        home-manager.users.tester.imports = [ (appPart config.apps "zsh" "homeManager") ];
       };
     testScripts = [
-      ../../flake/helpers/as-tester.py
+      ../../../lib/testing/as-tester.py
       ./test.py
     ];
   };

@@ -1,7 +1,7 @@
-{ config, ... }:
+{ lib, ... }:
 
 let
-  inherit (config.helpers) mkDefaults;
+  inherit (import ../../../lib { inherit lib; }) mkDefaults;
 in
 {
   apps.mako.homeManager.services.mako = mkDefaults {

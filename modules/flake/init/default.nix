@@ -1,12 +1,7 @@
-{
-  lib,
-  self,
-  config,
-  ...
-}:
+{ lib, self, ... }:
 
 let
-  inherit (config.helpers) forgeCommand;
+  inherit (import ../../../lib { inherit lib; }) forgeCommand;
 
   lock = lib.importJSON (self + "/flake.lock");
 

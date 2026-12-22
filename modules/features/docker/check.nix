@@ -1,7 +1,10 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../lib/testing { inherit lib config; }) featureCheck;
+in
 {
-  perSystem = config.helpers.featureCheck "docker" {
+  perSystem = featureCheck "docker" {
     machine = {
       virtualisation.emptyDiskImages = [ 2048 ];
       virtualisation.fileSystems."/home" = {

@@ -1,10 +1,12 @@
-{ config, ... }:
+{ lib, config, ... }:
 
 let
+  inherit (import ../../../lib/testing { inherit lib; }) vmCheck;
+
   inherit (config) base features;
 in
 {
-  perSystem = config.helpers.vmCheck "feature-ssh" {
+  perSystem = vmCheck "feature-ssh" {
     nodes = {
       server = {
         imports = [

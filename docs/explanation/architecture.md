@@ -30,7 +30,7 @@ Your fork is not bound by that rule. Once `nix run .#init` made it yours, it set
 - a folder that only groups others (`modules/apps`, `modules/features/base`...) has a `default.nix` that is only a sorted `imports` list, its index;
 - a tool folder imports its neighbours (`check.nix`, `home.nix`...) and sub-folders at the top of its own `default.nix`.
 
-Follow the imports from `flake.nix` and you reach every file. A new file or folder needs its line, and a deleted one loses it. The `imports` check stops on a file or folder that no `default.nix` imports, and names it. Every file is a flake-parts module, except one whose name starts with `_`: a value a neighbour imports by hand, which the check skips.
+Follow the imports from `flake.nix` and you reach every file. A new file or folder needs its line, and a deleted one loses it. The `imports` check stops on a file or folder that no `default.nix` imports, and names it. Every file is a flake-parts module, except one whose name starts with `_`: a value a neighbour imports by hand, which the check skips. The check also reads `lib/`, where each folder's `default.nix` names every file next to it.
 
 A file does not import NixOS config of another folder. It publishes its own under a name, in the namespace of its folder:
 
@@ -83,14 +83,24 @@ The file `modules/hosts/my-laptop/default.nix` sets `configurations.nixos.my-lap
 
 ## Layout of `modules/`
 
-One folder per tool, never a loose `.nix` file at layer level (`flake/helpers/` excepted):
+One folder per tool, never a loose `.nix` file at layer level but its `default.nix`:
 
-- `flake/`: the wiring, the registry, the checks, the installer, the `init` and `upstream` wrappers, the dev shell, the CI scripts, `rust/` (which builds `crates/`) and `helpers/`.
+- `flake/`: the wiring, the registry, the checks, the installer, the `init` and `upstream` wrappers, the dev shell, the CI scripts and `rust/` (which builds `crates/`).
 - `features/`: `base/` (`nix`, `home-manager`, `impermanence`, `resolved`, `journald`, `doctor`, `update`, `forge`: mechanisms every fork needs, their choices set with `mkDefault`), `profiles/` (`desktop`, `laptop`, `server`, `pi`), `hardware/`, and one folder per feature ([features.md](../reference/features.md)). `disk` has the sub-folders `snapshots/` and `beside-windows/`.
 - `apps/`: everything a user runs, with its config ([apps.md](../reference/apps.md)).
 - `users/` (one folder per person) and `hosts/` (one per machine): they belong to the fork.
 
-Helpers live in `config.helpers`, one file per topic under `modules/flake/helpers/`, read with `inherit (config.helpers) <name>;`. App values go through `helpers.mkDefaults`, so a user overrides them without `mkForce`; lists meant to be extended stay plain.
+## Shared functions: `lib/`
+
+`lib/` holds plain Nix functions, one file per topic, and is not a flake-parts module. A file that uses one says where it comes from:
+
+```nix
+inherit (import ../../../lib { inherit lib; }) mkDefaults relativeToHome;
+```
+
+- `lib/default.nix` is the index. Its functions read nixpkgs' `lib` alone; one that needs more takes it as an argument, as `appPart` takes the `apps` namespace.
+- `lib/testing/` is the kit of the tests: module checks, test machines, disk tests ([ci.md](../reference/ci.md#revision-and-helpers)). Its index also takes the `inputs`, `config` and `options` of flake-parts, and only the helpers that build a system from the registry or a namespace need them.
+- App values go through `mkDefaults`, so a user overrides them without `mkForce`; lists meant to be extended stay plain.
 
 ## Namespaces
 
@@ -108,7 +118,7 @@ Several files may write to the same name, and the module system merges them: `fe
 
 The registry options live in `modules/flake/hosts/options.nix`, which assembles each host from `_resolve.nix` (name resolution), `_account.nix` (accounts) and `_fields.nix` (the fields). Names are lists, never `enable` booleans, and become imports at the flake-parts level, in the registry's `config.module`. The registry sets `nixpkgs.hostPlatform` from `system`. A host name has 1 to 63 letters, digits, `-` and `_`, and starts and ends with a letter or a digit.
 
-- An app's two parts go through `helpers.appPart` with the `key` `nixos-forge/apps/<name>/<part>`, so an app named by both the host and a person is imported once (the `apps-once` check). <!-- docs-check: allow nixos-forge -->
+- An app's two parts go through `appPart` (`lib/apps.nix`) with the `key` `nixos-forge/apps/<name>/<part>`, so an app named by both the host and a person is imported once (the `apps-once` check). <!-- docs-check: allow nixos-forge -->
 - A name of `apps` that is not an app is the nixpkgs attribute path `pkgs.<name>`, with its unfree name allowed: `apps = [ "docker" ]` installs `pkgs.docker`. Tools with nothing to configure (`ripgrep`, `fd`, `jq`) stay nixpkgs names, not apps.
 - An unknown name stops the evaluation naming the field. For `profile`, `features` and `hardware` it lists that namespace alone; for `apps` it lists the configured apps and says any nixpkgs attribute path works; for `users` it lists the people of `modules/users`. The `wrong-namespace` check proves these messages, one of them from a variant.
 - A host's `specialisations.<name>` takes `features`, `apps`, `hardware` and `module`, resolved by the same code (`selection` in `modules/flake/hosts/_resolve.nix`) into `specialisation.<name>.configuration`, which also writes the name to `/etc/specialisation`. A variant inherits the host only, never another variant. Lists merge, so a variant adds to the host's and the person's `apps` and cannot remove one. `forge update` (through `nh`) and `auto-upgrade` in `switch` mode read `/etc/specialisation` to stay on the running variant; the `specialisations` check switches a host to a variant and back.
@@ -134,7 +144,7 @@ A host's `users.<user>` holds per-machine fields only (`admin`, `groups`, `apps`
 | `forge-kit` (`crates/forge-kit`) | what the others share: the ports (commands, files, accounts, clock, terminal...), the `Machine` adapter that runs them for real, process control, git, and the parsers of OS files (boot entries, mounts, free space) | linked by the other crates; it depends on none of them |
 | `forge-contracts` (`crates/forge-contracts`) | the formats `forge` and `forge-apps` agree on: the `forge-<name>` plugin description, the auto-upgrade state files, the subject of a promotion commit, and the git URLs auto-upgrade accepts, which its NixOS module reads too | linked by `forge` and `forge-apps` |
 | `forge` (`crates/forge`) | the `forge` command, a binary that binds one `forge-<capability>` crate per built-in command (`forge-doctor`, `forge-install`, ...), none of which depends on another | every host, through the base tool `forge`; `packages.forge` is built with `-p forge` |
-| `forge-ci` (`crates/forge-ci`) | the CI scripts `plan`, `build`, `report`, `promote`, `badges`, `drv-unchanged`, `flaky`, `flaky-plan`, `flaky-report`, `reproducibility`, `boot-time`, `closure-diff`, `mirror`, `pin-kernels`, the scan `check-vm-launchers` and the developer tool `try-install`, on top of the `forge-kit` ports | no host; each `packages.ci-*` (and `closure-diff`, `drv-unchanged`, `reproducibility`, `try-install`) wraps `forge-ci <name>` through `helpers.forgeCommand`, as `init` and `upstream` wrap `forge` |
+| `forge-ci` (`crates/forge-ci`) | the CI scripts `plan`, `build`, `report`, `promote`, `badges`, `drv-unchanged`, `flaky`, `flaky-plan`, `flaky-report`, `reproducibility`, `boot-time`, `closure-diff`, `mirror`, `pin-kernels`, the scan `check-vm-launchers` and the developer tool `try-install`, on top of the `forge-kit` ports | no host; each `packages.ci-*` (and `closure-diff`, `drv-unchanged`, `reproducibility`, `try-install`) wraps `forge-ci <name>` through `forgeCommand` (`lib/forge.nix`), as `init` and `upstream` wrap `forge` |
 | `forge-testkit` (`crates/forge-testkit`) | the fake machine, the scripted terminal and the sandbox that the Rust tests share | no binary: a dev-dependency only |
 | `forge-apps` (`crates/forge-apps`) | `stow-dotfiles` and `upgrade-notify`, the programs of the `stow` and `upgrade-notify` apps | `packages.forge-apps`, wrapped by each app's module, so only a host listing the app carries it |
 

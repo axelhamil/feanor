@@ -1,7 +1,7 @@
-{ config, ... }:
+{ lib, ... }:
 
 let
-  inherit (config.helpers) mkDefaults relativeToHome;
+  inherit (import ../../../lib { inherit lib; }) mkDefaults relativeToHome;
 in
 {
   apps.mangohud.homeManager =

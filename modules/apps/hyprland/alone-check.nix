@@ -1,7 +1,23 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  config,
+  options,
+  ...
+}:
 
 let
-  inherit (config.helpers) appMachine;
+  inherit
+    (import ../../../lib/testing {
+      inherit
+        lib
+        inputs
+        config
+        options
+        ;
+    })
+    appMachine
+    ;
 
   person = lib.head (lib.attrNames config.users);
 

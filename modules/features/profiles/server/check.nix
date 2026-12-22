@@ -1,5 +1,8 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../../lib/testing { inherit lib config; }) profileCheck;
+in
 {
-  perSystem = config.helpers.profileCheck "server" { testScripts = [ ./test.py ]; };
+  perSystem = profileCheck "server" { testScripts = [ ./test.py ]; };
 }

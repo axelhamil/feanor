@@ -54,7 +54,7 @@ impl Script {
                 continue;
             }
             problems.push(format!(
-                "modules/{}:{}: {} needs start_command=machine_command(...)",
+                "{}:{}: {} needs start_command=machine_command(...)",
                 self.name, call.line, call.name
             ));
         }
@@ -67,7 +67,7 @@ impl Script {
             .iter()
             .map(|built| {
                 format!(
-                    "modules/{}:{}: a {} command built by hand, not by machine_command",
+                    "{}:{}: a {} command built by hand, not by machine_command",
                     self.name, built.line, built.name
                 )
             })
@@ -112,7 +112,7 @@ mod tests {
     }
 
     #[test]
-    fn a_launcher_defined_under_modules_is_allowed_in_every_script() {
+    fn a_launcher_a_script_defines_is_allowed_in_every_script() {
         assert_eq!(
             found(&[
                 ("a.py", "m = create_uefi_machine(disk)\n"),
@@ -133,7 +133,7 @@ mod tests {
         );
         assert_eq!(
             found(&[("a.py", "\nm = create_machine(\n    name=\"x\")\n")]),
-            ["modules/a.py:2: create_machine needs start_command=machine_command(...)"]
+            ["a.py:2: create_machine needs start_command=machine_command(...)"]
         );
     }
 
@@ -149,7 +149,7 @@ mod tests {
     fn a_run_script_may_start_a_machine_but_never_build_qemu_by_hand() {
         assert_eq!(
             found(&[("perf.py", "m = create_machine(run)\nc = [ qemu, \"-m\"]\n")]),
-            ["modules/perf.py:2: a qemu command built by hand, not by machine_command"]
+            ["perf.py:2: a qemu command built by hand, not by machine_command"]
         );
     }
 
@@ -164,9 +164,9 @@ mod tests {
                 ("b.py", "m = create_machine()\n"),
             ]),
             [
-                "modules/a.py:3: create_test_machine needs start_command=machine_command(...)",
-                "modules/a.py:1: a secure_machine command built by hand, not by machine_command",
-                "modules/b.py:1: create_machine needs start_command=machine_command(...)",
+                "a.py:3: create_test_machine needs start_command=machine_command(...)",
+                "a.py:1: a secure_machine command built by hand, not by machine_command",
+                "b.py:1: create_machine needs start_command=machine_command(...)",
             ]
         );
     }

@@ -8,15 +8,20 @@ use walkdir::WalkDir;
 
 use super::scan::Script;
 
-pub(super) fn scripts(modules: &Path) -> Result<Vec<Script>, ProviderFailure> {
+const SCANNED: [&str; 2] = ["lib", "modules"];
+
+pub(super) fn scripts(flake: &Path) -> Result<Vec<Script>, ProviderFailure> {
     let mut scripts = Vec::new();
-    for entry in WalkDir::new(modules).sort_by_file_name() {
-        let entry = entry.map_err(|error| ProviderFailure::of("read", modules)(error.into()))?;
+    let entries = SCANNED
+        .iter()
+        .flat_map(|dir| WalkDir::new(flake.join(dir)).sort_by_file_name());
+    for entry in entries {
+        let entry = entry.map_err(|error| ProviderFailure::of("read", flake)(error.into()))?;
         let path = entry.path();
         if !path.is_file() || path.extension().is_none_or(|extension| extension != "py") {
             continue;
         }
-        let relative = path.strip_prefix(modules).unwrap_or(path);
+        let relative = path.strip_prefix(flake).unwrap_or(path);
         scripts.push(Script {
             name: relative.display().to_string(),
             text: fs::read_to_string(path).map_err(ProviderFailure::of("read", path))?,

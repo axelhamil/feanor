@@ -1,10 +1,10 @@
-{ lib, ... }:
+{ lib }:
 
 let
   inherit (lib) mkOption types;
 in
 {
-  helpers.updateOptions = {
+  updateOptions = {
     flake = mkOption {
       type = types.nullOr types.str;
       default = null;

@@ -1,18 +1,18 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  config,
+  options,
+}:
 
 let
-  inherit (config.helpers) registryHost registryMachine;
+  inherit (import ../. { inherit lib; }) registryMachine;
+  inherit (import ./registry-host.nix { inherit lib options; }) registryHost;
 in
 {
-  helpers.appPart = name: part: {
-    key = "nixos-forge/apps/${name}/${part}";
-    _class = part;
-    imports = lib.optional (config.apps.${name}.${part} != null) config.apps.${name}.${part};
-  };
-
-  helpers.appMachine =
+  appMachine =
     name: hostFields: personApps:
-    (registryMachine (registryHost name [
+    (registryMachine inputs (registryHost name [
       {
         users.${lib.head (lib.attrNames config.users)}.apps = personApps;
         module = {

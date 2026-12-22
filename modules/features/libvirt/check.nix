@@ -1,7 +1,10 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../lib/testing { inherit lib config; }) featureCheck;
+in
 {
-  perSystem = config.helpers.featureCheck "libvirt" {
+  perSystem = featureCheck "libvirt" {
     machine =
       { pkgs, ... }:
       {

@@ -47,26 +47,30 @@ let
       )
     );
 
-  checkFolder =
-    folder:
+  indexed =
+    listed: folder:
     let
       index = "${folder}/default.nix";
-      folders = foldersIn folder;
-      neighbours = lib.remove index (filesIn folder);
       own =
         if lib.elem index (filesIn folder) then
-          importedBy index (neighbours ++ folders)
+          importedBy index (listed folder)
         else
           { "${folder} has no default.nix, so nothing imports what it holds" = false; };
     in
-    lib.mergeAttrsList ([ own ] ++ map checkFolder folders);
+    lib.mergeAttrsList ([ own ] ++ map (indexed listed) (foldersIn folder));
+
+  neighboursIn = folder: lib.remove "${folder}/default.nix" (filesIn folder);
 
   layers = foldersIn "modules";
+  checkLayer = indexed (folder: neighboursIn folder ++ foldersIn folder);
+  checkKit = indexed neighboursIn;
 in
 {
   evalChecks.imports = {
-    text = "every file under modules/ is imported by its folder\n";
+    text = "every file under lib/ and modules/ is imported by its folder\n";
     expect =
-      importedBy "flake.nix" (filesIn "modules" ++ layers) // lib.mergeAttrsList (map checkFolder layers);
+      importedBy "flake.nix" (filesIn "modules" ++ layers)
+      // lib.mergeAttrsList (map checkLayer layers)
+      // checkKit "lib";
   };
 }

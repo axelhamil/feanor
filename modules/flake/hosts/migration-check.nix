@@ -1,7 +1,12 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  config,
+  ...
+}:
 
 let
-  inherit (config.helpers)
+  inherit (import ../../../lib/testing { inherit lib inputs config; })
     testRevision
     baseFlake
     diskTest

@@ -1,7 +1,13 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  config,
+  ...
+}:
 
 let
-  inherit (config.helpers) hostsOn testRevision baseFlake;
+  inherit (import ../../../lib/testing { inherit lib inputs; }) testRevision baseFlake;
+  inherit (import ./_queries.nix { inherit lib config; }) hostsOn;
 
   system = "x86_64-linux";
   rounds = 5;

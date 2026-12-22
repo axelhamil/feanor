@@ -7,6 +7,11 @@
 
       services.scx-loader = {
         enable = true;
+        package = lib.mkDefault (
+          pkgs.scx-loader.overrideAttrs (previous: {
+            patches = (previous.patches or [ ]) ++ [ ./scx-loader-listen-first.patch ];
+          })
+        );
         config.default_sched = lib.mkDefault "scx_lavd";
       };
 

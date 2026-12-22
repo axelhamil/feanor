@@ -17,7 +17,7 @@ A profile brings only what its role needs: firmware, audio and Bluetooth are har
 
 ### `desktop`
 
-For a machine you sit at. NetworkManager, with its connections kept in `/persist`; the latest kernel (a `mkDefault`); the `scx_lavd` scheduler; power-profiles-daemon; systemd-oomd on the root and user slices, with `nix-daemon` spared; `/tmp` on tmpfs; zram swap.
+For a machine you sit at. NetworkManager, with its connections kept in `/persist`; the latest kernel (a `mkDefault`); the `scx_lavd` scheduler, started by an `scx-loader` patched against a hang at boot (it called itself on D-Bus before it was listening); power-profiles-daemon; systemd-oomd on the root and user slices, with `nix-daemon` spared; `/tmp` on tmpfs; zram swap.
 
 ### `laptop`
 

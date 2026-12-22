@@ -1,0 +1,24 @@
+--- a/crates/scx_loader/src/main.rs
++++ b/crates/scx_loader/src/main.rs
+@@ -462,17 +462,15 @@
+     .context("Error setting Ctrl-C handler")?;
+ 
+     // register dbus interface
+-    let connection = Connection::system().await?;
+-    connection
+-        .object_server()
+-        .at(
++    let connection = zbus::connection::Builder::system()
++        .serve_at(
+             "/org/scx/Loader",
+             ScxLoader::new(config.clone(), channel.clone()),
+         )
++        .name("org.scx.Loader")
++        .build()
+         .await?;
+ 
+-    connection.request_name("org.scx.Loader").await?;
+-
+     // if user set default scheduler, then start it
+     if let Some(default_sched) = &config.default_sched {
+         log::info!("Starting default scheduler: {default_sched:?}");

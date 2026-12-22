@@ -3,10 +3,9 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use forge_kit::os::mount::ReadOnlyMount;
 use forge_kit::{
-    Accounts, Answer, Clock, Commands, Directory, Files, Invocation, Mounts, Owner, RunError,
-    Sizes, Storage,
+    Accounts, Answer, Clock, Commands, Directory, Files, Invocation, Mounts, Owner, ReadOnlyMount,
+    RunError, Sizes, Storage,
 };
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -327,6 +326,11 @@ impl Storage for FakeMachine {
 
     fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
         self.store(path, bytes, 0o644)
+    }
+
+    fn append(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        let held = self.content(path).unwrap_or_default();
+        self.write(path, &[held.as_slice(), bytes].concat())
     }
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {

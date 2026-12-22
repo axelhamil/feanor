@@ -3,6 +3,7 @@
 mod app;
 mod domain;
 mod error;
+mod infra;
 #[cfg(test)]
 mod patterns;
 mod settings;

@@ -2,11 +2,13 @@
 
 use std::collections::BTreeMap;
 use std::env;
+use std::ffi::OsString;
 use std::fs;
 use std::path::PathBuf;
 
 use forge_kit::is_executable;
 
+use crate::domain::name::is_valid_name;
 use crate::error::Error;
 
 pub const COMMANDS_PATH_VARIABLE: &str = "FORGE_COMMANDS_PATH";
@@ -19,10 +21,9 @@ pub struct Plugin {
 }
 
 #[must_use]
-pub fn search_dirs() -> Vec<PathBuf> {
-    [COMMANDS_PATH_VARIABLE, "PATH"]
-        .iter()
-        .filter_map(env::var_os)
+pub fn search_dirs(search_paths: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
+    search_paths
+        .into_iter()
         .flat_map(|value| env::split_paths(&value).collect::<Vec<_>>())
         .filter(|dir| !dir.as_os_str().is_empty())
         .collect()
@@ -40,15 +41,6 @@ pub fn find(name: &str, dirs: &[PathBuf]) -> Result<Plugin, Error> {
             path,
         })
         .ok_or_else(|| Error::Unknown(name.to_owned()))
-}
-
-fn is_valid_name(name: &str) -> bool {
-    let mut characters = name.chars();
-    characters
-        .next()
-        .is_some_and(|first| first.is_ascii_alphanumeric())
-        && characters
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
 }
 
 #[must_use]

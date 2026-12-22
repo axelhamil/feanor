@@ -1,5 +1,3 @@
-#![expect(clippy::disallowed_methods)]
-
 mod causes;
 mod inputs;
 mod markdown;
@@ -8,16 +6,14 @@ mod sections;
 mod truncate;
 mod view;
 
-use std::env;
 use std::ffi::OsString;
-use std::fs;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use forge_kit::{Coded, Exit};
 use serde_json::Value;
 
-use crate::model::{Status, env_json, json_or_none};
+use crate::model::{Status, json_or_none};
 use crate::results;
 use causes::Causes;
 pub use causes::CausesError;
@@ -83,41 +79,17 @@ impl Mode {
     }
 }
 
-fn text_env(name: &str) -> String {
-    env::var(name).unwrap_or_default()
-}
-
-fn results_dir() -> PathBuf {
-    let dir = text_env("RESULTS_DIR");
-    if dir.is_empty() {
-        return PathBuf::from("results");
-    }
-
-    PathBuf::from(dir)
-}
-
-fn markdown_files(dir: &Path, prefix: &str) -> String {
-    results::files_with(dir, "md")
-        .iter()
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with(prefix))
-        })
-        .filter_map(|file| fs::read(file).ok())
-        .fold(String::new(), |mut texts, bytes| {
-            texts.push_str(&String::from_utf8_lossy(&bytes));
-            texts.push('\n');
-            texts
-        })
-}
-
-fn closures(dir: &Path) -> String {
-    markdown_files(dir, "closure-")
-}
-
-fn derivations(dir: &Path) -> String {
-    markdown_files(dir, "drv-")
+#[derive(Debug, Default)]
+pub struct Environment {
+    pub results_dir: PathBuf,
+    pub planned: Option<String>,
+    pub skipped: Option<String>,
+    pub host_checks: Option<String>,
+    pub descriptions: Option<String>,
+    pub cache_outcome: String,
+    pub lint_result: String,
+    pub plan_result: String,
+    pub run_url: Option<String>,
 }
 
 fn lint(result: &str) -> Status {
@@ -130,36 +102,47 @@ fn lint(result: &str) -> Status {
 }
 
 impl Inputs {
-    fn from_env(dir: &Path) -> Self {
-        let base_boot = fs::read_to_string(dir.join("base/boot-time.json")).ok();
+    fn of(environment: &Environment) -> Self {
+        let dir = environment.results_dir.as_path();
+        let base_boot = results::text(&dir.join("base/boot-time.json"));
         Self {
-            planned: env_json::<Vec<Value>>("PLANNED").map(readable),
-            skipped: env_json("SKIPPED").map(readable).unwrap_or_default(),
-            hosts: env_json("HOST_CHECKS").unwrap_or_default(),
-            descriptions: env_json("DESCRIPTIONS").unwrap_or_default(),
+            planned: json_or_none::<Vec<Value>>(environment.planned.as_deref()).map(readable),
+            skipped: json_or_none(environment.skipped.as_deref())
+                .map(readable)
+                .unwrap_or_default(),
+            hosts: json_or_none(environment.host_checks.as_deref()).unwrap_or_default(),
+            descriptions: json_or_none(environment.descriptions.as_deref()).unwrap_or_default(),
             base_boot: json_or_none(base_boot.as_deref())
                 .as_ref()
                 .map(boots_of)
                 .unwrap_or_default(),
             results: results::load(dir).values,
             perf: results::perf(dir),
-            cache_unreachable: text_env("CACHE_OUTCOME") == "failure",
-            lint: lint(&text_env("LINT_RESULT")),
-            plan_failed: text_env("PLAN_RESULT") == "failure",
-            run: Some(text_env("RUN_URL")).filter(|run| !run.is_empty()),
+            cache_unreachable: environment.cache_outcome == "failure",
+            lint: lint(&environment.lint_result),
+            plan_failed: environment.plan_result == "failure",
+            run: environment.run_url.clone(),
         }
     }
 }
 
-pub fn run(args: &[OsString], out: &mut dyn Write) -> Result<Exit, Error> {
+pub fn run(
+    args: &[OsString],
+    environment: &Environment,
+    out: &mut dyn Write,
+) -> Result<Exit, Error> {
     let mode = Mode::parse(args).ok_or(Error::Usage)?;
     let causes = Causes::embedded()?;
-    let dir = results_dir();
-    let inputs = Inputs::from_env(&dir);
+    let dir = environment.results_dir.as_path();
+    let inputs = Inputs::of(environment);
 
     let mut report = String::new();
     sections::render(&View::build(&inputs, &causes), &mut report);
-    sections::changes::render(&derivations(&dir), &closures(&dir), &mut report);
+    sections::changes::render(
+        &results::markdown(dir, "drv-"),
+        &results::markdown(dir, "closure-"),
+        &mut report,
+    );
 
     let footer = mode.footer(inputs.run.as_deref().unwrap_or_default());
     let report = truncate::truncate(&report, mode.limit(), &footer);

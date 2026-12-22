@@ -1,17 +1,13 @@
-#![expect(clippy::disallowed_methods)]
-
 use std::io::{self, Write};
-use std::process::Command;
 use std::time::Duration;
 
-use forge_contracts::plugin::{CONTRACT, Description};
-use forge_kit::process;
+use forge_contracts::plugin::Description;
 
-use crate::app::find::Plugin;
 use crate::domain::describe::parse_description;
 use crate::error::Error;
+use crate::infra::ask::ask;
+use crate::infra::find::Plugin;
 
-pub const CONTRACT_VARIABLE: &str = "FORGE_CONTRACT";
 pub const DESCRIBE_FLAG: &str = "--forge-describe";
 pub const DESCRIBE_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -20,13 +16,7 @@ pub fn describe(plugin: &Plugin, timeout: Duration) -> Result<Description, Error
         path: plugin.path.clone(),
         source,
     };
-    let captured = process::run_within(
-        Command::new(&plugin.path)
-            .arg(DESCRIBE_FLAG)
-            .env(CONTRACT_VARIABLE, CONTRACT.to_string()),
-        timeout,
-    )
-    .map_err(spawn_error)?;
+    let captured = ask(plugin, DESCRIBE_FLAG, &[], timeout).map_err(spawn_error)?;
 
     let Some(captured) = captured else {
         return Err(Error::DescribeTimedOut {
@@ -55,7 +45,7 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
-    use crate::app::find::tests::command;
+    use crate::infra::find::tests::command;
 
     #[test]
     fn a_describe_that_never_answers_is_stopped() {

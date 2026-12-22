@@ -37,8 +37,8 @@ pub fn read_file(
 
 pub fn ask_twice(session: &mut Session, prompt: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
     loop {
-        let mut first = session.secret(prompt)?;
-        let second = session.secret("Same again")?;
+        let mut first = session.ports.terminal.secret(prompt)?;
+        let second = session.ports.terminal.secret("Same again")?;
         if first.is_empty() {
             session.print("It cannot be empty.\n");
         } else if first != second {

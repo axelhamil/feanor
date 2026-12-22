@@ -13,10 +13,10 @@ use std::path::{Path, PathBuf};
 
 use forge_contracts::plugin::DoctorLine;
 use forge_doctor::{
-    self as doctor, Config, DoctorHost, ForkDoctors, ForkReport, Mount, Options, Space, System,
-    Totals,
+    self as doctor, Config, DoctorHost, ForkDoctors, ForkReport, HostProbe, Mount, Options, Space,
+    System, Totals, Walk,
 };
-use forge_kit::{Answer, Commands, Invocation, Output, Owner, RunError, load_settings};
+use forge_kit::{Answer, Commands, Invocation, Machine, Output, Owner, RunError, load_settings};
 use forge_testkit::FakeMachine;
 use insta::assert_snapshot;
 use jiff::Timestamp;
@@ -57,7 +57,7 @@ impl Default for Fake {
 }
 
 fn load(path: &Path) -> Result<Config, doctor::Error> {
-    Ok(load_settings(Some(path))?)
+    Ok(load_settings(&Machine::new(None), Some(path))?)
 }
 
 fn now() -> Timestamp {
@@ -208,6 +208,10 @@ impl DoctorHost for Fake {
         self.mounts
             .clone()
             .ok_or_else(|| io::Error::from(io::ErrorKind::PermissionDenied))
+    }
+
+    fn lost_files(&self, walk: &Walk) -> Vec<PathBuf> {
+        HostProbe { sudo_user: None }.lost_files(walk)
     }
 }
 

@@ -6,7 +6,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use super::Machine;
-use crate::os::executable::is_executable;
+use super::executable::is_executable;
 use crate::ports::accounts::{Accounts, Owner};
 use crate::ports::files::Files;
 

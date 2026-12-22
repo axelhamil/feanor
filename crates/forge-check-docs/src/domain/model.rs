@@ -23,6 +23,7 @@ pub(crate) struct Tree {
     pub(crate) root: PathBuf,
     pub(crate) readme: Option<Page>,
     pub(crate) docs: Vec<Page>,
+    pub(crate) modules: BTreeMap<&'static str, Vec<String>>,
 }
 
 impl Tree {

@@ -1,5 +1,6 @@
 #![expect(clippy::disallowed_methods)]
 
+pub mod privilege;
 pub mod run_error;
 
 use std::io::{self, Read, Write};

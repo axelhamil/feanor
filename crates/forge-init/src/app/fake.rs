@@ -5,8 +5,7 @@ use forge_kit::interrupt::Flag;
 use forge_kit::{Answer, Invocation, Storage, report};
 use forge_testkit::{Expect, FakeMachine, Typed};
 
-use crate::app::ports::Ports;
-use crate::app::run::Environment;
+use crate::app::ports::{Environment, Ports};
 use crate::app::steps;
 use crate::domain::options::{Parsed, parse};
 
@@ -116,7 +115,7 @@ pub fn run_init_into(
     let Ok(Parsed::Run(flags)) = parse(&args) else {
         panic!("the arguments were refused");
     };
-    let mut err = Vec::new();
+    terminal.interrupt = flag.clone();
     let enter = |_: &Path| Ok(PathBuf::from(ROOT));
     let done = {
         let mut ports = Ports {
@@ -124,20 +123,19 @@ pub fn run_init_into(
             files: machine,
             storage: machine,
             terminal,
-            interrupt: flag,
             enter: &enter,
             out,
-            err: &mut err,
         };
         steps::init(&flags, env, &mut ports)
     };
+    let mut reported = Vec::new();
     let code = done
-        .unwrap_or_else(|error| report("forge init", &error, &mut err))
+        .unwrap_or_else(|error| report("forge init", &error, &mut reported))
         .code();
     Outcome {
         code,
         out: String::new(),
-        err: String::from_utf8_lossy(&err).into_owned(),
+        err: format!("{}{}", terminal.said, String::from_utf8_lossy(&reported)),
         prompts: terminal.prompts.clone(),
     }
 }

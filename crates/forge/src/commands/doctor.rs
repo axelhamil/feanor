@@ -39,9 +39,8 @@ pub fn doctor_command(dirs: &[PathBuf], all: bool, history: bool) -> ExitCode {
 fn run(dirs: &[PathBuf], all: bool, history: bool) -> Result<Exit, Error> {
     let path = env::var_os(doctor::CONFIG_VARIABLE)
         .map_or_else(|| PathBuf::from(doctor::CONFIG_FILE), PathBuf::from);
-    let config: Config = load_settings(Some(&path))?;
-
     let machine = Machine::new(None);
+    let config: Config = load_settings(&machine, Some(&path))?;
     let forks = PluginDoctors(DoctorForks {
         dirs: dirs.to_vec(),
         builtins: builtins(),
@@ -50,7 +49,9 @@ fn run(dirs: &[PathBuf], all: bool, history: bool) -> Result<Exit, Error> {
     let system = System {
         commands: &machine,
         files: &machine,
-        host: &HostProbe,
+        host: &HostProbe {
+            sudo_user: env::var("SUDO_USER").ok().filter(|user| !user.is_empty()),
+        },
         clock: &machine,
         root: PathBuf::from("/"),
         forks: &forks,

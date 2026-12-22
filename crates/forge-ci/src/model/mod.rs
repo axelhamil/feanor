@@ -1,6 +1,5 @@
 mod badge;
 mod check_key;
-mod env;
 mod event;
 mod flaky;
 mod json;
@@ -12,7 +11,6 @@ mod verdict;
 
 pub use badge::Badge;
 pub use check_key::CheckKey;
-pub use env::env_json;
 pub use event::Event;
 pub use flaky::{FlakyHistory, FlakyRecord, FlakyRun};
 pub use json::json_or_none;

@@ -4,7 +4,7 @@ mod error;
 mod infra;
 mod settings;
 
-pub use app::ports::{DoctorHost, ForkDoctors, ForkReport, System};
+pub use app::ports::{DoctorHost, ForkDoctors, ForkReport, System, Walk};
 pub use app::run::{Options, history, run};
 pub use domain::mountinfo::Mount;
 pub use domain::report::Totals;

@@ -1,16 +1,18 @@
 #![expect(clippy::disallowed_methods)]
 
-use std::env;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use forge_kit::Space;
 
-use crate::app::ports::DoctorHost;
+use crate::app::ports::{DoctorHost, Walk};
 use crate::domain::mountinfo::{self, Mount};
+use crate::infra::lost_files;
 
-pub struct HostProbe;
+pub struct HostProbe {
+    pub sudo_user: Option<String>,
+}
 
 impl DoctorHost for HostProbe {
     fn uid(&self) -> u32 {
@@ -18,7 +20,7 @@ impl DoctorHost for HostProbe {
     }
 
     fn sudo_user(&self) -> Option<String> {
-        env::var("SUDO_USER").ok().filter(|user| !user.is_empty())
+        self.sudo_user.clone()
     }
 
     fn space(&self, path: &Path) -> io::Result<Space> {
@@ -27,5 +29,9 @@ impl DoctorHost for HostProbe {
 
     fn mounts(&self) -> io::Result<Vec<Mount>> {
         fs::read_to_string("/proc/self/mountinfo").map(|text| mountinfo::parse(&text))
+    }
+
+    fn lost_files(&self, walk: &Walk) -> Vec<PathBuf> {
+        lost_files::lost_files(walk)
     }
 }

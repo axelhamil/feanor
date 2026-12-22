@@ -1,11 +1,11 @@
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use forge_kit::interrupt::{Flag, Interrupted};
+use forge_kit::interrupt::Interrupted;
 use forge_kit::os::partitions::{self, Partition};
 use forge_kit::{
-    Answer, Coded, Commands, Exit, Files, Invocation, Mounts, ProviderFailure, Sizes, Storage,
+    Answer, Coded, Commands, Exit, Files, Interactive, Invocation, Mounts, ProviderFailure, Sizes,
+    Storage,
 };
 
 use crate::domain::esp::{BOOT_MANAGER, GENERATIONS, MIB};
@@ -24,17 +24,16 @@ pub struct Ports<'a> {
     pub storage: &'a dyn Storage,
     pub mounts: &'a dyn Mounts,
     pub sizes: &'a dyn Sizes,
-    pub interrupt: &'a Flag,
-    pub out: &'a mut dyn Write,
+    pub terminal: &'a mut dyn Interactive,
 }
 
 impl Ports<'_> {
     fn say(&mut self, text: &str) {
-        let _ = writeln!(self.out, "{text}");
+        self.terminal.say(text);
     }
 
     fn checkpoint(&self) -> Result<(), Interrupted> {
-        self.interrupt.checkpoint()
+        self.terminal.checkpoint()
     }
 }
 
@@ -44,6 +43,7 @@ pub struct Labels {
 }
 
 impl Labels {
+    #[must_use]
     pub fn of(settings: &BesideWindowsSettings) -> Self {
         let last = |path: &Path| {
             path.file_name()
@@ -68,7 +68,7 @@ pub fn install(
         return Ok(interrupted.exit());
     }
     if installed.is_err() {
-        let _ = writeln!(ports.out);
+        ports.say("");
     }
     installed
 }
@@ -428,7 +428,7 @@ mod tests {
 
     use forge_kit::interrupt::Flag;
     use forge_kit::{Answer, Output, report};
-    use forge_testkit::FakeMachine;
+    use forge_testkit::{FakeMachine, Typed};
 
     use super::*;
 
@@ -551,19 +551,19 @@ mod tests {
     }
 
     fn installed_until(windows: &FakeMachine, disk: &str, interrupt: &Flag) -> (u8, String) {
-        let mut out = Vec::new();
+        let mut terminal = Typed::new(&[]).stopped_by(interrupt);
         let mut ports = Ports {
             commands: windows,
             files: windows,
             storage: windows,
             mounts: windows,
             sizes: windows,
-            interrupt,
-            out: &mut out,
+            terminal: &mut terminal,
         };
         let done = install(&settings(), disk, "/nix/store/system", &mut ports);
+        let mut reported = Vec::new();
         let code = done
-            .unwrap_or_else(|error| report("forge dual-boot", &error, &mut out))
+            .unwrap_or_else(|error| report("forge dual-boot", &error, &mut reported))
             .code();
         for invocation in windows.calls.borrow().iter() {
             if invocation.program == "/nix/store/disko" {
@@ -573,7 +573,7 @@ mod tests {
                 assert_eq!(invocation.timeout, Some(Duration::from_secs(150)));
             }
         }
-        (code, String::from_utf8(out).unwrap())
+        (code, terminal.said + &String::from_utf8(reported).unwrap())
     }
 
     fn refused(windows: &FakeMachine) -> String {

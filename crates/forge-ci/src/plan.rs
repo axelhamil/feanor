@@ -1,14 +1,10 @@
-#![expect(clippy::disallowed_methods)]
-
 use std::collections::BTreeMap;
-use std::env;
 use std::ffi::OsString;
 use std::fmt::Write as _;
-use std::fs::OpenOptions;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use forge_kit::{Coded, Commands, Exit, Machine, ProviderFailure};
+use forge_kit::{Coded, Commands, Exit, Machine, ProviderFailure, Storage};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -118,22 +114,24 @@ struct Plan {
     closures: Vec<ClosureJob>,
 }
 
-pub fn run(args: &[OsString], machine: &Machine, out: &mut dyn Write) -> Result<Exit, Error> {
+pub fn run(
+    args: &[OsString],
+    summary: Option<&Path>,
+    machine: &Machine,
+    out: &mut dyn Write,
+) -> Result<Exit, Error> {
     let event = args
         .first()
         .and_then(|event| event.to_str())
         .map(Event::named)
         .ok_or(Error::Usage)?;
-    let summary = env::var_os("GITHUB_STEP_SUMMARY")
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from);
-
-    print_plan(machine, event, summary.as_deref(), out)?;
+    print_plan(machine, machine, event, summary, out)?;
     Ok(Exit::Success)
 }
 
 fn print_plan(
     commands: &dyn Commands,
+    storage: &dyn Storage,
     event: Event,
     summary: Option<&Path>,
     out: &mut dyn Write,
@@ -149,13 +147,15 @@ fn print_plan(
     let plan = plan(event, &matrix, closures, &kernels, &evaluated)?;
 
     if let Some(path) = summary {
-        append(path, &summary_of(&plan)).map_err(|source| {
-            Error::Summary(ProviderFailure {
-                action: "write the summary to",
-                path: path.to_path_buf(),
-                source,
-            })
-        })?;
+        storage
+            .append(path, summary_of(&plan).as_bytes())
+            .map_err(|source| {
+                Error::Summary(ProviderFailure {
+                    action: "write the summary to",
+                    path: path.to_path_buf(),
+                    source,
+                })
+            })?;
     }
 
     let lines = [
@@ -175,14 +175,6 @@ fn print_plan(
 
 fn json(value: &impl Serialize) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "null".to_owned())
-}
-
-fn append(path: &Path, text: &str) -> io::Result<()> {
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)?
-        .write_all(text.as_bytes())
 }
 
 fn compiles_a_kernel(evaluated: &Evaluated, kernels: &Kernels) -> bool {

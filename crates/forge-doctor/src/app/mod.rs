@@ -2,7 +2,6 @@ pub(crate) mod boot;
 pub(crate) mod boot_setup;
 pub(crate) mod forks;
 pub(crate) mod impermanence;
-pub(crate) mod lost_files;
 pub(crate) mod luks;
 pub(crate) mod ports;
 pub(crate) mod run;

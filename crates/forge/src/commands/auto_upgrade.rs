@@ -16,9 +16,8 @@ pub fn auto_upgrade_command() -> ExitCode {
 
 fn run() -> Result<Exit, Error> {
     let path = env::var_os(auto_upgrade::CONFIG_VARIABLE).map(PathBuf::from);
-    let config: auto_upgrade::Config = load_settings(path.as_deref())?;
-
     let machine = Machine::new(None);
+    let config: auto_upgrade::Config = load_settings(&machine, path.as_deref())?;
     let ports = Ports {
         commands: &machine,
         streams: &machine,

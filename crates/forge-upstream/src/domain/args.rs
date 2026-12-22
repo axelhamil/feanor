@@ -1,18 +1,6 @@
-#![expect(clippy::disallowed_methods, clippy::print_stdout)]
-
-use std::env;
 use std::ffi::OsString;
-use std::io;
 
-use forge_kit::{Console, Exit, Machine, find_in_path};
-
-use crate::app::ports::{Context, Ports};
-use crate::app::sync;
-use crate::error::Error;
-
-pub const SUBCOMMAND: &str = "upstream";
-
-const USAGE: &str = "Usage: forge upstream [--yes] [URL | OWNER/REPO]
+pub const USAGE: &str = "Usage: forge upstream [--yes] [URL | OWNER/REPO]
 
 Shows what the starter changed since the main branch of origin last merged it: the breaking
 changes first, then its CHANGELOG.md. Then offers to merge its latest release tag into a
@@ -63,34 +51,6 @@ pub fn parse(args: &[OsString]) -> Result<Parsed, ParseError> {
     }
     options.source = options.source.filter(|source| !source.is_empty());
     Ok(Parsed::Run(options))
-}
-
-pub fn run(args: &[OsString], machine: &Machine) -> Result<Exit, Error> {
-    let options = match parse(args)? {
-        Parsed::Run(options) => options,
-        Parsed::Help => {
-            print!("{USAGE}");
-            return Ok(Exit::Success);
-        }
-    };
-
-    let context = Context {
-        ci: env::var("GITHUB_ACTIONS").is_ok_and(|value| value == "true"),
-        gh: find_in_path("gh", &env::var("PATH").unwrap_or_default())
-            .map(|path| path.display().to_string()),
-    };
-    let mut terminal = Console::stdio(None);
-    let mut stdout = io::stdout();
-    let mut stderr = io::stderr();
-    let mut ports = Ports {
-        commands: machine,
-        storage: machine,
-        terminal: &mut terminal,
-        out: &mut stdout,
-        err: &mut stderr,
-    };
-    sync::sync(&options, &context, &mut ports)?;
-    Ok(Exit::Success)
 }
 
 #[cfg(test)]

@@ -9,6 +9,7 @@ use walkdir::WalkDir;
 use crate::app::check::PENDING_FILE;
 use crate::domain::model::{Page, Tree};
 use crate::domain::paths;
+use crate::domain::sections::KINDS;
 use crate::error::Error;
 
 pub(crate) fn read_pending(root: &Path) -> Result<BTreeSet<String>, Error> {
@@ -43,7 +44,17 @@ impl Tree {
             .map(|path| Page::load(&root, &path))
             .collect::<Result<_, _>>()?;
 
-        Ok(Self { root, readme, docs })
+        let modules = KINDS
+            .iter()
+            .map(|(_, dir)| (*dir, directories(&root.join(dir))))
+            .collect();
+
+        Ok(Self {
+            root,
+            readme,
+            docs,
+            modules,
+        })
     }
 }
 
@@ -84,4 +95,17 @@ fn markdown_files(root: &Path, dir: &str) -> Result<Vec<String>, Error> {
     }
     files.sort();
     Ok(files)
+}
+
+fn directories(parent: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(parent) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
 }

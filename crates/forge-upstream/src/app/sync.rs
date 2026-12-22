@@ -3,10 +3,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use forge_kit::git::remote::repository_of;
-use forge_kit::{Answer, Git, Invocation, PatternInvalid, RunError};
+use forge_kit::{Answer, Confirm, Git, Invocation, PatternInvalid, RunError};
 
 use crate::app::ports::{Context, Ports};
-use crate::app::run::Options;
+use crate::domain::args::Options;
 use crate::domain::notes::{
     breaking_lines, changelog_lines, latest_tag, merged_release, notes, pull_request_body,
     source_url, starter,
@@ -163,14 +163,13 @@ fn ready(git: &Git, release: &Release, yes: bool, ports: &mut Ports) -> Result<b
 }
 
 fn accepted(branch: &str, ports: &mut Ports) -> bool {
-    let _ = write!(ports.err, "Prepare branch {branch}? [y/N] ");
-    let _ = ports.err.flush();
-    let answer = ports.terminal.line("").unwrap_or_default();
-    is_yes(&answer)
-}
-
-fn is_yes(answer: &str) -> bool {
-    answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes")
+    ports
+        .terminal
+        .print(&format!("Prepare branch {branch}? [y/N] "));
+    ports
+        .terminal
+        .confirm("", Confirm::YesWord)
+        .unwrap_or(false)
 }
 
 fn prepare(
@@ -388,19 +387,4 @@ fn network(git: &Git, args: &[&str]) -> Result<Answer, RunError> {
 
 fn say(out: &mut dyn io::Write, text: &str) {
     let _ = writeln!(out, "{text}");
-}
-
-#[cfg(test)]
-mod tests {
-    use super::is_yes;
-
-    #[test]
-    fn only_y_or_yes_in_any_case_accepts() {
-        for answer in ["y", "Y", "yes", "YES", "yEs"] {
-            assert!(is_yes(answer), "{answer}");
-        }
-        for answer in ["", "n", "no", "ye", "yess", "yes please"] {
-            assert!(!is_yes(answer), "{answer}");
-        }
-    }
 }

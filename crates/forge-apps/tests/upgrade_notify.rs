@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::fs;
 
 use forge_apps::upgrade_notify::{self, Paths};
-use forge_kit::{Answer, Commands, Invocation, RunError};
+use forge_kit::{Answer, Commands, Invocation, Machine, RunError};
 use tempfile::TempDir;
 
 struct Desktop {
@@ -56,7 +56,7 @@ impl Session {
 
     fn run(&self, desktop: &Desktop) -> (u8, String) {
         let mut err = Vec::new();
-        let code = upgrade_notify::run(desktop, &self.paths, &mut err);
+        let code = upgrade_notify::run(desktop, &Machine::new(None), &self.paths, &mut err);
         (code, String::from_utf8(err).unwrap())
     }
 
@@ -135,7 +135,7 @@ fn a_missing_state_file_notifies_nothing_and_writes_nothing() {
     let desktop = desktop("a");
     let mut err = Vec::new();
 
-    let code = upgrade_notify::run(&desktop, &paths, &mut err);
+    let code = upgrade_notify::run(&desktop, &Machine::new(None), &paths, &mut err);
 
     assert_eq!((code, String::from_utf8(err).unwrap()), (0, String::new()));
     assert!(desktop.notifications.borrow().is_empty());

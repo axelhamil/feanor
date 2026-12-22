@@ -5,8 +5,8 @@ use std::process::{Command, ExitStatus};
 use std::time::Duration;
 
 use super::Machine;
+use super::executable::find_in_path;
 use crate::invocation::{Invocation, Output};
-use crate::os::executable::find_in_path;
 use crate::ports::commands::{Answer, Commands};
 use crate::process::run_error::RunError;
 use crate::process::{self, Limits, OUTPUT_LIMIT, Stderr, Stopping};

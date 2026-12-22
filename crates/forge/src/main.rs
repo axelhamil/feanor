@@ -146,7 +146,11 @@ enum Enrollment {
 }
 
 fn main() -> ExitCode {
-    let dirs = plugins::search_dirs();
+    let dirs = plugins::search_dirs(
+        [plugins::COMMANDS_PATH_VARIABLE, "PATH"]
+            .iter()
+            .filter_map(env::var_os),
+    );
     let mut command = Cli::command();
     if wants_overview() {
         command = command.after_help(plugins::overview(&dirs, &builtins()));
@@ -163,12 +167,16 @@ fn main() -> ExitCode {
         Command::AutoUpgrade => auto_upgrade_command(),
         Command::Update { .. } => update_command(&update::arguments(env::args_os())),
         Command::Enroll { method } => enroll_command(&method),
-        Command::Install { .. } => install_command(),
-        Command::DualBoot { .. } => dual_boot_command(),
-        Command::Upstream { .. } => upstream_command(),
-        Command::Init { .. } => init_command(),
+        Command::Install { .. } => install_command(&raw_arguments()),
+        Command::DualBoot { .. } => dual_boot_command(&raw_arguments()),
+        Command::Upstream { .. } => upstream_command(&raw_arguments()),
+        Command::Init { .. } => init_command(&raw_arguments()),
         Command::External(args) => external_command(&dirs, &args),
     }
+}
+
+fn raw_arguments() -> Vec<OsString> {
+    env::args_os().skip(2).collect()
 }
 
 fn builtins() -> Vec<String> {

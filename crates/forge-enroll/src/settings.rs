@@ -22,7 +22,7 @@ impl Settings for Config {
 mod tests {
     use std::fs;
 
-    use forge_kit::{ConfigError, load_settings};
+    use forge_kit::{ConfigError, Machine, load_settings};
 
     use super::*;
 
@@ -36,7 +36,7 @@ mod tests {
         )
         .unwrap();
 
-        let error = load_settings::<Config>(Some(&path)).unwrap_err();
+        let error = load_settings::<Config>(&Machine::new(None), Some(&path)).unwrap_err();
 
         assert!(matches!(error, ConfigError::Invalid { .. }));
     }

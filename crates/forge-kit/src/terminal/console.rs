@@ -7,8 +7,8 @@ use rustix::io::Errno;
 use rustix::termios::{LocalModes, OptionalActions, Termios, isatty, tcgetattr, tcsetattr};
 use zeroize::{Zeroize, Zeroizing};
 
-use crate::interrupt::Flag;
-use crate::ports::terminal::Terminal;
+use crate::interrupt::{Flag, Interrupted};
+use crate::ports::interactive::{InteractError, Interactive};
 
 pub struct Console<I, O> {
     input: I,
@@ -33,14 +33,47 @@ impl<I: AsFd, O: Write> Console<I, O> {
     }
 }
 
-impl<I: AsFd, O: Write> Terminal for Console<I, O> {
-    fn line(&mut self, prompt: &str) -> io::Result<String> {
+impl<I: AsFd, O: Write> Interactive for Console<I, O> {
+    fn print(&mut self, text: &str) {
+        let _ = write!(self.output, "{text}").and_then(|()| self.output.flush());
+    }
+
+    fn line(&mut self, prompt: &str) -> Result<String, InteractError> {
+        let answer = self.ask_line(prompt);
+        self.checkpoint()?;
+        answer
+    }
+
+    fn secret(&mut self, prompt: &str) -> Result<Zeroizing<String>, InteractError> {
+        let answer = self.ask_secret(prompt);
+        self.checkpoint()?;
+        answer
+    }
+
+    fn checkpoint(&self) -> Result<(), Interrupted> {
+        self.interrupt.as_ref().map_or(Ok(()), Flag::checkpoint)
+    }
+}
+
+const LINE_CAPACITY: usize = 256;
+
+const POLL_INTERVAL: Timespec = Timespec {
+    tv_sec: 0,
+    tv_nsec: 100_000_000,
+};
+
+impl<I: AsFd, O: Write> Console<I, O> {
+    fn is_interactive(&self) -> bool {
+        isatty(self.input.as_fd())
+    }
+
+    fn ask_line(&mut self, prompt: &str) -> Result<String, InteractError> {
         self.ask(prompt)?;
         let mut line = self.read_line()?;
         Ok(mem::take(&mut *line))
     }
 
-    fn secret(&mut self, prompt: &str) -> io::Result<Zeroizing<String>> {
+    fn ask_secret(&mut self, prompt: &str) -> Result<Zeroizing<String>, InteractError> {
         self.ask(&format!("{prompt}: "))?;
         let answer = {
             let _echo_off = self
@@ -53,19 +86,6 @@ impl<I: AsFd, O: Write> Terminal for Console<I, O> {
         answer
     }
 
-    fn is_interactive(&self) -> bool {
-        isatty(self.input.as_fd())
-    }
-}
-
-const LINE_CAPACITY: usize = 256;
-
-const POLL_INTERVAL: Timespec = Timespec {
-    tv_sec: 0,
-    tv_nsec: 100_000_000,
-};
-
-impl<I: AsFd, O: Write> Console<I, O> {
     fn ask(&mut self, prompt: &str) -> io::Result<()> {
         if !self.is_interactive() {
             return Ok(());
@@ -74,17 +94,17 @@ impl<I: AsFd, O: Write> Console<I, O> {
         self.output.flush()
     }
 
-    fn read_line(&self) -> io::Result<Zeroizing<String>> {
+    fn read_line(&self) -> Result<Zeroizing<String>, InteractError> {
         let mut line = Zeroizing::new(Vec::with_capacity(LINE_CAPACITY));
         loop {
             self.wait_for_input()?;
             let mut byte = Zeroizing::new([0]);
             match rustix::io::read(self.input.as_fd(), &mut *byte) {
-                Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
+                Ok(0) => return Err(InteractError::Closed),
                 Ok(_) if *byte == *b"\n" => break,
                 Ok(_) => push_without_copy(&mut line, byte.as_slice()),
                 Err(Errno::INTR) => {}
-                Err(error) => return Err(error.into()),
+                Err(error) => return Err(io::Error::from(error).into()),
             }
         }
         let mut text = match String::from_utf8(mem::take(&mut *line)) {
@@ -92,7 +112,7 @@ impl<I: AsFd, O: Write> Console<I, O> {
             Err(error) => {
                 let utf8 = error.utf8_error();
                 error.into_bytes().zeroize();
-                return Err(io::Error::new(io::ErrorKind::InvalidData, utf8));
+                return Err(io::Error::new(io::ErrorKind::InvalidData, utf8).into());
             }
         };
         let (start, end) = trimmed_range(&text);
@@ -101,23 +121,18 @@ impl<I: AsFd, O: Write> Console<I, O> {
         Ok(text)
     }
 
-    fn wait_for_input(&self) -> io::Result<()> {
+    fn wait_for_input(&self) -> Result<(), InteractError> {
         let Some(interrupt) = &self.interrupt else {
             return Ok(());
         };
 
         loop {
-            if let Some(signal) = interrupt.raised() {
-                return Err(io::Error::new(
-                    io::ErrorKind::Interrupted,
-                    format!("stopped by signal {signal}"),
-                ));
-            }
+            interrupt.checkpoint()?;
             let mut fds = [PollFd::new(&self.input, PollFlags::IN)];
             match poll(&mut fds, Some(&POLL_INTERVAL)) {
                 Ok(0) | Err(Errno::INTR) => {}
                 Ok(_) => return Ok(()),
-                Err(error) => return Err(error.into()),
+                Err(error) => return Err(io::Error::from(error).into()),
             }
         }
     }
@@ -194,7 +209,7 @@ mod tests {
     fn a_secret_closed_before_the_newline_is_no_answer() {
         let error = console("hunter").secret("Disk passphrase").unwrap_err();
 
-        assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
+        assert!(matches!(error, InteractError::Closed), "{error}");
     }
 
     #[test]
@@ -212,7 +227,7 @@ mod tests {
 
         let error = console.line("Type /dev/vda: ").unwrap_err();
 
-        assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
+        assert!(matches!(error, InteractError::Closed), "{error}");
     }
 
     #[test]
@@ -222,6 +237,9 @@ mod tests {
 
         let error = console.line("Disk to install on, 1 to 2: ").unwrap_err();
 
-        assert_eq!(error.kind(), io::ErrorKind::Interrupted);
+        assert!(
+            matches!(error, InteractError::Interrupted(Interrupted(2))),
+            "{error}"
+        );
     }
 }

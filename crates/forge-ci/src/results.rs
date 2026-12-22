@@ -44,8 +44,7 @@ pub fn json_files(dir: &Path) -> Vec<PathBuf> {
     files_with(dir, "json")
 }
 
-#[must_use]
-pub fn files_with(dir: &Path, extension: &str) -> Vec<PathBuf> {
+fn files_with(dir: &Path, extension: &str) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -58,6 +57,28 @@ pub fn files_with(dir: &Path, extension: &str) -> Vec<PathBuf> {
         .collect();
     files.sort();
     files
+}
+
+#[must_use]
+pub fn markdown(dir: &Path, prefix: &str) -> String {
+    files_with(dir, "md")
+        .iter()
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with(prefix))
+        })
+        .filter_map(|file| fs::read(file).ok())
+        .fold(String::new(), |mut texts, bytes| {
+            texts.push_str(&String::from_utf8_lossy(&bytes));
+            texts.push('\n');
+            texts
+        })
+}
+
+#[must_use]
+pub fn text(file: &Path) -> Option<String> {
+    fs::read_to_string(file).ok()
 }
 
 #[must_use]

@@ -1,11 +1,9 @@
-use std::io;
 use std::path::Path;
 
-use forge_kit::PatternInvalid;
-use forge_kit::interrupt::{Interrupted, SIGINT};
+use forge_kit::interrupt::Interrupted;
+use forge_kit::{Confirm, InteractError, PatternInvalid};
 
-use crate::app::ports::Ports;
-use crate::app::run::Environment;
+use crate::app::ports::{Environment, Ports};
 use crate::domain::answers::{
     AnswerRejected, Answers, Check, EXAMPLE_PERSON, PROFILES, SYSTEMS, TEMPLATE, default_apps,
     default_features, default_hardware, detected_locale, detected_time_zone, list_block, words,
@@ -113,10 +111,11 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
             format!("{prompt} [{default}]: ")
         };
         loop {
-            let reply = self.line(&shown)?.ok_or_else(|| Error::NoAnswer {
-                prompt: prompt.to_owned(),
-                flag: flag.to_owned(),
-            })?;
+            let reply =
+                answered(self.ports.terminal.line(&shown))?.ok_or_else(|| Error::NoAnswer {
+                    prompt: prompt.to_owned(),
+                    flag: flag.to_owned(),
+                })?;
             let reply = if reply.is_empty() {
                 default.to_owned()
             } else {
@@ -133,16 +132,6 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
         }
     }
 
-    fn line(&mut self, prompt: &str) -> Result<Option<String>, Interrupted> {
-        let answer = self.ports.terminal.line(prompt);
-        self.ports.checkpoint()?;
-        match answer {
-            Ok(reply) => Ok(Some(reply)),
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => Err(Interrupted(SIGINT)),
-            Err(_) => Ok(None),
-        }
-    }
-
     fn ask_yes_no(&mut self, given: bool, prompt: &str) -> Result<bool, Interrupted> {
         if given {
             return Ok(true);
@@ -150,8 +139,11 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
         if self.yes {
             return Ok(false);
         }
-        let reply = self.line(&format!("{prompt} [y/N]: "))?;
-        Ok(reply.is_some_and(|reply| reply.starts_with(['y', 'Y'])))
+        let confirmed = self
+            .ports
+            .terminal
+            .confirm(&format!("{prompt} [y/N]: "), Confirm::LeadingY);
+        Ok(answered(confirmed)?.unwrap_or(false))
     }
 
     fn ask_email(&mut self, given: Option<&str>) -> Result<String, Error> {
@@ -332,12 +324,21 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
     }
 }
 
+fn answered<T>(answer: Result<T, InteractError>) -> Result<Option<T>, Interrupted> {
+    match answer {
+        Ok(reply) => Ok(Some(reply)),
+        Err(InteractError::Interrupted(interrupted)) => Err(interrupted),
+        Err(InteractError::Closed | InteractError::Io(_)) => Ok(None),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::io;
+
     use forge_kit::interrupt::Flag;
     use forge_testkit::Typed;
 
-    use super::*;
     use crate::app::fake::{environment, fork, run_init};
 
     #[test]

@@ -1,6 +1,6 @@
 use std::io;
 
-use forge_kit::{Commands, Storage, Terminal};
+use forge_kit::{Commands, Interactive, Storage};
 
 pub struct Context {
     pub ci: bool,
@@ -10,7 +10,6 @@ pub struct Context {
 pub struct Ports<'a> {
     pub commands: &'a dyn Commands,
     pub storage: &'a dyn Storage,
-    pub terminal: &'a mut dyn Terminal,
+    pub terminal: &'a mut dyn Interactive,
     pub out: &'a mut dyn io::Write,
-    pub err: &'a mut dyn io::Write,
 }

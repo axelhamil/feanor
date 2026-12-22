@@ -6,9 +6,10 @@ use std::process::Command;
 
 use forge_contracts::plugin::CONTRACT;
 
-use crate::app::describe::{CONTRACT_VARIABLE, DESCRIBE_TIMEOUT, describe};
-use crate::app::find::Plugin;
+use crate::app::describe::{DESCRIBE_TIMEOUT, describe};
 use crate::error::Error;
+use crate::infra::ask::CONTRACT_VARIABLE;
+use crate::infra::find::Plugin;
 
 #[must_use]
 pub fn exec(plugin: &Plugin, args: &[OsString]) -> Error {

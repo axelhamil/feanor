@@ -1,14 +1,10 @@
-#![expect(clippy::disallowed_methods)]
-
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use forge_contracts::auto_upgrade::{HISTORY_FILE, STATE_FILE, State};
+use forge_kit::Storage;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use rustix::fs::{FlockOperation, flock};
-use rustix::io::Errno;
 
 const LOCK_FILE: &str = "lock";
 
@@ -16,15 +12,14 @@ pub(crate) fn summary(state: &State) -> String {
     format!("{}: {}\n", state.outcome.as_str(), state.message)
 }
 
-pub(crate) fn record(state: &State, dir: &Path) -> io::Result<()> {
+pub(crate) fn record(storage: &dyn Storage, state: &State, dir: &Path) -> io::Result<()> {
     let fresh = dir.join(format!("{STATE_FILE}.new"));
-    fs::write(&fresh, state.json())?;
-    fs::rename(&fresh, dir.join(STATE_FILE))?;
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(dir.join(HISTORY_FILE))?
-        .write_all(state.history_row().line().as_bytes())
+    storage.write(&fresh, state.json().as_bytes())?;
+    storage.rename(&fresh, &dir.join(STATE_FILE))?;
+    storage.append(
+        &dir.join(HISTORY_FILE),
+        state.history_row().line().as_bytes(),
+    )
 }
 
 pub(crate) fn iso_time(now: Timestamp, zone: &TimeZone) -> String {
@@ -37,23 +32,12 @@ pub(crate) fn lock_path(dir: &Path) -> PathBuf {
     dir.join(LOCK_FILE)
 }
 
-pub(crate) fn lock(dir: &Path) -> io::Result<Option<File>> {
-    fs::create_dir_all(dir)?;
-    let file = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(lock_path(dir))?;
-    match flock(&file, FlockOperation::NonBlockingLockExclusive) {
-        Ok(()) => Ok(Some(file)),
-        Err(Errno::WOULDBLOCK) => Ok(None),
-        Err(error) => Err(error.into()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use forge_contracts::auto_upgrade::Outcome;
+    use forge_kit::Machine;
 
     use super::*;
 
@@ -76,8 +60,8 @@ mod tests {
     fn a_run_appends_one_history_row_and_replaces_the_state() {
         let dir = tempfile::tempdir().unwrap();
 
-        record(&state(), dir.path()).unwrap();
-        record(&state(), dir.path()).unwrap();
+        record(&Machine::new(None), &state(), dir.path()).unwrap();
+        record(&Machine::new(None), &state(), dir.path()).unwrap();
 
         insta::assert_snapshot!(fs::read_to_string(dir.path().join("history.tsv")).unwrap());
         assert!(!dir.path().join("state.json.new").exists());

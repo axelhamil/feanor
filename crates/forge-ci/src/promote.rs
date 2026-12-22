@@ -1,10 +1,7 @@
-#![expect(clippy::disallowed_methods)]
-
 mod decision;
 mod promoter;
 mod signing;
 
-use std::env;
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::Path;
@@ -13,7 +10,7 @@ use forge_kit::{Coded, Exit, Git, Machine};
 use serde::de::DeserializeOwned;
 
 use crate::badges_branch::GIT_TIMEOUT;
-use crate::model::{HostChecks, PlannedJob, SkippedJob, env_json, statuses};
+use crate::model::{HostChecks, PlannedJob, SkippedJob, json_or_none, statuses};
 use crate::results::check_results;
 use decision::{Decision, decide};
 use promoter::{Promoter, short};
@@ -43,6 +40,14 @@ impl Coded for Error {
     }
 }
 
+pub struct Environment {
+    pub host_checks: Option<String>,
+    pub planned: Option<String>,
+    pub skipped: Option<String>,
+    pub signing_key: Option<OsString>,
+    pub annotate: bool,
+}
+
 struct Inputs {
     hosts: HostChecks,
     planned: Vec<PlannedJob>,
@@ -50,11 +55,11 @@ struct Inputs {
 }
 
 impl Inputs {
-    fn from_env() -> Result<Self, Error> {
+    fn of(environment: &Environment) -> Result<Self, Error> {
         Ok(Self {
-            hosts: required("HOST_CHECKS")?,
-            planned: required("PLANNED")?,
-            skipped: required("SKIPPED")?,
+            hosts: required("HOST_CHECKS", environment.host_checks.as_deref())?,
+            planned: required("PLANNED", environment.planned.as_deref())?,
+            skipped: required("SKIPPED", environment.skipped.as_deref())?,
         })
     }
 
@@ -73,24 +78,13 @@ impl Inputs {
     }
 }
 
-fn required<T: DeserializeOwned>(name: &'static str) -> Result<T, Error> {
-    env_json(name).ok_or(Error::Environment(name))
-}
-
-fn is_set(name: &str) -> bool {
-    env::var_os(name).is_some_and(|value| !value.is_empty())
-}
-
-fn signing(machine: &Machine, git: &Git) -> Result<Option<Signing>, Error> {
-    env::var_os("DEPLOY_SIGNING_KEY")
-        .filter(|key| !key.is_empty())
-        .map(|key| Signing::new(machine, git, &key))
-        .transpose()
-        .map_err(Error::SigningKey)
+fn required<T: DeserializeOwned>(name: &'static str, text: Option<&str>) -> Result<T, Error> {
+    json_or_none(text).ok_or(Error::Environment(name))
 }
 
 pub fn run(
     args: &[OsString],
+    environment: &Environment,
     machine: &Machine,
     out: &mut dyn Write,
     err: &mut dyn Write,
@@ -108,7 +102,7 @@ pub fn run(
         return Ok(Exit::Child(resolved.exit_code()));
     }
 
-    let decisions = Inputs::from_env()?.decisions(Path::new(results), err);
+    let decisions = Inputs::of(environment)?.decisions(Path::new(results), err);
     let fetched = git
         .fetch(&["-q", "--prune", "origin", DEPLOY_REFS], GIT_TIMEOUT)
         .unwrap_or_default();
@@ -116,7 +110,12 @@ pub fn run(
         return Ok(Exit::Child(fetched.exit_code()));
     }
 
-    let signing = signing(machine, &git)?;
+    let signing = environment
+        .signing_key
+        .as_deref()
+        .map(|key| Signing::new(machine, &git, key))
+        .transpose()
+        .map_err(Error::SigningKey)?;
     if signing.is_none() {
         let _ = writeln!(out, "{UNSIGNED}");
     }
@@ -127,7 +126,7 @@ pub fn run(
         short: short(&git, &sha),
         sha,
         signing: signing.as_ref(),
-        annotate: is_set("GITHUB_ACTIONS"),
+        annotate: environment.annotate,
     };
     Ok(promote_all(&promoter, &decisions, out))
 }

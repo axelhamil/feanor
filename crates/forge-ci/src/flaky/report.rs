@@ -1,13 +1,9 @@
-#![expect(clippy::disallowed_methods)]
-
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::env;
 use std::ffi::OsString;
-use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use forge_kit::{Coded, Commands, Exit, Machine, ProviderFailure};
+use forge_kit::{Coded, Commands, Exit, Machine, ProviderFailure, Storage};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -220,40 +216,45 @@ fn load_results(dir: &Path) -> Result<Vec<RunResult>, Error> {
     Ok(loaded.values)
 }
 
-fn write_history(dir: &Path, history: &FlakyHistory) -> Result<(), ProviderFailure> {
+fn write_history(
+    storage: &dyn Storage,
+    dir: &Path,
+    history: &FlakyHistory,
+) -> Result<(), ProviderFailure> {
     let path = dir.join("flaky.json");
     let failed = |source| ProviderFailure {
         action: "write",
         path: path.clone(),
         source,
     };
-    fs::create_dir_all(dir).map_err(failed)?;
+    storage.create_dirs(dir).map_err(failed)?;
     let text = serde_json::to_string_pretty(history).map_err(|error| failed(error.into()))?;
-    fs::write(&path, text + "\n").map_err(failed)
+    storage
+        .write(&path, (text + "\n").as_bytes())
+        .map_err(failed)
+}
+
+#[derive(Debug, Default)]
+pub struct Environment {
+    pub matrix: Option<String>,
+    pub planned: Option<String>,
 }
 
 struct Request<'a> {
-    matrix: String,
-    planned: String,
+    matrix: &'a str,
+    planned: &'a str,
     results_dir: &'a Path,
     history_dir: &'a Path,
 }
 
 impl<'a> Request<'a> {
-    fn read(args: &'a [OsString]) -> Option<Self> {
+    fn of(args: &'a [OsString], environment: &'a Environment) -> Option<Self> {
         let [results_dir, history_dir] = args else {
             return None;
         };
-        let matrix = env::var("MATRIX")
-            .ok()
-            .filter(|matrix| !matrix.is_empty())?;
-        let planned = env::var("PLANNED")
-            .ok()
-            .filter(|planned| !planned.is_empty())
-            .unwrap_or_else(|| "[]".to_owned());
         Some(Self {
-            matrix,
-            planned,
+            matrix: environment.matrix.as_deref()?,
+            planned: environment.planned.as_deref().unwrap_or("[]"),
             results_dir: Path::new(results_dir),
             history_dir: Path::new(history_dir),
         })
@@ -262,18 +263,19 @@ impl<'a> Request<'a> {
 
 fn write_report(
     commands: &dyn Commands,
+    storage: &dyn Storage,
     request: &Request,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<bool, Error> {
-    let matrix: Vec<FlakyJob> = variable("MATRIX", &request.matrix)?;
-    let planned: Vec<Named> = variable("PLANNED", &request.planned)?;
+    let matrix: Vec<FlakyJob> = variable("MATRIX", request.matrix)?;
+    let planned: Vec<Named> = variable("PLANNED", request.planned)?;
     let results = load_results(request.results_dir)?;
     let old = flaky_history(commands, ".", err)?;
     let tree = tree(commands).unwrap_or_default();
 
     let report = Report::of(&rows(&matrix, &planned, &results, &old), &tree);
-    write_history(request.history_dir, &report.history)?;
+    write_history(storage, request.history_dir, &report.history)?;
     for line in &report.markdown {
         let _ = writeln!(out, "{line}");
     }
@@ -282,6 +284,7 @@ fn write_report(
 
 pub fn run(
     args: &[OsString],
+    environment: &Environment,
     machine: &Machine,
     out: &mut dyn Write,
     err: &mut dyn Write,
@@ -294,8 +297,8 @@ pub fn run(
         return Ok(Exit::Success);
     }
 
-    let request = Request::read(args).ok_or(Error::Usage)?;
-    if write_report(machine, &request, out, err)? {
+    let request = Request::of(args, environment).ok_or(Error::Usage)?;
+    if write_report(machine, machine, &request, out, err)? {
         return Ok(Exit::Success);
     }
     Ok(Exit::Failure)

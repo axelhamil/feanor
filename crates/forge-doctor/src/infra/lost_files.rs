@@ -1,25 +1,19 @@
 #![expect(clippy::disallowed_methods)]
 
-use std::collections::HashSet;
 use std::fs::{self, DirEntry, ReadDir};
 use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
+use crate::app::ports::Walk;
+
 const STORE_TARGETS: [&str; 2] = ["/etc/static/", "/nix/store/"];
 
-pub(super) struct Walk<'a> {
-    pub root: &'a Path,
-    pub pruned: &'a HashSet<PathBuf>,
-    pub owned: &'a HashSet<PathBuf>,
-    pub since_micros: i64,
+pub(super) fn lost_files(walk: &Walk) -> Vec<PathBuf> {
+    walk.lost_files_reading(|dir| fs::read_dir(dir))
 }
 
 impl Walk<'_> {
-    pub(super) fn lost_files(&self) -> Vec<PathBuf> {
-        self.lost_files_reading(|dir| fs::read_dir(dir))
-    }
-
     fn lost_files_reading(
         &self,
         mut read_dir: impl FnMut(&Path) -> io::Result<ReadDir>,
@@ -86,6 +80,8 @@ fn points_into_store(link: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
 
     #[test]

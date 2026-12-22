@@ -1,12 +1,12 @@
 use std::time::Duration;
 
 use forge_kit::interrupt::Interrupted;
-use forge_kit::{Coded, Commands, Exit, Invocation, ProviderFailure, Storage};
+use forge_kit::{Coded, Commands, Confirm, Exit, Invocation, ProviderFailure, Storage};
 use zeroize::Zeroizing;
 
 use crate::app::ports::{Ports, Session};
-use crate::app::run::Options;
 use crate::app::{disks, secrets};
+use crate::domain::args::Options;
 use crate::error::Error;
 use crate::settings::Config;
 
@@ -62,7 +62,7 @@ fn refuse_conflicts(config: &Config, options: &Options) -> Result<(), Error> {
 
 fn introduce(session: &mut Session, options: &Options) {
     let host = session.config.host_name.clone();
-    session.say(&format!("Install {host}"));
+    session.title(&format!("Install {host}"));
     if options.beside_windows {
         session.print(&format!("This installer keeps Windows and installs {host}, encrypted, in the free space of its disk.\n"));
     } else {
@@ -155,7 +155,7 @@ fn create_layout(session: &mut Session, beside_windows: bool, plan: &Plan) -> Re
     let config = session.config;
     let Plan { disk, target, .. } = plan;
     let layout = if beside_windows {
-        session.say(&format!(
+        session.title(&format!(
             "Creating the encrypted layout beside Windows on {disk}"
         ));
         Invocation::new(
@@ -168,14 +168,14 @@ fn create_layout(session: &mut Session, beside_windows: bool, plan: &Plan) -> Re
             ],
         )
     } else {
-        session.say(&format!("Erasing {disk} and creating the encrypted layout"));
+        session.title(&format!("Erasing {disk} and creating the encrypted layout"));
         Invocation::new(&config.disko, &["--yes-wipe-all-disks"])
     };
     session.succeed(&layout.attached())
 }
 
 fn record_hardware(session: &mut Session) -> Result<bool, Interrupted> {
-    session.say("Recording the hardware report in /persist/facter.json");
+    session.title("Recording the hardware report in /persist/facter.json");
     let report = session
         .run(&Invocation::new("nixos-facter", &["-o", "/mnt/persist/facter.json"]).attached())?;
     if !report.succeeded() {
@@ -186,7 +186,7 @@ fn record_hardware(session: &mut Session) -> Result<bool, Interrupted> {
 
 fn install_system(session: &mut Session) -> Result<(), Error> {
     let config = session.config;
-    session.say(&format!("Installing {}", config.host_name));
+    session.title(&format!("Installing {}", config.host_name));
     let nixos_install = Invocation::new(
         "nixos-install",
         &[
@@ -206,7 +206,7 @@ fn finish(
     report_saved: bool,
 ) -> Result<(), Error> {
     let host = session.config.host_name.clone();
-    session.say(&format!("{host} is installed on {disk}."));
+    session.title(&format!("{host} is installed on {disk}."));
     if report_saved {
         session.print("Its hardware report is in /persist/facter.json: copy it next to the host file, git add it and add facter = ./facter.json; to the host.\n");
     }
@@ -215,8 +215,11 @@ fn finish(
     }
 
     if !options.yes {
-        let answer = session.line("Remove the installer medium, then reboot now? [Y/n] ")?;
-        if answer.starts_with(['n', 'N']) {
+        let reboot = session.ports.terminal.confirm(
+            "Remove the installer medium, then reboot now? [Y/n] ",
+            Confirm::UnlessLeadingN,
+        )?;
+        if !reboot {
             session.print("Reboot when ready with: systemctl reboot\n");
             return Ok(());
         }
@@ -230,7 +233,7 @@ fn choose_disk(session: &mut Session) -> Result<String, Error> {
         return Err(Error::NoDisk);
     }
 
-    session.say("Disks:");
+    session.title("Disks:");
     for (index, disk) in disks.iter().enumerate() {
         let description = disks::describe(session, disk)?;
         session.print(&format!("  {}) {disk}  ({description})\n", index + 1));
@@ -239,7 +242,7 @@ fn choose_disk(session: &mut Session) -> Result<String, Error> {
 
     let prompt = format!("Disk to install on, 1 to {}: ", disks.len());
     loop {
-        let choice = session.line(&prompt)?;
+        let choice = session.ports.terminal.line(&prompt)?;
         let picked = Some(choice.as_str())
             .filter(|choice| !choice.is_empty() && choice.bytes().all(|byte| byte.is_ascii_digit()))
             .and_then(|choice| choice.parse::<usize>().ok())
@@ -284,13 +287,16 @@ fn confirm(session: &mut Session, disk: &str, beside_windows: bool) -> Result<()
     };
     let description = disks::describe(session, disk)?;
     let config = session.config;
-    session.say("Ready to install");
+    session.title("Ready to install");
     session.print(&format!(
         "  Host:   {}\n  Disk:   {disk} ({description}), {fate}\n  Users:  {}\n\n",
         config.host_name,
         config.user_list()
     ));
-    let typed = session.line(&format!("Type {disk} to install on it: "))?;
+    let typed = session
+        .ports
+        .terminal
+        .line(&format!("Type {disk} to install on it: "))?;
     if typed != disk {
         return Err(Error::Unconfirmed);
     }
@@ -330,11 +336,11 @@ mod tests {
     use std::path::PathBuf;
 
     use forge_kit::interrupt::Flag;
-    use forge_kit::{Answer, Console, Terminal, report};
+    use forge_kit::{Answer, Console, InteractError, Interactive, report};
     use forge_testkit::{Change, FakeMachine, Typed};
 
     use super::*;
-    use crate::app::run::Parsed;
+    use crate::domain::args::Parsed;
 
     const HASH: &str = "$y$j9T$salt$hash";
 
@@ -413,9 +419,33 @@ mod tests {
         printed: String,
     }
 
+    struct Screen<'a> {
+        answers: &'a mut dyn Interactive,
+        interrupt: &'a Flag,
+        printed: String,
+    }
+
+    impl Interactive for Screen<'_> {
+        fn print(&mut self, text: &str) {
+            self.printed.push_str(text);
+        }
+
+        fn line(&mut self, prompt: &str) -> Result<String, InteractError> {
+            self.answers.line(prompt)
+        }
+
+        fn secret(&mut self, prompt: &str) -> Result<Zeroizing<String>, InteractError> {
+            self.answers.secret(prompt)
+        }
+
+        fn checkpoint(&self) -> Result<(), Interrupted> {
+            self.interrupt.checkpoint()
+        }
+    }
+
     fn options(args: &[&str]) -> Options {
         let args: Vec<_> = args.iter().map(std::ffi::OsString::from).collect();
-        match crate::app::run::parse(&args) {
+        match crate::domain::args::parse(&args) {
             Ok(Parsed::Run(options)) => options,
             other => panic!("unexpected {other:?}"),
         }
@@ -426,25 +456,28 @@ mod tests {
         args: &[&str],
         machine: &FakeMachine,
         disk: &FakeMachine,
-        terminal: &mut dyn Terminal,
+        terminal: &mut dyn Interactive,
         flag: &Flag,
     ) -> Outcome {
-        let mut out = Vec::new();
+        let mut screen = Screen {
+            answers: terminal,
+            interrupt: flag,
+            printed: String::new(),
+        };
         let mut ports = Ports {
             commands: machine,
             files: disk,
             storage: disk,
-            terminal,
-            interrupt: flag,
-            out: &mut out,
+            terminal: &mut screen,
         };
         let done = install(config, &options(args), &mut ports);
+        let mut reported = Vec::new();
         let code = done
-            .unwrap_or_else(|error| report("forge install", &error, &mut out))
+            .unwrap_or_else(|error| report("forge install", &error, &mut reported))
             .code();
         Outcome {
             code,
-            printed: String::from_utf8(out).unwrap(),
+            printed: screen.printed + &String::from_utf8(reported).unwrap(),
         }
     }
 

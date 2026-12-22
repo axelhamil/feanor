@@ -20,6 +20,8 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 | binary roots: `forge/src/{main.rs,commands/}`, `forge-ci/src/{main.rs,commands/}`, `forge-apps/src/bin/` | environment, adapters, signals, final error, exit code | a rule |
 
 - The consumer declares the port. A port has one production adapter: the kit's `Machine` or the crate's `infra/`. `Machine` is built in a binary root and handed down.
+- What is said on the terminal goes through the `Interactive` port (`Console` in production), which also carries the interrupt: `checkpoint` after each step, `confirm` with the `Confirm` rule of that question. A final result on stdout stays a `Write` the root hands in.
+- `main.rs` picks the subcommand with clap. A command whose usage text and refusals are frozen parses its own words (`parse` in its `domain/`, the slice patterns of `forge-ci`): clap accepts `--`, `--flag=value` and `-hx` where these refuse them, and cannot be told not to. The root hands them the raw arguments, since clap drops a leading `--`.
 - A constant regex is a `forge_kit::Pattern`, listed in the crate's `patterns.rs` test: a broken one is an error, never a silent miss.
 - Errors are `thiserror` enums, never a `String`. One per capability, `forge_<capability>::Error`, which implements `Coded`: its code is never printed, its suffix picks the exit in `forge-kit/src/error/coded.rs` (`_USAGE` 2, the rest 1), and only an interrupt, a child's code or a stated policy overrides `exit()`. `forge-kit/tests/error_codes.rs` freezes the codes of the kit, the test in `error.rs` those of a capability.
 - A capability's `run` returns `Result<Exit, Error>` and prints no final error: the binary root does, through `report` (`forge-ci` prints the error as is). A stop that must print nothing (an interrupt, a child that already spoke) is an `Ok` of its exit.
@@ -30,14 +32,14 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 
 `forge/tests/crate_graph.rs` holds the crate rules, `clippy.toml` bans the system calls, `forge/tests/layering.rs` says where the ban may be lifted.
 
-- Older code still breaks the layers: it is listed in `PENDING` and `PENDING_DOMAIN` of `layering.rs`. These lists only shrink. Fix new code, never list it; a settled entry left in a list fails the test.
+- Older code still breaks the layers: it is listed in `PENDING` (file IO only: no environment or print is left outside the roots) and `PENDING_DOMAIN` of `layering.rs`. These lists only shrink. Fix new code, never list it; a settled entry left in a list fails the test.
 - Lift a ban with `#![expect(clippy::...)]` at the top of the file, never `allow`: clippy then reports it once nothing needs it.
 - Clippy has no test exemption for `disallowed_methods`: a test file allows it at its top, a crate whose unit tests need it has `#![cfg_attr(test, allow(clippy::disallowed_methods))]` in `lib.rs`, which leaves production code checked.
 - A kit value a domain may use goes in `DOMAIN_KIT_VALUES`; a public trait that is not a port in `NOT_PORTS`.
 
 ## Tests
 
-- Fakes come from `forge-testkit`, a dev-dependency only: `FakeMachine` (every kit port except `Streams` and `Terminal`), `Typed` (the terminal), `FakeBin` and `sandbox` (a built binary with stand-ins on its `PATH`). A fake stays local only when it behaves like one command's subject (`Tpm`, `Esps`) or when moving it would change an assertion.
+- Fakes come from `forge-testkit`, a dev-dependency only: `FakeMachine` (every kit port except `Streams` and `Interactive`), `Typed` (the `Interactive` one), `FakeBin` and `sandbox` (a built binary with stand-ins on its `PATH`). A fake stays local only when it behaves like one command's subject (`Tpm`, `Esps`) or when moving it would change an assertion.
 - `FakeMachine`: the last answer given for a command wins, so a test overrides the defaults of its helper; `answers` plays a sequence and keeps its last; `missing` and `fails` give a `RunError`; an unanswered command exits 127 and names itself unless `otherwise` says more.
 - `tests/surface.rs` of each binary freezes its output and exit codes. A changed surface snapshot is a user-visible change: it comes with its docs, never with a refactor.
 - A `.snap` is renamed with `git mv` when its module moves, never regenerated.

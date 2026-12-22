@@ -7,8 +7,7 @@
 use std::fs;
 use std::io;
 
-use forge_kit::os::mount::TempMounts;
-use forge_kit::{Answer, Mounts};
+use forge_kit::{Answer, Mounts, TempMounts};
 use forge_testkit::{Expect, FakeMachine};
 
 fn mounter(mount_fails: bool) -> FakeMachine {

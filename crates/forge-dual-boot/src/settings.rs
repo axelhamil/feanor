@@ -36,7 +36,7 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    use forge_kit::{ConfigError, load_settings};
+    use forge_kit::{ConfigError, Machine, load_settings};
 
     use super::*;
 
@@ -48,11 +48,11 @@ mod tests {
         fs::write(&good, r#"{"espMount": "/boot"}"#).unwrap();
         fs::write(&bad, r#"{"espMount": "/boot", "disk": "/dev/vda"}"#).unwrap();
 
-        let settings = load_settings::<SyncSettings>(Some(&good)).unwrap();
+        let settings = load_settings::<SyncSettings>(&Machine::new(None), Some(&good)).unwrap();
 
         assert_eq!(settings.esp_mount, Path::new("/boot"));
         assert!(matches!(
-            load_settings::<SyncSettings>(Some(&bad)),
+            load_settings::<SyncSettings>(&Machine::new(None), Some(&bad)),
             Err(ConfigError::Invalid { .. })
         ));
     }
@@ -67,7 +67,8 @@ mod tests {
         )
         .unwrap();
 
-        let settings = load_settings::<BesideWindowsSettings>(Some(&path)).unwrap();
+        let settings =
+            load_settings::<BesideWindowsSettings>(&Machine::new(None), Some(&path)).unwrap();
 
         assert_eq!(settings.format_mount, "/nix/store/disko");
         assert_eq!(

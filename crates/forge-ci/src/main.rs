@@ -1,5 +1,7 @@
 #![expect(clippy::print_stderr)]
 
+mod commands;
+
 use std::ffi::OsString;
 use std::io;
 use std::process::ExitCode;
@@ -148,18 +150,54 @@ fn main() -> ExitCode {
     let out = &mut io::stdout();
     let err = &mut io::stderr();
     match command {
-        Command::Plan { args } => finish(plan::run(&args, &machine, out)),
-        Command::Build { args } => finish(build::run(&args, &machine, out, err)),
-        Command::Report { args } => finish(report::run(&args, out)),
-        Command::Promote { args } => finish(promote::run(&args, &machine, out, err)),
-        Command::Badges { args } => finish(badges::run(&args, &machine, out, err)),
+        Command::Plan { args } => finish(plan::run(
+            &args,
+            commands::plan_summary().as_deref(),
+            &machine,
+            out,
+        )),
+        Command::Build { args } => finish(build::run(
+            &args,
+            &commands::build_environment(),
+            &machine,
+            out,
+            err,
+        )),
+        Command::Report { args } => {
+            finish(report::run(&args, &commands::report_environment(), out))
+        }
+        Command::Promote { args } => finish(promote::run(
+            &args,
+            &commands::promote_environment(),
+            &machine,
+            out,
+            err,
+        )),
+        Command::Badges { args } => finish(badges::run(
+            &args,
+            &commands::badges_environment(),
+            &machine,
+            out,
+            err,
+        )),
         Command::Reproducibility { args } => {
             finish(reproducibility::run(&args, &machine, out, err))
         }
-        Command::DrvUnchanged { args } => finish(drv_unchanged::run(&args, &machine, out)),
+        Command::DrvUnchanged { args } => finish(drv_unchanged::run(
+            &args,
+            commands::pull_request_title().as_deref(),
+            &machine,
+            out,
+        )),
         Command::Flaky { args } => finish(flaky::run::run(&args, &machine, out, err)),
         Command::FlakyPlan { args } => finish(flaky::plan::run(&args, &machine, out, err)),
-        Command::FlakyReport { args } => finish(flaky::report::run(&args, &machine, out, err)),
+        Command::FlakyReport { args } => finish(flaky::report::run(
+            &args,
+            &commands::flaky_report_environment(),
+            &machine,
+            out,
+            err,
+        )),
     }
 }
 

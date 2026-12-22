@@ -2,7 +2,6 @@
 
 pub mod excerpt;
 
-use std::env;
 use std::ffi::OsString;
 use std::fs::{self, File, Permissions};
 use std::io::{self, BufReader, Write};
@@ -36,20 +35,11 @@ struct Base {
 }
 
 #[derive(Debug, Default)]
-struct Environment {
-    base_input: Option<String>,
-    base_sha: String,
-    repository: String,
-}
-
-impl Environment {
-    fn read() -> Self {
-        Self {
-            base_input: env::var("BASE_INPUT").ok(),
-            base_sha: env::var("BASE_SHA").unwrap_or_default(),
-            repository: env::var("GITHUB_REPOSITORY").unwrap_or_default(),
-        }
-    }
+pub struct Environment {
+    pub base_input: Option<String>,
+    pub base_sha: String,
+    pub repository: String,
+    pub temp_dir: PathBuf,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -97,13 +87,14 @@ struct Evidence {
 
 pub fn run(
     args: &[OsString],
+    environment: &Environment,
     machine: &Machine,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<Exit, Error> {
-    let request = parse(args, &Environment::read()).ok_or(Error::Usage)?;
+    let request = parse(args, environment).ok_or(Error::Usage)?;
     let invocation = request.nix_build(out);
-    if build(machine, &request, &invocation, err)? {
+    if build(machine, &request, &invocation, &environment.temp_dir, err)? {
         return Ok(Exit::Success);
     }
     Ok(Exit::Failure)
@@ -132,10 +123,7 @@ fn parse(args: &[OsString], environment: &Environment) -> Option<Request> {
 
     let from_environment;
     if base_input.is_empty()
-        && let Some(input) = environment
-            .base_input
-            .as_deref()
-            .filter(|input| !input.is_empty())
+        && let Some(input) = environment.base_input.as_deref()
     {
         base_input = input;
         from_environment = format!("github:{}/{}", environment.repository, environment.base_sha);
@@ -192,9 +180,10 @@ fn build(
     streams: &dyn Streams,
     request: &Request,
     nix_build: &Invocation,
+    temp_dir: &Path,
     err: &mut dyn Write,
 ) -> Result<bool, ProviderFailure> {
-    let work = tempfile::tempdir().map_err(failed("create", &env::temp_dir()))?;
+    let work = tempfile::tempdir_in(temp_dir).map_err(failed("create", temp_dir))?;
     fs::create_dir_all(&request.out).map_err(failed("create", &request.out))?;
 
     let log = work.path().join("log");
@@ -341,6 +330,7 @@ mod tests {
             base_input: Some("migration-base".to_owned()),
             base_sha: "0123abc".to_owned(),
             repository: "owner/repo".to_owned(),
+            ..Environment::default()
         };
         let request = parse(
             &args(&[

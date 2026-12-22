@@ -1,12 +1,10 @@
-#![expect(clippy::disallowed_methods)]
-
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 
 use crate::error::coded::Coded;
+use crate::ports::files::Files;
 
 pub trait Settings: DeserializeOwned {
     const VARIABLE: &'static str;
@@ -44,12 +42,12 @@ impl Coded for ConfigError {
     }
 }
 
-pub fn load<T: Settings>(path: Option<&Path>) -> Result<T, ConfigError> {
+pub fn load<T: Settings>(files: &dyn Files, path: Option<&Path>) -> Result<T, ConfigError> {
     let path = path.ok_or(ConfigError::Unset {
         variable: T::VARIABLE,
         hint: T::UNSET_HINT,
     })?;
-    let text = fs::read(path).map_err(|source| ConfigError::Read {
+    let text = files.read(path).map_err(|source| ConfigError::Read {
         path: path.to_path_buf(),
         source,
     })?;

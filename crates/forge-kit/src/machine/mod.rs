@@ -1,11 +1,15 @@
 mod accounts;
 mod clock;
 mod commands;
+mod executable;
 mod files;
+mod mounts;
 mod sizes;
 mod storage;
 mod streams;
 
+pub use executable::{find_in_path, is_executable};
+pub use mounts::TempMounts;
 pub use storage::remove_if_exists;
 
 use crate::interrupt::Flag;

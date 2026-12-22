@@ -15,36 +15,15 @@ use syn::{Attribute, ItemImpl, ItemMod, ItemTrait, ItemUse, Meta, UseTree, Visib
 
 const PENDING: &[&str] = &[
     "forge-apps/src/stow.rs",
-    "forge-apps/src/upgrade_notify.rs",
-    "forge-auto-upgrade/src/app/state_store.rs",
     "forge-check-docs/src/domain/model.rs",
-    "forge-check-docs/src/domain/sections.rs",
     "forge-ci/src/badges.rs",
     "forge-ci/src/badges_branch/publish.rs",
     "forge-ci/src/build.rs",
-    "forge-ci/src/drv_unchanged.rs",
-    "forge-ci/src/flaky/report.rs",
     "forge-ci/src/flaky/run.rs",
-    "forge-ci/src/model/env.rs",
-    "forge-ci/src/plan.rs",
-    "forge-ci/src/promote.rs",
     "forge-ci/src/promote/signing.rs",
     "forge-ci/src/report/causes.rs",
-    "forge-ci/src/report/mod.rs",
     "forge-ci/src/reproducibility.rs",
     "forge-ci/src/results.rs",
-    "forge-doctor/src/app/lost_files.rs",
-    "forge-dual-boot/src/app/run.rs",
-    "forge-init/src/app/run.rs",
-    "forge-install/src/app/run.rs",
-    "forge-kit/src/config.rs",
-    "forge-kit/src/os/executable.rs",
-    "forge-kit/src/os/mount.rs",
-    "forge-kit/src/os/privilege.rs",
-    "forge-plugins/src/app/describe.rs",
-    "forge-plugins/src/app/doctor_run.rs",
-    "forge-plugins/src/app/find.rs",
-    "forge-upstream/src/app/run.rs",
 ];
 
 const PENDING_DOMAIN: &[&str] = &[
@@ -54,7 +33,6 @@ const PENDING_DOMAIN: &[&str] = &[
     "forge-auto-upgrade/src/domain/signature.rs -> forge_kit::Git",
     "forge-auto-upgrade/src/domain/sources.rs -> forge_kit::Git",
     "forge-check-docs/src/domain/links.rs -> crate::infra",
-    "forge-check-docs/src/domain/sections.rs -> std::fs",
     "forge-doctor/src/domain/history.rs -> crate::app",
 ];
 

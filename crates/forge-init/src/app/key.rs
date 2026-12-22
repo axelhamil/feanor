@@ -3,8 +3,7 @@ use std::path::{Path, PathBuf};
 
 use forge_kit::{Invocation, ProviderFailure};
 
-use crate::app::ports::Ports;
-use crate::app::run::Environment;
+use crate::app::ports::{Environment, Ports};
 use crate::error::Error;
 
 const PRIVATE: u32 = 0o700;
@@ -87,7 +86,6 @@ mod tests {
     use std::path::PathBuf;
 
     use forge_kit::Storage;
-    use forge_kit::interrupt::Flag;
     use forge_testkit::{Expect, FakeMachine, Typed};
 
     use super::*;
@@ -95,18 +93,15 @@ mod tests {
 
     fn created(machine: &FakeMachine, env: &Environment) -> Result<DeployKey, Error> {
         let mut terminal = Typed::new(&[]);
-        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let mut out = Vec::new();
         let enter = |_: &Path| Ok(PathBuf::from(crate::app::fake::ROOT));
-        let flag = Flag::default();
         let ports = Ports {
             commands: machine,
             files: machine,
             storage: machine,
             terminal: &mut terminal,
-            interrupt: &flag,
             enter: &enter,
             out: &mut out,
-            err: &mut err,
         };
         create(&ports, env)
     }

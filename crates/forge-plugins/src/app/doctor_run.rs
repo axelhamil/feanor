@@ -1,16 +1,14 @@
-#![expect(clippy::disallowed_methods)]
-
 use std::io;
 use std::path::PathBuf;
-use std::process::Command;
 use std::time::Duration;
 
-use forge_contracts::plugin::{CONTRACT, DoctorLine};
-use forge_kit::process::{self, Captured};
+use forge_contracts::plugin::DoctorLine;
+use forge_kit::process::Captured;
 
-use crate::app::describe::{CONTRACT_VARIABLE, DESCRIBE_TIMEOUT, describe};
-use crate::app::find::{Plugin, list};
+use crate::app::describe::{DESCRIBE_TIMEOUT, describe};
 use crate::error::ForkProblem;
+use crate::infra::ask::ask;
+use crate::infra::find::{Plugin, list};
 
 pub const DOCTOR_FLAG: &str = "--forge-doctor";
 pub const ROOT_VARIABLE: &str = "FORGE_DOCTOR_ROOT";
@@ -64,21 +62,16 @@ fn captured(
     root: bool,
     timeout: Duration,
 ) -> Result<Captured, ForkProblem> {
-    let captured = process::run_within(
-        Command::new(&plugin.path)
-            .arg(DOCTOR_FLAG)
-            .env(CONTRACT_VARIABLE, CONTRACT.to_string())
-            .env(ROOT_VARIABLE, if root { "1" } else { "0" }),
-        timeout,
-    )
-    .map_err(|source| ForkProblem::Spawn {
-        name: name.to_owned(),
-        source,
-    })?
-    .ok_or_else(|| ForkProblem::TimedOut {
-        name: name.to_owned(),
-        timeout,
-    })?;
+    let variables = [(ROOT_VARIABLE, if root { "1" } else { "0" })];
+    let captured = ask(plugin, DOCTOR_FLAG, &variables, timeout)
+        .map_err(|source| ForkProblem::Spawn {
+            name: name.to_owned(),
+            source,
+        })?
+        .ok_or_else(|| ForkProblem::TimedOut {
+            name: name.to_owned(),
+            timeout,
+        })?;
 
     if captured.overflowed {
         return Err(ForkProblem::TooLong {
@@ -122,7 +115,7 @@ mod tests {
     use forge_contracts::plugin::DoctorStatus;
 
     use super::*;
-    use crate::app::find::tests::command;
+    use crate::infra::find::tests::command;
 
     fn fork(dir: &Path, name: &str, doctor: bool, script: &str) {
         let field = if doctor { r#","doctor":true"# } else { "" };

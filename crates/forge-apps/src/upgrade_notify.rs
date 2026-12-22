@@ -1,11 +1,8 @@
-#![expect(clippy::disallowed_methods)]
-
-use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use forge_contracts::auto_upgrade::{Outcome, STATE_FILE, State};
-use forge_kit::{Commands, Invocation};
+use forge_kit::{Commands, Files, Invocation, Storage};
 
 pub const STATE_DIRECTORY: &str = "/var/lib/auto-upgrade";
 pub const NIXOS_VERSION: &str = "/run/current-system/sw/bin/nixos-version";
@@ -39,8 +36,14 @@ impl Paths {
     }
 }
 
-pub fn run(commands: &impl Commands, paths: &Paths, err: &mut impl Write) -> u8 {
-    let Some(state) = fs::read(&paths.state)
+pub fn run(
+    commands: &dyn Commands,
+    disk: &(impl Files + Storage),
+    paths: &Paths,
+    err: &mut impl Write,
+) -> u8 {
+    let Some(state) = disk
+        .read(&paths.state)
         .ok()
         .and_then(|bytes| State::load(&bytes))
     else {
@@ -52,7 +55,10 @@ pub fn run(commands: &impl Commands, paths: &Paths, err: &mut impl Write) -> u8 
 
     let upgrade = format!("{} {}", state.time, state.to);
     let seen = paths.seen_directory.join("seen");
-    if fs::read_to_string(&seen).is_ok_and(|text| text.trim_end_matches('\n') == upgrade) {
+    if disk
+        .read(&seen)
+        .is_ok_and(|bytes| String::from_utf8_lossy(&bytes).trim_end_matches('\n') == upgrade)
+    {
         return 0;
     }
 
@@ -79,7 +85,7 @@ pub fn run(commands: &impl Commands, paths: &Paths, err: &mut impl Write) -> u8 
         return 0;
     }
 
-    if let Err(error) = remember(paths, &upgrade) {
+    if let Err(error) = remember(disk, paths, &upgrade) {
         let _ = writeln!(err, "upgrade-notify: {error}");
         return 1;
     }
@@ -99,12 +105,14 @@ fn body(state: &State, running: &str) -> String {
     format!("{text}{RESTART}")
 }
 
-fn remember(paths: &Paths, upgrade: &str) -> Result<(), SeenError> {
+fn remember(storage: &dyn Storage, paths: &Paths, upgrade: &str) -> Result<(), SeenError> {
     let seen = paths.seen_directory.join("seen");
     let failed = |source| SeenError {
         path: seen.clone(),
         source,
     };
-    fs::create_dir_all(&paths.seen_directory).map_err(failed)?;
-    fs::write(&seen, format!("{upgrade}\n")).map_err(failed)
+    storage.create_dirs(&paths.seen_directory).map_err(failed)?;
+    storage
+        .write(&seen, format!("{upgrade}\n").as_bytes())
+        .map_err(failed)
 }

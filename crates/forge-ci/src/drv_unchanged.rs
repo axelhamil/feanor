@@ -1,6 +1,3 @@
-#![expect(clippy::disallowed_methods)]
-
-use std::env;
 use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::io::Write;
@@ -11,7 +8,6 @@ use forge_kit::{Answer, Coded, Commands, Exit, Invocation, Machine};
 use crate::jobs::{self, EVALUATION_TIMEOUT};
 
 const USAGE: &str = "usage: drv-unchanged <base rev or branch> [--commits <range>]";
-const TITLE_ENV: &str = "PR_TITLE";
 const PINNED: &str = r#"host: (host.extendModules { modules = [ ({ lib, ... }: { system.configurationRevision = lib.mkForce "pinned"; }) ]; }).config.system.build.toplevel.drvPath"#;
 const TRAILERS: &str = "--format=%(trailers:key=Drv-change,valueonly)";
 const BLOCKED: &str = "A host derivation changed and no commit declares it. If the change is intended, add a `Drv-change: <reason>` trailer to a commit of this branch.";
@@ -296,7 +292,12 @@ fn escaped(path: &Path) -> String {
         })
 }
 
-pub fn run(args: &[OsString], machine: &Machine, out: &mut dyn Write) -> Result<Exit, Error> {
+pub fn run(
+    args: &[OsString],
+    title: Option<&str>,
+    machine: &Machine,
+    out: &mut dyn Write,
+) -> Result<Exit, Error> {
     if matches!(
         args.first().and_then(|arg| arg.to_str()),
         Some("-h" | "--help")
@@ -306,9 +307,8 @@ pub fn run(args: &[OsString], machine: &Machine, out: &mut dyn Write) -> Result<
     }
 
     let request = Request::parse(args).ok_or(Error::Usage)?;
-    let title = env::var(TITLE_ENV).ok().filter(|title| !title.is_empty());
     let guard = Guard { commands: machine };
-    let outcome = guard.check(&request, Policy::of(title.as_deref()))?;
+    let outcome = guard.check(&request, Policy::of(title))?;
 
     let _ = out.write_all(outcome.markdown.as_bytes());
     if outcome.passed {

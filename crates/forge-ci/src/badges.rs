@@ -1,7 +1,6 @@
 #![expect(clippy::disallowed_methods)]
 
 use std::collections::BTreeMap;
-use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Write};
@@ -12,7 +11,7 @@ use forge_kit::{Coded, Exit, Machine, ProviderFailure};
 use crate::badges_branch::{self, PublishError, ReadError};
 use crate::model::{
     Badge, BootTime, CheckResult, HostChecks, JobStatus, PlannedJob, SkippedJob, Status, Verdict,
-    env_json, seconds, statuses,
+    json_or_none, seconds, statuses,
 };
 use crate::results;
 
@@ -72,6 +71,7 @@ fn failed(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Error 
 
 pub fn run(
     args: &[OsString],
+    environment: &Environment,
     machine: &Machine,
     out: &mut dyn Write,
     err: &mut dyn Write,
@@ -83,7 +83,7 @@ pub fn run(
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
 
     match args.as_slice() {
-        ["checks", out_dir] => checks(Path::new(out_dir), out)?,
+        ["checks", out_dir] => checks(environment, Path::new(out_dir), out)?,
         ["reproducibility", summary, out_dir] => {
             reproducibility(Path::new(summary), Path::new(out_dir), out)?;
         }
@@ -109,6 +109,16 @@ fn write_badge(path: &Path, badge: &Badge) -> Result<String, Error> {
     Ok(text)
 }
 
+#[derive(Debug, Default)]
+pub struct Environment {
+    pub results_dir: PathBuf,
+    pub planned: Option<String>,
+    pub skipped: Option<String>,
+    pub host_checks: Option<String>,
+    pub lint_result: String,
+    pub host: Option<String>,
+}
+
 struct Run {
     planned: Option<Vec<PlannedJob>>,
     skipped: Vec<SkippedJob>,
@@ -120,22 +130,18 @@ struct Run {
 }
 
 impl Run {
-    fn from_env() -> Self {
-        let results_dir = env::var("RESULTS_DIR")
-            .ok()
-            .filter(|dir| !dir.is_empty())
-            .unwrap_or_else(|| "results".to_owned());
-        let results_dir = Path::new(&results_dir);
+    fn of(environment: &Environment) -> Self {
+        let results_dir = &environment.results_dir;
         Self {
-            planned: env_json("PLANNED"),
-            skipped: env_json("SKIPPED").unwrap_or_default(),
-            hosts: env_json("HOST_CHECKS").unwrap_or_default(),
+            planned: json_or_none(environment.planned.as_deref()),
+            skipped: json_or_none(environment.skipped.as_deref()).unwrap_or_default(),
+            hosts: json_or_none(environment.host_checks.as_deref()).unwrap_or_default(),
             results: results::check_results(results_dir).values,
             current_boot: results::boot_times(&results_dir.join("current/boot-time.json")),
-            lint_passed: env::var("LINT_RESULT").is_ok_and(|lint| lint == "success"),
-            host: env::var("BADGE_HOST")
-                .ok()
-                .filter(|host| !host.is_empty())
+            lint_passed: environment.lint_result == "success",
+            host: environment
+                .host
+                .clone()
                 .unwrap_or_else(|| "example".to_owned()),
         }
     }
@@ -228,10 +234,10 @@ impl Run {
     }
 }
 
-fn checks(out_dir: &Path, out: &mut dyn Write) -> Result<(), Error> {
+fn checks(environment: &Environment, out_dir: &Path, out: &mut dyn Write) -> Result<(), Error> {
     fs::create_dir_all(out_dir).map_err(failed("create", out_dir))?;
 
-    for (name, badge) in Run::from_env().badges() {
+    for (name, badge) in Run::of(environment).badges() {
         write_badge(&out_dir.join(name), &badge)?;
     }
 

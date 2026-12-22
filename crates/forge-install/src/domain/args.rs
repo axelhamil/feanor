@@ -1,19 +1,5 @@
-#![expect(clippy::print_stderr, clippy::print_stdout)]
-
 use std::ffi::OsString;
-use std::io;
 use std::path::{Path, PathBuf};
-
-use forge_kit::interrupt::Flag;
-use forge_kit::os::privilege;
-use forge_kit::{Coded, Console, Exit, Machine, load_settings};
-
-use crate::app::install::install;
-use crate::app::ports::Ports;
-use crate::error::Error;
-use crate::settings::Config;
-
-pub const SUBCOMMAND: &str = "install";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Options {
@@ -47,15 +33,6 @@ pub enum ParseError {
     Unknown(String),
     #[error("{0}")]
     Missing(&'static str),
-}
-
-impl Coded for ParseError {
-    fn code(&self) -> &'static str {
-        match self {
-            Self::Unknown(_) => "INSTALL_ARGS_USAGE",
-            Self::Missing(_) => "INSTALL_ARGS_INVALID",
-        }
-    }
 }
 
 pub fn parse(args: &[OsString]) -> Result<Parsed, ParseError> {
@@ -111,45 +88,10 @@ Every value not given on the command line is asked for, unless --yes is set.
     )
 }
 
-pub fn run(
-    args: &[OsString],
-    config_path: Option<&Path>,
-    machine: &Machine,
-) -> Result<Exit, Error> {
-    if !privilege::runs_as_root() {
-        return Err(Error::Sudo(privilege::reexec_as_root(SUBCOMMAND, args)));
-    }
-
-    let config: Config = load_settings(config_path)?;
-    let options = match parse(args) {
-        Ok(Parsed::Run(options)) => options,
-        Ok(Parsed::Help) => {
-            print!("{}", usage(&config.host_name));
-            return Ok(Exit::Success);
-        }
-        Err(error @ ParseError::Unknown(_)) => {
-            eprint!("{}", usage(&config.host_name));
-            return Ok(error.exit());
-        }
-        Err(error @ ParseError::Missing(_)) => return Err(error.into()),
-    };
-
-    let interrupt = Flag::register().map_err(Error::Signals)?;
-    let mut terminal = Console::stdio(Some(interrupt.clone()));
-    let mut stderr = io::stderr();
-    let mut ports = Ports {
-        commands: machine,
-        files: machine,
-        storage: machine,
-        terminal: &mut terminal,
-        interrupt: &interrupt,
-        out: &mut stderr,
-    };
-    install(&config, &options, &mut ports)
-}
-
 #[cfg(test)]
 mod tests {
+    use forge_kit::Coded;
+
     use super::*;
 
     fn parsed(args: &[&str]) -> Result<Parsed, ParseError> {

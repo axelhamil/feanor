@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -11,6 +12,14 @@ pub trait DoctorHost {
     fn sudo_user(&self) -> Option<String>;
     fn space(&self, path: &Path) -> io::Result<Space>;
     fn mounts(&self) -> io::Result<Vec<Mount>>;
+    fn lost_files(&self, walk: &Walk) -> Vec<PathBuf>;
+}
+
+pub struct Walk<'a> {
+    pub root: &'a Path,
+    pub pruned: &'a HashSet<PathBuf>,
+    pub owned: &'a HashSet<PathBuf>,
+    pub since_micros: i64,
 }
 
 pub struct ForkReport {

@@ -5,5 +5,6 @@ mod domain;
 mod error;
 mod settings;
 
-pub use app::run::{SUBCOMMAND, run};
+pub use app::{beside_windows, sync};
 pub use error::{BesideWindowsError, Error, SyncError};
+pub use settings::{BESIDE_WINDOWS_VARIABLE, BesideWindowsSettings, SYNC_VARIABLE, SyncSettings};

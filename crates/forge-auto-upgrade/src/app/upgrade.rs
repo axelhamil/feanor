@@ -14,6 +14,7 @@ use crate::domain::decision::{self, Decision, GitHistory, Revisions};
 use crate::domain::signature::Signers;
 use crate::domain::sources::{self, Found};
 use crate::error::Error;
+use crate::infra::lock;
 use crate::settings::{Config, Operation};
 
 pub struct Paths {
@@ -53,7 +54,8 @@ impl Run<'_> {
         self.state.outcome = outcome;
         message.clone_into(&mut self.state.message);
         let dir = &self.config.state_dir;
-        state::record(&self.state, dir).map_err(cannot("record the state in", dir))?;
+        state::record(self.ports.storage, &self.state, dir)
+            .map_err(cannot("record the state in", dir))?;
         let _ = self.out.write_all(state::summary(&self.state).as_bytes());
         Ok(outcome)
     }
@@ -67,12 +69,17 @@ pub fn run(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<Option<Outcome>, Error> {
-    let lock = state::lock_path(&config.state_dir);
-    let Some(_held) = state::lock(&config.state_dir).map_err(cannot("lock", &lock))? else {
+    let lock_file = state::lock_path(&config.state_dir);
+    let held = ports
+        .storage
+        .create_dirs(&config.state_dir)
+        .and_then(|()| lock::hold(&lock_file))
+        .map_err(cannot("lock", &lock_file))?;
+    let Some(_held) = held else {
         let _ = writeln!(
             out,
             "another auto-upgrade run holds {}: this run stops without changing anything",
-            lock.display()
+            lock_file.display()
         );
         return Ok(None);
     };

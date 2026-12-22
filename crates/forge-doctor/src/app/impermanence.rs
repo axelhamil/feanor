@@ -5,7 +5,7 @@ use std::path::{Component, Path, PathBuf};
 use forge_kit::Invocation;
 
 use crate::app::boot_setup;
-use crate::app::lost_files::Walk;
+use crate::app::ports::Walk;
 use crate::app::run::Context;
 use crate::domain::mountinfo::Mount;
 use crate::domain::report::{Report, Status};
@@ -84,13 +84,12 @@ fn list(files: &[PathBuf], all: bool, report: &mut Report) -> io::Result<()> {
 }
 
 fn lost_files(context: &Context, mounts: Vec<Mount>, since_micros: i64) -> Vec<PathBuf> {
-    Walk {
+    context.system.host.lost_files(&Walk {
         root: &context.system.root,
         pruned: &pruned(context, mounts),
         owned: &recreated_at_boot(context),
         since_micros,
-    }
-    .lost_files()
+    })
 }
 
 fn pruned(context: &Context, mounts: Vec<Mount>) -> HashSet<PathBuf> {

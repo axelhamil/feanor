@@ -1,9 +1,9 @@
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use forge_kit::os::partitions::{self, Partition};
 use forge_kit::os::{efi, firmware};
-use forge_kit::{Commands, Files, Invocation, Mounts, Storage};
+use forge_kit::{Commands, Files, Interactive, Invocation, Mounts, Storage};
 
 use crate::domain::esp::BOOT_MANAGER;
 use crate::error::SyncError;
@@ -21,12 +21,12 @@ pub struct Ports<'a> {
     pub files: &'a dyn Files,
     pub storage: &'a dyn Storage,
     pub mounts: &'a dyn Mounts,
-    pub out: &'a mut dyn Write,
+    pub terminal: &'a mut dyn Interactive,
 }
 
 impl Ports<'_> {
     fn say(&mut self, text: &str) {
-        let _ = writeln!(self.out, "forge dual-boot: {text}");
+        self.terminal.say(&format!("forge dual-boot: {text}"));
     }
 }
 
@@ -245,9 +245,8 @@ mod tests {
     use std::io;
     use std::path::PathBuf;
 
-    use forge_kit::os::mount::ReadOnlyMount;
-    use forge_kit::{Answer, report};
-    use forge_testkit::FakeMachine;
+    use forge_kit::{Answer, ReadOnlyMount, report};
+    use forge_testkit::{FakeMachine, Typed};
 
     use super::*;
 
@@ -345,18 +344,20 @@ mod tests {
     }
 
     fn synced(machine: &FakeMachine, disk: &FakeMachine, esps: &Esps) -> String {
-        let mut out = Vec::new();
+        let mut terminal = Typed::new(&[]);
         let mut ports = Ports {
             commands: machine,
             files: disk,
             storage: disk,
             mounts: esps,
-            out: &mut out,
+            terminal: &mut terminal,
         };
-        if let Err(error) = sync(&settings(), &mut ports) {
-            assert_eq!(report("forge dual-boot", &error, &mut out).code(), 0);
+        let done = sync(&settings(), &mut ports);
+        let mut reported = Vec::new();
+        if let Err(error) = done {
+            assert_eq!(report("forge dual-boot", &error, &mut reported).code(), 0);
         }
-        String::from_utf8(out).unwrap()
+        terminal.said + &String::from_utf8(reported).unwrap()
     }
 
     #[test]

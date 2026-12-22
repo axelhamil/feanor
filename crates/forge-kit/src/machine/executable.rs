@@ -1,6 +1,7 @@
 #![expect(clippy::disallowed_methods)]
 
 use std::env;
+use std::ffi::OsStr;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -12,8 +13,8 @@ pub fn is_executable(path: &Path) -> bool {
 }
 
 #[must_use]
-pub fn find_in_path(program: &str, search_path: &str) -> Option<PathBuf> {
-    env::split_paths(search_path)
-        .map(|dir| dir.join(program))
+pub fn find_in_path(program: impl AsRef<Path>, search_path: impl AsRef<OsStr>) -> Option<PathBuf> {
+    env::split_paths(search_path.as_ref())
+        .map(|dir| dir.join(program.as_ref()))
         .find(|candidate| is_executable(candidate))
 }

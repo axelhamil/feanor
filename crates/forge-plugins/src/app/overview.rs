@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::app::describe::{DESCRIBE_TIMEOUT, describe};
-use crate::app::find::{COMMANDS_PATH_VARIABLE, list};
+use crate::infra::find::{COMMANDS_PATH_VARIABLE, list};
 
 #[must_use]
 pub fn overview(dirs: &[PathBuf], builtins: &[String]) -> String {

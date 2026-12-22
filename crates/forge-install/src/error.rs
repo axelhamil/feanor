@@ -3,9 +3,9 @@ use std::path::PathBuf;
 
 use forge_kit::interrupt::Interrupted;
 use forge_kit::os::partitions::PartitionsError;
-use forge_kit::{Coded, ConfigError, Exit, ProviderFailure};
+use forge_kit::{Coded, ConfigError, Exit, InteractError, ProviderFailure};
 
-use crate::app::run::ParseError;
+use crate::domain::args::ParseError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -64,12 +64,31 @@ pub enum Error {
     Interrupted(#[from] Interrupted),
 }
 
+impl From<InteractError> for Error {
+    fn from(error: InteractError) -> Self {
+        match error {
+            InteractError::Interrupted(interrupted) => Self::Interrupted(interrupted),
+            InteractError::Closed => Self::InputEnded,
+            InteractError::Io(error) => Self::Terminal(error),
+        }
+    }
+}
+
 impl Error {
     pub(crate) fn is_silent(&self) -> bool {
         matches!(
             self,
             Self::InputEnded | Self::ChildFailed(_) | Self::Interrupted(_)
         )
+    }
+}
+
+impl Coded for ParseError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Unknown(_) => "INSTALL_ARGS_USAGE",
+            Self::Missing(_) => "INSTALL_ARGS_INVALID",
+        }
     }
 }
 

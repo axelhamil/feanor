@@ -2,8 +2,8 @@ use std::io;
 
 use forge_kit::{Coded, PatternInvalid, RunError};
 
-use crate::app::run::ParseError;
 use crate::app::sync::{BASE, BOT_NAME};
+use crate::domain::args::ParseError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

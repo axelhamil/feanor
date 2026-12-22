@@ -5,11 +5,10 @@ use std::path::{Path, PathBuf};
 use forge_kit::interrupt::{Flag, SIGTERM};
 use forge_kit::os::efi::{self, SecureBoot};
 use forge_kit::os::luks::Header;
-use forge_kit::{Answer, Commands, Exit, Files, Invocation, Machine, ProviderFailure};
+use forge_kit::{Answer, Commands, Exit, Files, Invocation, ProviderFailure};
 
 use crate::app::ports::TpmHost;
 use crate::error::Error;
-use crate::infra::tpm_host::TpmDevice;
 use crate::settings::Config;
 
 pub const TEMPORARY_SLOT: u32 = 31;
@@ -54,28 +53,6 @@ struct Session {
     volume_key: String,
     unlock_key: PathBuf,
     temporary_key_added: bool,
-}
-
-pub fn start(
-    config: &Config,
-    runtime_dir: Option<&Path>,
-    machine: &Machine,
-) -> Result<Exit, Error> {
-    let settings = Settings::resolve(config, runtime_dir)?;
-    let interrupt = Flag::register().map_err(Error::Signals)?;
-
-    let ports = Ports {
-        commands: machine,
-        files: machine,
-        host: &TpmDevice { storage: machine },
-        interrupt: &interrupt,
-    };
-    run(
-        &settings,
-        &ports,
-        &mut io::stdout().lock(),
-        &mut io::stderr().lock(),
-    )
 }
 
 pub fn run(

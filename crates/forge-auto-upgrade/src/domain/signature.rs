@@ -24,8 +24,14 @@ impl<'a> Signers<'a> {
 
     #[must_use]
     pub fn refusal(&self, commit: &str) -> Option<&'static str> {
-        if self.signers_git(&["verify-commit", commit], false).success {
-            let subject = self.git.loud(&["log", "-1", "--format=%s", commit]);
+        if self
+            .signers_git(&["verify-commit", commit], false)
+            .succeeded()
+        {
+            let subject = self
+                .git
+                .loud(&["log", "-1", "--format=%s", commit])
+                .unwrap_or_default();
             if subject
                 .line()
                 .starts_with(&format!("deploy {}: ", self.host))
@@ -38,7 +44,10 @@ impl<'a> Signers<'a> {
         let status = self.signers_git(&["log", "-1", "--format=%G?", commit], true);
         Some(match status.line() {
             "N" => {
-                let raw = self.git.loud(&["cat-file", "commit", commit]);
+                let raw = self
+                    .git
+                    .loud(&["cat-file", "commit", commit])
+                    .unwrap_or_default();
                 if raw.line().contains("\ngpgsig ") {
                     "not signed with an SSH key"
                 } else {
@@ -65,8 +74,8 @@ impl<'a> Signers<'a> {
         .chain(args.iter().copied())
         .collect();
         if shown {
-            return self.verifying.loud(&args);
+            return self.verifying.loud(&args).unwrap_or_default();
         }
-        self.verifying.quiet(&args)
+        self.verifying.quiet(&args).unwrap_or_default()
     }
 }

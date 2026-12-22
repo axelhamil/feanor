@@ -46,16 +46,18 @@ struct RawToken {
 
 impl Header {
     pub fn read(commands: &dyn Commands, device: &str) -> Result<Self, LuksError> {
-        let answer = commands.run(&Invocation::new(
-            "cryptsetup",
-            &["luksDump", "--dump-json-metadata", device],
-        ));
-        if !answer.success {
-            let output = format!("{}{}", answer.stdout, answer.stderr);
-            return Err(LuksError::Dump {
-                device: device.to_owned(),
-                output: output.trim_end().to_owned(),
-            });
+        let unreadable = |output: &str| LuksError::Dump {
+            device: device.to_owned(),
+            output: output.trim_end().to_owned(),
+        };
+        let answer = commands
+            .run(&Invocation::new(
+                "cryptsetup",
+                &["luksDump", "--dump-json-metadata", device],
+            ))
+            .map_err(|error| unreadable(&error.to_string()))?;
+        if !answer.succeeded() {
+            return Err(unreadable(&answer.output()));
         }
 
         let raw: RawHeader =
@@ -114,6 +116,7 @@ impl Header {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::RunError;
     use crate::ports::commands::Answer;
 
     const DEVICE: &str = "/dev/disk/by-partlabel/disk-main-luks";
@@ -204,13 +207,13 @@ mod tests {
     struct Cryptsetup(Answer);
 
     impl Commands for Cryptsetup {
-        fn run(&self, invocation: &Invocation) -> Answer {
+        fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
             if invocation.command_line()
                 == format!("cryptsetup luksDump --dump-json-metadata {DEVICE}")
             {
-                return self.0.clone();
+                return Ok(self.0.clone());
             }
-            Answer::exited(127)
+            Ok(Answer::exited(127))
         }
     }
 

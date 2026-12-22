@@ -31,10 +31,12 @@ impl BootEntry {
 
 #[must_use]
 pub fn boot_entries(commands: &dyn Commands) -> Vec<BootEntry> {
-    let answer = commands.run(&Invocation::new(
-        "bootctl",
-        &["list", "--json=short", "--no-pager"],
-    ));
+    let answer = commands
+        .run(&Invocation::new(
+            "bootctl",
+            &["list", "--json=short", "--no-pager"],
+        ))
+        .unwrap_or_default();
     parse(&answer.stdout)
 }
 

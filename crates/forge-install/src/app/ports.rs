@@ -2,8 +2,8 @@ use std::io::{self, Write};
 
 use zeroize::Zeroizing;
 
-use forge_kit::interrupt::{Flag, SIGINT};
-use forge_kit::{Answer, Commands, Files, Invocation, Storage, Terminal};
+use forge_kit::interrupt::{Flag, Interrupted, SIGINT};
+use forge_kit::{Answer, Commands, Files, Invocation, RunError, Storage, Terminal};
 
 use crate::app::run::Stop;
 use crate::settings::Config;
@@ -32,10 +32,10 @@ impl Session<'_, '_> {
     }
 
     pub fn checkpoint(&self) -> Result<(), Stop> {
-        self.ports.interrupt.checkpoint().map_err(Stop::Interrupted)
+        self.ports.interrupt.checkpoint().map_err(Stop::from)
     }
 
-    pub fn run(&self, invocation: &Invocation) -> Result<Answer, Stop> {
+    pub fn run(&self, invocation: &Invocation) -> Result<Result<Answer, RunError>, Stop> {
         let answer = self.ports.commands.run(invocation);
         self.checkpoint()?;
         Ok(answer)
@@ -54,7 +54,7 @@ impl Session<'_, '_> {
     fn answered<T>(&self, answer: io::Result<T>) -> Result<T, Stop> {
         self.checkpoint()?;
         answer.map_err(|error| match error.kind() {
-            io::ErrorKind::Interrupted => Stop::Interrupted(SIGINT),
+            io::ErrorKind::Interrupted => Interrupted(SIGINT).into(),
             io::ErrorKind::UnexpectedEof => Stop::Quit(1),
             _ => Stop::Refused(error.to_string()),
         })

@@ -6,9 +6,10 @@ use std::path::{Path, PathBuf};
 
 use forge_kit::interrupt::Flag;
 use forge_kit::os::mount::TempMounts;
-use forge_kit::{Machine, load_settings};
+use forge_kit::{Exit, Machine, load_settings};
 
 use crate::app::{beside_windows, sync};
+use crate::error::Error;
 use crate::settings::{
     BESIDE_WINDOWS_VARIABLE, BesideWindowsSettings, SYNC_VARIABLE, SyncSettings,
 };
@@ -17,8 +18,6 @@ pub type ConfigPaths<'a> = &'a dyn Fn(&str) -> Option<PathBuf>;
 
 pub const SUBCOMMAND: &str = "dual-boot";
 
-const USAGE_ERROR: u8 = 2;
-
 const USAGE: &str = "Usage: forge dual-boot sync
        forge dual-boot install-beside-windows DISK SYSTEM
 
@@ -26,8 +25,7 @@ const USAGE: &str = "Usage: forge dual-boot sync
   install-beside-windows  make room for SYSTEM beside Windows on DISK
 ";
 
-#[must_use]
-pub fn run(args: &[OsString], config_paths: ConfigPaths) -> u8 {
+pub fn run(args: &[OsString], config_paths: ConfigPaths, machine: &Machine) -> Result<Exit, Error> {
     let words: Vec<String> = args
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
@@ -38,11 +36,12 @@ pub fn run(args: &[OsString], config_paths: ConfigPaths) -> u8 {
         .collect::<Vec<_>>()
         .as_slice()
     {
-        ["sync"] => sync_command(config_paths(SYNC_VARIABLE).as_deref()),
+        ["sync"] => sync_command(config_paths(SYNC_VARIABLE).as_deref(), machine),
         ["install-beside-windows", disk, system] => beside_windows_command(
             disk,
             system,
             config_paths(BESIDE_WINDOWS_VARIABLE).as_deref(),
+            machine,
         ),
         ["install-beside-windows", ..] => {
             let esp_label = load_settings::<BesideWindowsSettings>(
@@ -51,76 +50,72 @@ pub fn run(args: &[OsString], config_paths: ConfigPaths) -> u8 {
             .ok()
             .map(|settings| beside_windows::Labels::of(&settings).esp);
             eprint!("{}", beside_windows::usage(esp_label.as_deref()));
-            USAGE_ERROR
+            Ok(Exit::Usage)
         }
         ["-h" | "--help"] => {
             print!("{USAGE}");
-            0
+            Ok(Exit::Success)
         }
         _ => {
             eprint!("{USAGE}");
-            USAGE_ERROR
+            Ok(Exit::Usage)
         }
     }
 }
 
-fn sync_command(config_path: Option<&Path>) -> u8 {
-    let settings: SyncSettings = match load_settings(config_path) {
-        Ok(settings) => settings,
-        Err(error) => {
-            eprintln!("forge dual-boot: {error}");
-            return 0;
-        }
-    };
-    let mounts = TempMounts::new(&Machine);
+fn sync_command(config_path: Option<&Path>, machine: &Machine) -> Result<Exit, Error> {
+    let settings: SyncSettings = load_settings(config_path).map_err(Error::Sync)?;
+    let mounts = TempMounts::new(machine);
     let mut stderr = io::stderr();
     let mut ports = sync::Ports {
-        commands: &Machine,
-        files: &Machine,
-        storage: &Machine,
+        commands: machine,
+        files: machine,
+        storage: machine,
         mounts: &mounts,
         out: &mut stderr,
     };
     sync::sync(&settings, &mut ports);
-    0
+    Ok(Exit::Success)
 }
 
-fn beside_windows_command(disk: &str, system: &str, config_path: Option<&Path>) -> u8 {
-    let settings: BesideWindowsSettings = match load_settings(config_path) {
-        Ok(settings) => settings,
-        Err(error) => {
-            eprintln!("forge dual-boot: {error}");
-            return 1;
-        }
-    };
-    let interrupt = match Flag::register() {
-        Ok(flag) => flag,
-        Err(error) => {
-            eprintln!("forge dual-boot: cannot watch for interrupts: {error}");
-            return 1;
-        }
-    };
-    let mounts = TempMounts::new(&Machine);
+fn beside_windows_command(
+    disk: &str,
+    system: &str,
+    config_path: Option<&Path>,
+    machine: &Machine,
+) -> Result<Exit, Error> {
+    let settings: BesideWindowsSettings =
+        load_settings(config_path).map_err(Error::BesideWindows)?;
+    let interrupt = Flag::register().map_err(Error::Signals)?;
+    let mounts = TempMounts::new(machine);
     let mut stderr = io::stderr();
     let mut ports = beside_windows::Ports {
-        commands: &Machine,
-        files: &Machine,
-        storage: &Machine,
+        commands: machine,
+        files: machine,
+        storage: machine,
         mounts: &mounts,
-        sizes: &Machine,
+        sizes: machine,
         interrupt: &interrupt,
         out: &mut stderr,
     };
-    beside_windows::install(&settings, disk, system, &mut ports)
+    Ok(beside_windows::install(&settings, disk, system, &mut ports))
 }
 
 #[cfg(test)]
 mod tests {
+    use forge_kit::Coded;
+
     use super::*;
+
+    fn exit_code(args: &[OsString], config_paths: ConfigPaths) -> u8 {
+        run(args, config_paths, &Machine::new(None))
+            .unwrap_or_else(|error| error.exit())
+            .code()
+    }
 
     fn ran(args: &[&str]) -> u8 {
         let args: Vec<OsString> = args.iter().map(OsString::from).collect();
-        run(&args, &|_| None)
+        exit_code(&args, &|_| None)
     }
 
     #[test]
@@ -158,7 +153,7 @@ mod tests {
             .map(OsString::from)
             .collect();
 
-        let code = run(&args, &|variable| {
+        let code = exit_code(&args, &|variable| {
             asked.borrow_mut().push(variable.to_owned());
             None
         });

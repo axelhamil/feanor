@@ -72,13 +72,14 @@ fn generate(ports: &Ports, file: &Path) -> Result<(), Stop> {
         "ssh-keygen",
         &["-q", "-t", "ed25519", "-N", "", "-C", "deploy", "-f", &path],
     );
-    let answer = ports.run(&invocation)?;
-    if answer.success {
-        return Ok(());
-    }
+    let reason = match ports.run(&invocation)? {
+        Ok(answer) if answer.succeeded() => return Ok(()),
+        Ok(answer) => answer.stderr,
+        Err(error) => error.to_string(),
+    };
     Err(Stop::Refused(format!(
         "ssh-keygen cannot write {path}: {}",
-        answer.stderr.trim_end()
+        reason.trim_end()
     )))
 }
 
@@ -99,7 +100,7 @@ mod tests {
 
     use forge_kit::Storage;
     use forge_kit::interrupt::Flag;
-    use forge_testkit::{FakeMachine, Typed};
+    use forge_testkit::{Expect, FakeMachine, Typed};
 
     use super::*;
     use crate::app::fake::{environment, fork};
@@ -150,6 +151,18 @@ mod tests {
         let key = created(&machine, &env).unwrap();
 
         assert_eq!(key.file, PathBuf::from("/tmp/deploy-key.42-7/deploy"));
+    }
+
+    #[test]
+    fn a_missing_ssh_keygen_is_named_in_the_refusal() {
+        let machine = fork().missing(Expect::starts_with("ssh-keygen "), "ssh-keygen");
+
+        let failure = created(&machine, &environment()).unwrap_err();
+
+        assert_eq!(
+            failure.stop.to_string(),
+            "ssh-keygen cannot write /run/user/1000/deploy-key.42-7/deploy: cannot run ssh-keygen: No such file or directory (os error 2)"
+        );
     }
 
     #[test]

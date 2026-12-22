@@ -129,7 +129,7 @@ pub fn run_init_into(
             out,
             err: &mut err,
         };
-        steps::init(&flags, env, &mut ports)
+        steps::init(&flags, env, &mut ports).code()
     };
     Outcome {
         code,

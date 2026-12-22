@@ -1,17 +1,16 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr, clippy::print_stdout)]
+#![expect(clippy::disallowed_methods, clippy::print_stdout)]
 
 use std::env;
 use std::ffi::OsString;
 use std::io;
 
-use forge_kit::{Console, Machine, find_in_path};
+use forge_kit::{Console, Exit, Machine, find_in_path};
 
 use crate::app::ports::{Context, Ports};
 use crate::app::sync;
+use crate::error::Error;
 
 pub const SUBCOMMAND: &str = "upstream";
-
-const USAGE_ERROR: u8 = 2;
 
 const USAGE: &str = "Usage: forge upstream [--yes] [URL | OWNER/REPO]
 
@@ -66,17 +65,12 @@ pub fn parse(args: &[OsString]) -> Result<Parsed, ParseError> {
     Ok(Parsed::Run(options))
 }
 
-#[must_use]
-pub fn run(args: &[OsString]) -> u8 {
-    let options = match parse(args) {
-        Ok(Parsed::Run(options)) => options,
-        Ok(Parsed::Help) => {
+pub fn run(args: &[OsString], machine: &Machine) -> Result<Exit, Error> {
+    let options = match parse(args)? {
+        Parsed::Run(options) => options,
+        Parsed::Help => {
             print!("{USAGE}");
-            return 0;
-        }
-        Err(error) => {
-            eprintln!("forge upstream: {error}");
-            return USAGE_ERROR;
+            return Ok(Exit::Success);
         }
     };
 
@@ -89,19 +83,14 @@ pub fn run(args: &[OsString]) -> u8 {
     let mut stdout = io::stdout();
     let mut stderr = io::stderr();
     let mut ports = Ports {
-        commands: &Machine,
-        storage: &Machine,
+        commands: machine,
+        storage: machine,
         terminal: &mut terminal,
         out: &mut stdout,
         err: &mut stderr,
     };
-    match sync::sync(&options, &context, &mut ports) {
-        Ok(()) => 0,
-        Err(error) => {
-            eprintln!("forge upstream: {error}");
-            1
-        }
-    }
+    sync::sync(&options, &context, &mut ports)?;
+    Ok(Exit::Success)
 }
 
 #[cfg(test)]

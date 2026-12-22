@@ -71,19 +71,25 @@ pub fn layout_holders(partitions: &[Partition], target: &str) -> Vec<String> {
 }
 
 fn live_media(session: &Session) -> Result<Vec<String>, Stop> {
-    let mounted = session.run(&Invocation::new("findmnt", &["-no", "SOURCE", "/iso"]))?;
-    if !mounted.success {
+    let mounted = session
+        .run(&Invocation::new("findmnt", &["-no", "SOURCE", "/iso"]))?
+        .unwrap_or_default();
+    if !mounted.succeeded() {
         return Ok(Vec::new());
     }
     let mut source = mounted.line().to_owned();
 
-    let backing = session.run(&Invocation::new("losetup", &["-nO", "BACK-FILE", &source]))?;
-    if backing.success && !backing.line().is_empty() {
-        let holder = session.run(&Invocation::new(
-            "findmnt",
-            &["-no", "SOURCE", "-T", backing.line()],
-        ))?;
-        if !holder.success {
+    let backing = session
+        .run(&Invocation::new("losetup", &["-nO", "BACK-FILE", &source]))?
+        .unwrap_or_default();
+    if backing.succeeded() && !backing.line().is_empty() {
+        let holder = session
+            .run(&Invocation::new(
+                "findmnt",
+                &["-no", "SOURCE", "-T", backing.line()],
+            ))?
+            .unwrap_or_default();
+        if !holder.succeeded() {
             return Ok(Vec::new());
         }
         holder.line().clone_into(&mut source);
@@ -92,16 +98,20 @@ fn live_media(session: &Session) -> Result<Vec<String>, Stop> {
     if !session.ports.storage.is_block_device(source.as_ref()) {
         return Ok(Vec::new());
     }
-    let chain = session.run(&Invocation::new("lsblk", &["-nprs", "-o", "NAME", &source]))?;
+    let chain = session
+        .run(&Invocation::new("lsblk", &["-nprs", "-o", "NAME", &source]))?
+        .unwrap_or_default();
     Ok(chain.stdout.lines().map(str::to_owned).collect())
 }
 
 pub fn list(session: &Session) -> Result<Vec<String>, Stop> {
     let live = live_media(session)?;
-    let listing = session.run(&Invocation::new(
-        "lsblk",
-        &["-J", "-d", "-p", "-b", "-o", "NAME,TYPE,SIZE,RO"],
-    ))?;
+    let listing = session
+        .run(&Invocation::new(
+            "lsblk",
+            &["-J", "-d", "-p", "-b", "-o", "NAME,TYPE,SIZE,RO"],
+        ))?
+        .unwrap_or_default();
     Ok(candidates(&listing.stdout, &live))
 }
 
@@ -114,8 +124,12 @@ pub fn others_with_layout(session: &Session, target: &str) -> Result<Vec<String>
 }
 
 pub fn describe(session: &Session, disk: &str) -> Result<String, Stop> {
-    let size = session.run(&Invocation::new("lsblk", &["-dno", "SIZE", disk]))?;
-    let model = session.run(&Invocation::new("lsblk", &["-dno", "MODEL", disk]))?;
+    let size = session
+        .run(&Invocation::new("lsblk", &["-dno", "SIZE", disk]))?
+        .unwrap_or_default();
+    let model = session
+        .run(&Invocation::new("lsblk", &["-dno", "MODEL", disk]))?
+        .unwrap_or_default();
     let size = size.line().replace(' ', "");
     let model = model
         .stdout

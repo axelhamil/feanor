@@ -48,7 +48,7 @@ fn io_error(action: &str) -> impl FnOnce(io::Error) -> BadgesError {
 }
 
 #[must_use]
-pub fn run(args: &[OsString]) -> u8 {
+pub fn run(args: &[OsString], machine: &Machine) -> u8 {
     let args: Vec<String> = args
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
@@ -62,8 +62,8 @@ pub fn run(args: &[OsString]) -> u8 {
         ["reproducibility", summary, out_dir] => {
             reproducibility(Path::new(summary), Path::new(out_dir), &mut out)
         }
-        ["publish", dir] => return publish(Path::new(dir), &mut out, &mut err),
-        ["read", file] => return read(file, &mut out, &mut err),
+        ["publish", dir] => return publish(machine, Path::new(dir), &mut out, &mut err),
+        ["read", file] => return read(machine, file, &mut out, &mut err),
         ["-h" | "--help", ..] => {
             let _ = writeln!(out, "{USAGE}");
             return 0;
@@ -267,8 +267,8 @@ fn reproducibility(summary: &Path, out_dir: &Path, out: &mut dyn Write) -> Resul
     Ok(())
 }
 
-fn publish(dir: &Path, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
-    match badges_branch::publish(&Machine, ".", dir, err) {
+fn publish(machine: &Machine, dir: &Path, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    match badges_branch::publish(machine, ".", dir, err) {
         Ok(published) => {
             let _ = writeln!(out, "ci-badges: {}", published.message());
             0
@@ -280,8 +280,8 @@ fn publish(dir: &Path, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     }
 }
 
-fn read(file: &str, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
-    match badges_branch::read(&Machine, ".", file) {
+fn read(machine: &Machine, file: &str, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    match badges_branch::read(machine, ".", file) {
         Ok(text) => {
             let _ = write!(out, "{text}");
             0

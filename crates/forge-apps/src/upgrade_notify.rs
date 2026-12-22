@@ -56,10 +56,12 @@ pub fn run(commands: &impl Commands, paths: &Paths, err: &mut impl Write) -> u8 
         return 0;
     }
 
-    let running = commands.run(&Invocation::new(
-        &paths.nixos_version,
-        &["--configuration-revision"],
-    ));
+    let running = commands
+        .run(&Invocation::new(
+            &paths.nixos_version,
+            &["--configuration-revision"],
+        ))
+        .unwrap_or_default();
     let body = body(&state, running.line());
 
     let notified = commands.run(
@@ -69,7 +71,7 @@ pub fn run(commands: &impl Commands, paths: &Paths, err: &mut impl Write) -> u8 
         )
         .loud(),
     );
-    if !notified.success {
+    if !notified.is_ok_and(|notified| notified.succeeded()) {
         let _ = writeln!(
             err,
             "no notification daemon answered; the upgrade is announced at the next session"

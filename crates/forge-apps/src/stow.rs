@@ -9,7 +9,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use forge_kit::{Answer, Commands, Invocation};
+use forge_kit::{Answer, Coded, Commands, Invocation, RunError};
 
 pub const USAGE: &str =
     "usage: stow-dotfiles prune|check|apply <dotfiles> <target> <state> [--dotfiles] [package...]";
@@ -141,9 +141,13 @@ fn is_mirror(package: &OsStr) -> bool {
     package == MIRROR
 }
 
-fn report_failure(answer: &Answer, err: &mut impl Write) {
-    if !answer.success && !answer.stderr.is_empty() {
-        let _ = write!(err, "{}", answer.stderr);
+fn exit_code(ran: Result<Answer, RunError>, err: &mut impl Write) -> u8 {
+    match ran {
+        Ok(answer) => answer.exit_code(),
+        Err(error) => {
+            let _ = write!(err, "{error}");
+            error.exit().code()
+        }
     }
 }
 
@@ -201,16 +205,15 @@ impl<C: Commands> Stow<'_, C> {
             if package.is_empty() || wanted.contains(package) || !self.has(package) {
                 continue;
             }
-            let answer = match self.invocation(package, "--delete") {
-                Ok(invocation) => self.commands.run(&invocation.attached()),
+            let code = match self.invocation(package, "--delete") {
+                Ok(invocation) => exit_code(self.commands.run(&invocation.attached()), err),
                 Err(error) => {
                     let _ = writeln!(err, "stow-dotfiles: {error}");
                     return 1;
                 }
             };
-            if !answer.success {
-                report_failure(&answer, err);
-                return answer.exit_code();
+            if code != 0 {
+                return code;
             }
         }
         0
@@ -219,13 +222,11 @@ impl<C: Commands> Stow<'_, C> {
     fn check(&self, packages: &[OsString], err: &mut impl Write) -> u8 {
         for package in packages {
             let report = match self.invocation(package, "--simulate") {
-                Ok(invocation) => {
-                    let answer = self.commands.run(&invocation.timeout(SIMULATE_TIMEOUT));
-                    if answer.success {
-                        continue;
-                    }
-                    answer.stdout + &answer.stderr
-                }
+                Ok(invocation) => match self.commands.run(&invocation.timeout(SIMULATE_TIMEOUT)) {
+                    Ok(answer) if answer.succeeded() => continue,
+                    Ok(answer) => answer.output(),
+                    Err(error) => error.to_string(),
+                },
                 Err(error) => format!("stow-dotfiles: {error}"),
             };
             let report = report.trim_end_matches('\n');
@@ -259,11 +260,7 @@ impl<C: Commands> Stow<'_, C> {
     fn apply(&self, packages: &[OsString], user: &str, err: &mut impl Write) -> u8 {
         for package in packages {
             let linked = match self.invocation(package, "--restow") {
-                Ok(invocation) => {
-                    let answer = self.commands.run(&invocation.attached());
-                    report_failure(&answer, err);
-                    answer.success
-                }
+                Ok(invocation) => exit_code(self.commands.run(&invocation.attached()), err) == 0,
                 Err(error) => {
                     let _ = writeln!(err, "stow-dotfiles: {error}");
                     false

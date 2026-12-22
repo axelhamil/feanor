@@ -12,7 +12,7 @@ fn main() -> ExitCode {
     let args: Vec<OsString> = env::args_os().skip(1).collect();
     let user = env::var("USER").unwrap_or_default();
     ExitCode::from(stow::run(
-        &Machine,
+        &Machine::new(None),
         &args,
         Environment {
             user: &user,

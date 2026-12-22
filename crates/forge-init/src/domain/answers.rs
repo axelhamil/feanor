@@ -1,7 +1,7 @@
 use std::io;
 use std::path::Path;
 
-use forge_kit::interrupt::SIGINT;
+use forge_kit::interrupt::{Interrupted, SIGINT};
 use forge_kit::{Pattern, PatternInvalid};
 
 use crate::app::ports::Ports;
@@ -335,7 +335,7 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
         let answer = self.ports.terminal.line(prompt);
         self.ports.checkpoint()?;
         answer.map_err(|error| match error.kind() {
-            io::ErrorKind::Interrupted => Stop::Interrupted(SIGINT),
+            io::ErrorKind::Interrupted => Interrupted(SIGINT).into(),
             _ => no_answer(),
         })
     }

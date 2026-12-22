@@ -6,16 +6,18 @@ use std::io::{self, Read};
 use std::os::unix::fs::FileTypeExt;
 use std::path::Path;
 
-use forge_kit::{Machine, Storage, remove_if_exists};
+use forge_kit::{Storage, remove_if_exists};
 
 use crate::app::ports::TpmHost;
 
 const TPM_DEVICE: &str = "/dev/tpmrm0";
 const UNLOCK_KEY_BYTES: usize = 48;
 
-pub struct TpmDevice;
+pub struct TpmDevice<'a> {
+    pub storage: &'a dyn Storage,
+}
 
-impl TpmHost for TpmDevice {
+impl TpmHost for TpmDevice<'_> {
     fn has_tpm(&self) -> bool {
         fs::metadata(TPM_DEVICE).is_ok_and(|metadata| metadata.file_type().is_char_device())
     }
@@ -27,7 +29,7 @@ impl TpmHost for TpmDevice {
             let _ = write!(key, "{byte:02x}");
             key
         });
-        Machine.install_file(path, key.as_bytes(), 0o600)
+        self.storage.install_file(path, key.as_bytes(), 0o600)
     }
 
     fn remove_file(&self, path: &Path) -> io::Result<()> {

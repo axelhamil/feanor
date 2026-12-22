@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use forge_kit::git::remote::{fork_flake, github_repository, is_upstream};
-use forge_kit::{Git, Invocation};
+use forge_kit::{Answer, Coded, Exit, Git, Invocation};
 
 use crate::app::key::{self, DeployKey};
 use crate::app::ports::Ports;
@@ -16,10 +16,10 @@ const FORMAT_TIMEOUT: Duration = Duration::from_secs(600);
 const KEPT_EXAMPLES: [&str; 2] = ["example-server", "example-pi"];
 const CHECKOUT: &str = ".";
 
-pub fn init(flags: &Flags, env: &Environment, ports: &mut Ports) -> u8 {
+pub fn init(flags: &Flags, env: &Environment, ports: &mut Ports) -> Exit {
     match steps(flags, env, ports) {
-        Ok(()) => 0,
-        Err(stop) => stop.exit_code(),
+        Ok(()) => Exit::Success,
+        Err(stop) => stop.exit(),
     }
 }
 
@@ -101,12 +101,14 @@ fn prepare(
 
 fn checkout(ports: &mut Ports) -> Result<PathBuf, Stop> {
     let outside = || Stop::Refused("run it inside a git checkout of your fork".to_owned());
-    let answer = ports.run(&Invocation::new(
-        "git",
-        &["rev-parse", "--is-inside-work-tree", "--show-cdup"],
-    ))?;
+    let answer = ports
+        .run(&Invocation::new(
+            "git",
+            &["rev-parse", "--is-inside-work-tree", "--show-cdup"],
+        ))?
+        .unwrap_or_default();
     let mut lines = answer.stdout.lines();
-    if !answer.success || lines.next() != Some("true") {
+    if !answer.succeeded() || lines.next() != Some("true") {
         return Err(outside());
     }
     let top = match lines.next().unwrap_or_default() {
@@ -137,7 +139,7 @@ pub fn shell_quoted(text: &str) -> String {
 fn git(ports: &Ports, args: &[&str]) -> Result<(), Stop> {
     let answer = Git::new(ports.commands, CHECKOUT).loud(args);
     ports.checkpoint()?;
-    if answer.success {
+    if answer.is_ok_and(|answer| answer.succeeded()) {
         return Ok(());
     }
     Err(Stop::Refused(format!("git {} failed", args.join(" "))))
@@ -146,7 +148,10 @@ fn git(ports: &Ports, args: &[&str]) -> Result<(), Stop> {
 fn origin(ports: &Ports) -> Result<Option<String>, Stop> {
     let answer = Git::new(ports.commands, CHECKOUT).quiet(&["remote", "get-url", "origin"]);
     ports.checkpoint()?;
-    Ok(answer.success.then(|| answer.line().to_owned()))
+    Ok(answer
+        .ok()
+        .filter(Answer::succeeded)
+        .map(|answer| answer.line().to_owned()))
 }
 
 struct Fork<'f> {
@@ -229,7 +234,10 @@ impl Fork<'_> {
         let invocation = Invocation::new("nix", &args)
             .timeout(FORMAT_TIMEOUT)
             .discard_output();
-        if !ports.run(&invocation)?.success {
+        if !ports
+            .run(&invocation)?
+            .is_ok_and(|answer| answer.succeeded())
+        {
             ports.warn("forge init: nix fmt failed, run it yourself");
         }
         Ok(())

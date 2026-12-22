@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use forge_kit::{Commands, Invocation};
+use forge_kit::{Commands, Exit, Invocation};
 
 pub const USAGE: &str =
     "Usage: forge enroll fido2 <LUKS device>, this host has no disk feature to default to";
@@ -11,33 +11,34 @@ pub fn run(
     commands: &dyn Commands,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> u8 {
+) -> Exit {
     let Some(device) = device
         .or(default_device)
         .filter(|device| !device.is_empty())
     else {
         let _ = writeln!(err, "{USAGE}");
-        return 1;
+        return Exit::Failure;
     };
 
     let enrolled = commands
-        .run(&Invocation::new("systemd-cryptenroll", &["--fido2-device=auto", device]).attached());
-    if !enrolled.success {
-        return enrolled.exit_code();
+        .run(&Invocation::new("systemd-cryptenroll", &["--fido2-device=auto", device]).attached())
+        .unwrap_or_default();
+    if !enrolled.succeeded() {
+        return Exit::Child(enrolled.exit_code());
     }
 
     let _ = writeln!(
         out,
         "Enrolled a security key on {device}, the passphrase stays as a fallback"
     );
-    0
+    Exit::Success
 }
 
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
 
-    use forge_kit::{Answer, Output};
+    use forge_kit::{Answer, Output, RunError};
 
     use super::*;
 
@@ -64,9 +65,9 @@ mod tests {
     }
 
     impl Commands for Cryptenroll {
-        fn run(&self, invocation: &Invocation) -> Answer {
+        fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
             self.runs.borrow_mut().push(invocation.clone());
-            self.answer.clone()
+            Ok(self.answer.clone())
         }
     }
 
@@ -76,7 +77,7 @@ mod tests {
         commands: &Cryptenroll,
     ) -> (u8, String, String) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let code = run(device, default_device, commands, &mut out, &mut err);
+        let code = run(device, default_device, commands, &mut out, &mut err).code();
         (
             code,
             String::from_utf8(out).unwrap(),

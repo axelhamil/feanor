@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::fs;
 
 use forge_apps::upgrade_notify::{self, Paths};
-use forge_kit::{Answer, Commands, Invocation};
+use forge_kit::{Answer, Commands, Invocation, RunError};
 use tempfile::TempDir;
 
 struct Desktop {
@@ -20,20 +20,20 @@ struct Desktop {
 }
 
 impl Commands for Desktop {
-    fn run(&self, invocation: &Invocation) -> Answer {
+    fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
         if invocation.program == "notify-send" {
             self.notifications
                 .borrow_mut()
                 .push(invocation.args.clone());
-            return if self.daemon {
+            return Ok(if self.daemon {
                 Answer::ok("")
             } else {
                 Answer::failed("cannot connect")
-            };
+            });
         }
         assert_eq!(invocation.program, "/fake/nixos-version");
         assert_eq!(invocation.args, ["--configuration-revision"]);
-        Answer::ok(&format!("{}\n", self.running))
+        Ok(Answer::ok(&format!("{}\n", self.running)))
     }
 }
 

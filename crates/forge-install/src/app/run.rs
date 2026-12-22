@@ -4,17 +4,16 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use forge_kit::interrupt::{self, Flag};
+use forge_kit::interrupt::{Flag, Interrupted};
 use forge_kit::os::privilege;
-use forge_kit::{Answer, Console, Machine, load_settings};
+use forge_kit::{Answer, Coded, Console, Exit, Machine, load_settings};
 
 use crate::app::install::install;
 use crate::app::ports::Ports;
+use crate::error::Error;
 use crate::settings::Config;
 
 pub const SUBCOMMAND: &str = "install";
-
-const USAGE_ERROR: u8 = 2;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Options {
@@ -50,12 +49,11 @@ pub enum ParseError {
     Missing(&'static str),
 }
 
-impl ParseError {
-    #[must_use]
-    pub fn exit_code(&self) -> u8 {
+impl Coded for ParseError {
+    fn code(&self) -> &'static str {
         match self {
-            Self::Unknown(_) => USAGE_ERROR,
-            Self::Missing(_) => 1,
+            Self::Unknown(_) => "INSTALL_ARGS_USAGE",
+            Self::Missing(_) => "INSTALL_ARGS_INVALID",
         }
     }
 }
@@ -119,75 +117,69 @@ pub enum Stop {
     Refused(String),
     #[error("stopped with exit code {0}")]
     Quit(u8),
-    #[error("stopped by signal {0}")]
-    Interrupted(i32),
+    #[error(transparent)]
+    Interrupted(#[from] Interrupted),
 }
 
-impl Stop {
-    #[must_use]
-    pub fn exit_code(&self) -> u8 {
+impl Coded for Stop {
+    fn code(&self) -> &'static str {
         match self {
-            Self::Refused(_) => 1,
-            Self::Quit(code) => *code,
-            Self::Interrupted(signal) => interrupt::exit_code(*signal),
+            Self::Refused(_) => "INSTALL_REFUSED",
+            Self::Quit(_) => "INSTALL_STEP_CHILD_FAILED",
+            Self::Interrupted(interrupted) => interrupted.code(),
         }
     }
 
+    fn exit(&self) -> Exit {
+        match self {
+            Self::Refused(_) => Exit::of_code(self.code()),
+            Self::Quit(code) => Exit::Child(*code),
+            Self::Interrupted(interrupted) => interrupted.exit(),
+        }
+    }
+}
+
+impl Stop {
     pub(crate) fn failed(answer: &Answer) -> Self {
         Self::Quit(answer.exit_code())
     }
 }
 
-#[must_use]
-pub fn run(args: &[OsString], config_path: Option<&Path>) -> u8 {
+pub fn run(
+    args: &[OsString],
+    config_path: Option<&Path>,
+    machine: &Machine,
+) -> Result<Exit, Error> {
     if !privilege::runs_as_root() {
-        let error = privilege::reexec_as_root(SUBCOMMAND, args);
-        eprintln!("forge install: cannot run sudo: {error}");
-        return 1;
+        return Err(Error::Sudo(privilege::reexec_as_root(SUBCOMMAND, args)));
     }
 
-    let config: Config = match load_settings(config_path) {
-        Ok(config) => config,
-        Err(error) => {
-            eprintln!("forge install: {error}");
-            return 1;
-        }
-    };
-
+    let config: Config = load_settings(config_path)?;
     let options = match parse(args) {
         Ok(Parsed::Run(options)) => options,
         Ok(Parsed::Help) => {
             print!("{}", usage(&config.host_name));
-            return 0;
+            return Ok(Exit::Success);
         }
-        Err(error @ ParseError::Missing(_)) => {
-            eprintln!("forge install: {error}");
-            return error.exit_code();
-        }
-        Err(error) => {
+        Err(error @ ParseError::Unknown(_)) => {
             eprint!("{}", usage(&config.host_name));
-            return error.exit_code();
+            return Ok(error.exit());
         }
+        Err(error @ ParseError::Missing(_)) => return Err(error.into()),
     };
 
-    let interrupt = match Flag::register() {
-        Ok(flag) => flag,
-        Err(error) => {
-            eprintln!("forge install: cannot watch for interrupts: {error}");
-            return 1;
-        }
-    };
+    let interrupt = Flag::register().map_err(Error::Signals)?;
     let mut terminal = Console::stdio(Some(interrupt.clone()));
     let mut stderr = io::stderr();
     let mut ports = Ports {
-        commands: &Machine,
-        files: &Machine,
-        storage: &Machine,
+        commands: machine,
+        files: machine,
+        storage: machine,
         terminal: &mut terminal,
         interrupt: &interrupt,
         out: &mut stderr,
     };
-    install(&config, &options, &mut ports)
+    Ok(install(&config, &options, &mut ports))
 }
 
 #[cfg(test)]
@@ -257,7 +249,7 @@ mod tests {
         let error = parsed(&["--disk", "/dev/vda", "--force"]).unwrap_err();
 
         assert_eq!(error, ParseError::Unknown("--force".to_owned()));
-        assert_eq!(error.exit_code(), 2);
+        assert_eq!(error.exit().code(), 2);
     }
 
     #[test]
@@ -270,7 +262,7 @@ mod tests {
             parsed(&["--passphrase-file", ""]).unwrap_err(),
             ParseError::Missing("--passphrase-file needs a file")
         );
-        assert_eq!(parsed(&["--password-file"]).unwrap_err().exit_code(), 1);
+        assert_eq!(parsed(&["--password-file"]).unwrap_err().exit().code(), 1);
     }
 
     #[test]
@@ -293,14 +285,14 @@ mod tests {
 
     #[test]
     fn an_interrupt_exits_130_and_a_stop_request_143() {
-        assert_eq!(Stop::Interrupted(2).exit_code(), 130);
-        assert_eq!(Stop::Interrupted(15).exit_code(), 143);
-        assert_eq!(Stop::Interrupted(1).exit_code(), 129);
+        assert_eq!(Stop::from(Interrupted(2)).exit().code(), 130);
+        assert_eq!(Stop::from(Interrupted(15)).exit().code(), 143);
+        assert_eq!(Stop::from(Interrupted(1)).exit().code(), 129);
     }
 
     #[test]
     fn a_failed_step_exits_with_its_own_code() {
-        assert_eq!(Stop::failed(&Answer::exited(4)).exit_code(), 4);
-        assert_eq!(Stop::failed(&Answer::failed("killed")).exit_code(), 1);
+        assert_eq!(Stop::failed(&Answer::exited(4)).exit().code(), 4);
+        assert_eq!(Stop::failed(&Answer::failed("killed")).exit().code(), 1);
     }
 }

@@ -23,10 +23,14 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
         return report.line(Status::Skip, CHECK, "no btrbk snapshots on this host");
     };
 
-    let result = context.system.commands.run(&Invocation::new(
-        "systemctl",
-        &["show", "-p", "Result", "--value", SERVICE],
-    ));
+    let result = context
+        .system
+        .commands
+        .run(&Invocation::new(
+            "systemctl",
+            &["show", "-p", "Result", "--value", SERVICE],
+        ))
+        .unwrap_or_default();
     if result.stdout.trim_end() != "success" {
         return report.hinted(
             Status::Fail,
@@ -92,10 +96,14 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
 }
 
 fn calendar_interval(context: &Context, calendar: &str) -> i64 {
-    let answer = context.system.commands.run(
-        &Invocation::new("systemd-analyze", &["calendar", "--iterations=2", calendar])
-            .env("TZ", "UTC"),
-    );
+    let answer = context
+        .system
+        .commands
+        .run(
+            &Invocation::new("systemd-analyze", &["calendar", "--iterations=2", calendar])
+                .env("TZ", "UTC"),
+        )
+        .unwrap_or_default();
     let elapses: Vec<&str> = answer
         .stdout
         .lines()
@@ -125,10 +133,14 @@ fn utc_seconds(elapse: &str) -> Option<i64> {
 }
 
 fn unix_property(context: &Context, property: &str, unit: &str) -> i64 {
-    let answer = context.system.commands.run(&Invocation::new(
-        "systemctl",
-        &["show", "--timestamp=unix", "-p", property, "--value", unit],
-    ));
+    let answer = context
+        .system
+        .commands
+        .run(&Invocation::new(
+            "systemctl",
+            &["show", "--timestamp=unix", "-p", property, "--value", unit],
+        ))
+        .unwrap_or_default();
     let value = answer.stdout.trim_end();
     let value = value.strip_prefix('@').unwrap_or(value);
     if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {

@@ -9,7 +9,6 @@ use super::Machine;
 use super::commands::command;
 use crate::invocation::{Invocation, Output};
 use crate::ports::streams::{Streamed, Streams};
-use crate::process;
 
 impl Streams for Machine {
     fn stream(&self, invocation: &Invocation, log: &Path) -> io::Result<Streamed> {
@@ -44,7 +43,7 @@ impl Streams for Machine {
             }
         }
         let succeeded = child.wait()?.success();
-        process::die_if_stopping();
+        self.stopping.die_if_stopping();
         Ok(Streamed { succeeded, logged })
     }
 }
@@ -60,7 +59,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let log = dir.path().join("rebuild.log");
 
-        let streamed = Machine
+        let streamed = Machine::new(None)
             .stream(
                 &Invocation::new("sh", &["-c", "echo out; echo err >&2; exit 3"]),
                 &log,
@@ -78,7 +77,7 @@ mod tests {
         let log = dir.path().join("build.log");
         let out_paths = dir.path().join("out-paths");
 
-        let streamed = Machine
+        let streamed = Machine::new(None)
             .stream(
                 &Invocation::new("sh", &["-c", "echo out; echo err >&2"]).stdout_to(&out_paths),
                 &log,
@@ -92,7 +91,7 @@ mod tests {
 
     #[test]
     fn a_log_that_cannot_be_written_lets_the_rebuild_finish() {
-        let streamed = Machine
+        let streamed = Machine::new(None)
             .stream(
                 &Invocation::new(
                     "sh",

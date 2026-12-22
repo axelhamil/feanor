@@ -70,8 +70,8 @@ pub fn ci<T: DeserializeOwned>(commands: &dyn Commands, attr: &str) -> Result<T,
 }
 
 fn output(commands: &dyn Commands, invocation: &Invocation) -> Result<String, JobsError> {
-    let answer = commands.run(invocation);
-    if !answer.success {
+    let answer = commands.run(invocation).unwrap_or_default();
+    if !answer.succeeded() {
         return Err(JobsError::Failed {
             command: invocation.command_line(),
         });

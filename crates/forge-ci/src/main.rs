@@ -5,6 +5,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use forge_ci::{badges, build, drv_unchanged, flaky, plan, promote, report, reproducibility};
+use forge_kit::Machine;
+use forge_kit::interrupt::Flag;
 
 #[derive(Parser)]
 #[command(
@@ -138,20 +140,21 @@ enum Command {
 
 fn main() -> ExitCode {
     let command = Cli::parse().command;
-    if let Err(error) = forge_kit::process::stop_children_on_signals() {
-        eprintln!("forge-ci: cannot watch for signals: {error}");
-    }
+    let stop = Flag::register()
+        .inspect_err(|error| eprintln!("forge-ci: cannot watch for signals: {error}"))
+        .ok();
+    let machine = Machine::new(stop);
     let code = match command {
-        Command::Plan { args } => plan::run(&args),
-        Command::Build { args } => build::run(&args),
+        Command::Plan { args } => plan::run(&args, &machine),
+        Command::Build { args } => build::run(&args, &machine),
         Command::Report { args } => report::run(&args),
-        Command::Promote { args } => promote::run(&args),
-        Command::Badges { args } => badges::run(&args),
-        Command::Reproducibility { args } => reproducibility::run(&args),
-        Command::DrvUnchanged { args } => drv_unchanged::run(&args),
-        Command::Flaky { args } => flaky::run::run(&args),
-        Command::FlakyPlan { args } => flaky::plan::run(&args),
-        Command::FlakyReport { args } => flaky::report::run(&args),
+        Command::Promote { args } => promote::run(&args, &machine),
+        Command::Badges { args } => badges::run(&args, &machine),
+        Command::Reproducibility { args } => reproducibility::run(&args, &machine),
+        Command::DrvUnchanged { args } => drv_unchanged::run(&args, &machine),
+        Command::Flaky { args } => flaky::run::run(&args, &machine),
+        Command::FlakyPlan { args } => flaky::plan::run(&args, &machine),
+        Command::FlakyReport { args } => flaky::report::run(&args, &machine),
     };
     ExitCode::from(code)
 }

@@ -1,7 +1,6 @@
 use std::time::Duration;
 
-use forge_kit::Storage;
-use forge_kit::{Commands, Invocation};
+use forge_kit::{Coded, Commands, Exit, Invocation, Storage};
 use zeroize::Zeroizing;
 
 use crate::app::ports::{Ports, Session};
@@ -12,15 +11,15 @@ use crate::settings::Config;
 
 const UNMOUNT_TIMEOUT: Duration = Duration::from_secs(600);
 
-pub fn install(config: &Config, options: &Options, ports: &mut Ports) -> u8 {
+pub fn install(config: &Config, options: &Options, ports: &mut Ports) -> Exit {
     let mut session = Session { config, ports };
     match steps(&mut session, options) {
-        Ok(()) => 0,
+        Ok(()) => Exit::Success,
         Err(stop) => {
             if let Stop::Refused(message) = &stop {
                 let _ = write!(session.ports.out, "\nforge install: {message}\n");
             }
-            stop.exit_code()
+            stop.exit()
         }
     }
 }
@@ -172,7 +171,8 @@ fn apply(session: &mut Session, options: &Options, plan: &Plan) -> Result<bool, 
     session.say("Recording the hardware report in /persist/facter.json");
     let report = session
         .run(&Invocation::new("nixos-facter", &["-o", "/mnt/persist/facter.json"]).attached())?;
-    if !report.success {
+    let report_saved = report.is_ok_and(|report| report.succeeded());
+    if !report_saved {
         session.print("No hardware report: nixos-facter failed, the install goes on.\n");
     }
 
@@ -192,7 +192,7 @@ fn apply(session: &mut Session, options: &Options, plan: &Plan) -> Result<bool, 
     )?;
     release.target();
     session.checkpoint()?;
-    Ok(report.success)
+    Ok(report_saved)
 }
 
 fn finish(
@@ -224,8 +224,8 @@ fn finish(
 }
 
 fn succeed(session: &Session, invocation: &Invocation) -> Result<(), Stop> {
-    let answer = session.run(invocation)?;
-    if answer.success {
+    let answer = session.run(invocation)?.unwrap_or_default();
+    if answer.succeeded() {
         return Ok(());
     }
     Err(Stop::failed(&answer))
@@ -320,12 +320,12 @@ struct Release<'a> {
 
 impl Release<'_> {
     fn target(&self) {
-        self.commands.run(
+        let _ = self.commands.run(
             &Invocation::new("umount", &["-R", "/mnt"])
                 .timeout(UNMOUNT_TIMEOUT)
                 .discard_output(),
         );
-        self.commands.run(
+        let _ = self.commands.run(
             &Invocation::new("cryptsetup", &["close", &self.config.luks_name]).discard_output(),
         );
     }
@@ -453,7 +453,7 @@ mod tests {
             interrupt: flag,
             out: &mut out,
         };
-        let code = install(config, &options(args), &mut ports);
+        let code = install(config, &options(args), &mut ports).code();
         Outcome {
             code,
             printed: String::from_utf8(out).unwrap(),
@@ -497,6 +497,23 @@ mod tests {
             Change::Removed(PathBuf::from("/tmp/secret.key")),
             Change::Removed(PathBuf::from("/run/install-host/disk")),
         ]
+    }
+
+    #[test]
+    fn a_password_that_cannot_be_hashed_shows_why_and_erases_nothing() {
+        let machine = installer().missing("mkpasswd --method=yescrypt --stdin", "mkpasswd");
+
+        let outcome = run(&UNATTENDED, &machine, &with_files(), &mut Typed::new(&[]));
+
+        assert_eq!(outcome.code, 1);
+        assert!(
+            outcome
+                .printed
+                .ends_with("cannot run mkpasswd: No such file or directory (os error 2)"),
+            "{}",
+            outcome.printed
+        );
+        assert!(!machine.erased());
     }
 
     #[test]

@@ -47,8 +47,8 @@ fn hosts(commands: &dyn Commands) -> Result<Vec<String>, ReproducibilityError> {
     )
     .timeout(EVALUATION_TIMEOUT)
     .loud();
-    let answer = commands.run(&invocation);
-    if !answer.success {
+    let answer = commands.run(&invocation).unwrap_or_default();
+    if !answer.succeeded() {
         return Err(ReproducibilityError::Hosts(invocation.command_line()));
     }
     serde_json::from_str(&answer.stdout)
@@ -227,7 +227,7 @@ fn compare(
 }
 
 #[must_use]
-pub fn run(args: &[OsString]) -> u8 {
+pub fn run(args: &[OsString], machine: &Machine) -> u8 {
     let first = args.first().and_then(|arg| arg.to_str());
     if matches!(first, Some("-h" | "--help")) {
         println!("{USAGE}");
@@ -239,7 +239,7 @@ pub fn run(args: &[OsString]) -> u8 {
     }
 
     let hosts = if args.is_empty() {
-        match hosts(&Machine) {
+        match hosts(machine) {
             Ok(hosts) => hosts,
             Err(error) => {
                 eprintln!("{error}");
@@ -253,8 +253,8 @@ pub fn run(args: &[OsString]) -> u8 {
     };
 
     match compare(
-        &Machine,
-        &Machine,
+        machine,
+        machine,
         &hosts,
         &mut io::stdout(),
         &mut io::stderr(),

@@ -19,9 +19,12 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 | `infra/` | the adapter of a port this crate declares, when the kit has none | a rule |
 | binary roots: `forge/src/{main.rs,commands/}`, `forge-ci/src/{main.rs,commands/}`, `forge-apps/src/bin/` | environment, adapters, signals, final error, exit code | a rule |
 
-- The consumer declares the port. A port has one production adapter: the kit's `Machine` or the crate's `infra/`.
+- The consumer declares the port. A port has one production adapter: the kit's `Machine` or the crate's `infra/`. `Machine` is built in a binary root and handed down.
 - A constant regex is a `forge_kit::Pattern`, listed in the crate's `patterns.rs` test: a broken one is an error, never a silent miss.
-- Errors are `thiserror` enums, never a `String`. Guard clauses; no `unwrap`, `expect`, `panic!` or indexing outside tests.
+- Errors are `thiserror` enums, never a `String`. One per capability, `forge_<capability>::Error`, which implements `Coded`: its code is never printed, its suffix picks the exit in `forge-kit/src/error/coded.rs` (`_USAGE` 2, the rest 1), and only an interrupt, a child's code or a stated policy overrides `exit()`. `forge-kit/tests/error_codes.rs` freezes the codes of the kit.
+- A capability's `run` returns `Result<Exit, Error>` and prints no final error: the binary root does, through `report`.
+- `Commands::run` fails with a `RunError` when a command did not start, timed out or printed too much; a command that ran and failed is an `Answer`. Where the reason was shown, show the `RunError` too; `unwrap_or_default()` is an answer that did not succeed, for a site that tolerates both.
+- Guard clauses; no `unwrap`, `expect`, `panic!` or indexing outside tests.
 
 ## The ratchet
 
@@ -35,7 +38,7 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 ## Tests
 
 - Fakes come from `forge-testkit`, a dev-dependency only: `FakeMachine` (every kit port except `Streams` and `Terminal`), `Typed` (the terminal), `FakeBin` and `sandbox` (a built binary with stand-ins on its `PATH`). A fake stays local only when it behaves like one command's subject (`Tpm`, `Esps`) or when moving it would change an assertion.
-- `FakeMachine`: the last answer given for a command wins, so a test overrides the defaults of its helper; `answers` plays a sequence and keeps its last; an unanswered command exits 127 and names itself unless `otherwise` says more.
+- `FakeMachine`: the last answer given for a command wins, so a test overrides the defaults of its helper; `answers` plays a sequence and keeps its last; `missing` and `fails` give a `RunError`; an unanswered command exits 127 and names itself unless `otherwise` says more.
 - `tests/surface.rs` of each binary freezes its output and exit codes. A changed surface snapshot is a user-visible change: it comes with its docs, never with a refactor.
 - A `.snap` is renamed with `git mv` when its module moves, never regenerated.
 - What only a real system proves (boot, disks, TPM, users) is a VM check, not a Rust test.

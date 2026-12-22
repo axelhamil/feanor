@@ -38,7 +38,6 @@ const PENDING: &[&str] = &[
     "forge-doctor/src/app/lost_files.rs",
     "forge-doctor/src/settings.rs",
     "forge-dual-boot/src/app/run.rs",
-    "forge-enroll/src/app/run.rs",
     "forge-enroll/src/app/tpm2.rs",
     "forge-init/src/app/run.rs",
     "forge-install/src/app/run.rs",
@@ -136,7 +135,7 @@ const DOMAIN_KIT_VALUES: &[&str] = &[
     "forge_kit::git::remote",
 ];
 
-const NOT_PORTS: &[&str] = &["Settings"];
+const NOT_PORTS: &[&str] = &["Coded", "Settings"];
 
 #[derive(Default)]
 struct Source {

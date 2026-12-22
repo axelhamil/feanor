@@ -1,11 +1,10 @@
-#![expect(clippy::print_stderr)]
-
 use std::io;
 use std::path::Path;
 
-use forge_kit::{ConfigError, Machine, load_settings};
+use forge_kit::{ConfigError, Exit, Machine, load_settings};
 
 use crate::app::{fido2, tpm2};
+use crate::error::Error;
 use crate::settings::Config;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,7 +14,8 @@ pub enum Method<'a> {
 }
 
 impl Method<'_> {
-    fn name(self) -> &'static str {
+    #[must_use]
+    pub fn name(self) -> &'static str {
         match self {
             Self::Tpm2 => "tpm2",
             Self::Fido2 { .. } => "fido2",
@@ -23,25 +23,18 @@ impl Method<'_> {
     }
 }
 
-#[must_use]
-pub fn run(method: Method, config_path: Option<&Path>) -> u8 {
-    let config = match config_for(method, load_settings(config_path)) {
-        Ok(config) => config,
-        Err(error) => {
-            eprintln!("forge enroll {}: {error}", method.name());
-            return 1;
-        }
-    };
+pub fn run(method: Method, config_path: Option<&Path>, machine: &Machine) -> Result<Exit, Error> {
+    let config = config_for(method, load_settings(config_path))?;
 
     match method {
-        Method::Tpm2 => tpm2::start(&config),
-        Method::Fido2 { device } => fido2::run(
+        Method::Tpm2 => tpm2::start(&config, machine),
+        Method::Fido2 { device } => Ok(fido2::run(
             device,
             config.luks_device.as_deref(),
-            &Machine,
+            machine,
             &mut io::stdout().lock(),
             &mut io::stderr().lock(),
-        ),
+        )),
     }
 }
 

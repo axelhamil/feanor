@@ -2,9 +2,9 @@ use std::io::Write;
 use std::path::Path;
 use std::time::Duration;
 
-use forge_kit::interrupt::{self, Flag};
+use forge_kit::interrupt::{Flag, Interrupted};
 use forge_kit::os::partitions::{self, Partition};
-use forge_kit::{Answer, Commands, Files, Invocation, Mounts, Sizes, Storage};
+use forge_kit::{Answer, Coded, Commands, Exit, Files, Invocation, Mounts, Sizes, Storage};
 
 use crate::domain::esp::BOOT_MANAGER;
 use crate::settings::BesideWindowsSettings;
@@ -16,7 +16,6 @@ const STORE_MARGIN: u64 = 1024 * MIB;
 const REUSED_ON_THE_ESP: [&str; 3] = ["EFI/nixos", "EFI/Linux", "loader"];
 const LUKS_TYPE_CODE: &str = "8309";
 const SETTLE_TIMEOUT: Duration = Duration::from_secs(150);
-const REFUSED: u8 = 1;
 
 pub struct Ports<'a> {
     pub commands: &'a dyn Commands,
@@ -40,7 +39,7 @@ impl Ports<'_> {
 
 enum Stop {
     Refused(String),
-    Interrupted(i32),
+    Interrupted(Interrupted),
 }
 
 pub struct Labels {
@@ -67,15 +66,15 @@ pub fn install(
     disk: &str,
     system: &str,
     ports: &mut Ports,
-) -> u8 {
+) -> Exit {
     let labels = Labels::of(settings);
     match steps(settings, &labels, disk, system, ports) {
-        Ok(code) => code,
+        Ok(exit) => exit,
         Err(Stop::Refused(message)) => {
             let _ = writeln!(ports.out, "\nforge dual-boot: {message}");
-            REFUSED
+            Exit::Failure
         }
-        Err(Stop::Interrupted(signal)) => interrupt::exit_code(signal),
+        Err(Stop::Interrupted(interrupted)) => interrupted.exit(),
     }
 }
 
@@ -100,7 +99,7 @@ fn steps(
     disk_arg: &str,
     system: &str,
     ports: &mut Ports,
-) -> Result<u8, Stop> {
+) -> Result<Exit, Stop> {
     let disk = ports
         .files
         .canonicalize(Path::new(disk_arg))
@@ -177,7 +176,7 @@ fn steps(
         .commands
         .run(&Invocation::new(&settings.format_mount, &[]).attached());
     ports.checkpoint()?;
-    Ok(formatted.exit_code())
+    Ok(Exit::Child(formatted.unwrap_or_default().exit_code()))
 }
 
 fn list_partitions(ports: &Ports, disk: &str) -> Result<Vec<Partition>, Stop> {
@@ -356,15 +355,17 @@ fn last_number(ports: &Ports, invocation: &Invocation) -> Result<u64, Stop> {
 }
 
 fn succeed(ports: &Ports, invocation: &Invocation) -> Result<Answer, Stop> {
-    let answer = ports.commands.run(invocation);
+    let ran = ports.commands.run(invocation);
     ports.checkpoint()?;
-    if answer.success {
-        return Ok(answer);
-    }
+    let reason = match ran {
+        Ok(answer) if answer.succeeded() => return Ok(answer),
+        Ok(answer) => answer.stderr,
+        Err(error) => error.to_string(),
+    };
     Err(Stop::Refused(format!(
         "{} failed: {}",
         invocation.command_line(),
-        answer.stderr.trim()
+        reason.trim()
     )))
 }
 
@@ -508,7 +509,7 @@ mod tests {
             interrupt,
             out: &mut out,
         };
-        let code = install(&settings(), disk, "/nix/store/system", &mut ports);
+        let code = install(&settings(), disk, "/nix/store/system", &mut ports).code();
         for invocation in windows.calls.borrow().iter() {
             if invocation.program == "/nix/store/disko" {
                 assert_eq!(invocation.output, Output::Attached);
@@ -525,6 +526,15 @@ mod tests {
         assert_eq!(code, 1, "{out}");
         assert!(!windows.wrote(), "{:?}", windows.ran());
         out
+    }
+
+    #[test]
+    fn a_command_that_cannot_run_is_named_with_its_cause() {
+        let windows = windows().missing("sgdisk --first-aligned-in-largest /dev/vdb", "sgdisk");
+
+        assert!(refused(&windows).ends_with(
+            "forge dual-boot: sgdisk --first-aligned-in-largest /dev/vdb failed: cannot run sgdisk: No such file or directory (os error 2)\n"
+        ));
     }
 
     #[test]

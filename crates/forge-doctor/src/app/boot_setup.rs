@@ -11,7 +11,7 @@ const MAX_CLOCK_STEP: i64 = 2_000_000;
 const PROPERTIES: [&str; 2] = ["InactiveExitTimestamp", "ActiveEnterTimestamp"];
 
 pub(crate) fn end(context: &Context) -> i64 {
-    let answer = context.system.commands.run(&Invocation::new(
+    let show = Invocation::new(
         "systemctl",
         &[
             "show",
@@ -21,7 +21,8 @@ pub(crate) fn end(context: &Context) -> i64 {
             "systemd-tmpfiles-setup.service",
             "sysinit.target",
         ],
-    ));
+    );
+    let answer = context.system.commands.run(&show).unwrap_or_default();
     end_from(&answer.stdout)
 }
 

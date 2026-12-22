@@ -66,8 +66,10 @@ pub fn list(
 ) -> Result<Vec<Partition>, PartitionsError> {
     let mut args = vec!["-J", "-l", "-p", "-o", COLUMNS];
     args.extend(device);
-    let answer = commands.run(&Invocation::new("lsblk", &args));
-    if !answer.success {
+    let answer = commands
+        .run(&Invocation::new("lsblk", &args))
+        .map_err(|error| PartitionsError::Lsblk(error.to_string()))?;
+    if !answer.succeeded() {
         return Err(PartitionsError::Lsblk(answer.stderr.trim().to_owned()));
     }
     parse(&answer.stdout)
@@ -92,6 +94,7 @@ pub fn parse(json: &str) -> Result<Vec<Partition>, PartitionsError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::RunError;
     use crate::ports::commands::Answer;
 
     const SAMPLE: &str = r#"{
@@ -136,13 +139,13 @@ mod tests {
     struct Lsblk;
 
     impl Commands for Lsblk {
-        fn run(&self, invocation: &Invocation) -> Answer {
-            match invocation.command_line().as_str() {
+        fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
+            Ok(match invocation.command_line().as_str() {
                 "lsblk -J -l -p -o NAME,TYPE,PKNAME,PARTN,PARTTYPE,PARTLABEL /dev/vdb" => {
                     Answer::ok(SAMPLE)
                 }
                 _ => Answer::failed("lsblk: not a block device"),
-            }
+            })
         }
     }
 

@@ -1,4 +1,5 @@
 mod config;
+mod error;
 pub mod git;
 pub mod interrupt;
 mod invocation;
@@ -10,6 +11,8 @@ pub mod process;
 mod terminal;
 
 pub use config::{ConfigError, Settings, load as load_settings};
+pub use error::coded::{Coded, Exit, report};
+pub use error::provider::ProviderFailure;
 pub use git::Git;
 pub use invocation::{Invocation, Output};
 pub use machine::{Machine, remove_if_exists};
@@ -26,4 +29,5 @@ pub use ports::sizes::Sizes;
 pub use ports::storage::Storage;
 pub use ports::streams::{Streamed, Streams};
 pub use ports::terminal::Terminal;
+pub use process::run_error::RunError;
 pub use terminal::console::Console;

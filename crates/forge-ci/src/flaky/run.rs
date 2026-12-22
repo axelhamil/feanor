@@ -68,13 +68,13 @@ fn parse(args: &[OsString]) -> Option<Parsed> {
 }
 
 #[must_use]
-pub fn run(args: &[OsString]) -> u8 {
+pub fn run(args: &[OsString], machine: &Machine) -> u8 {
     match parse(args) {
         Some(Parsed::Help) => {
             println!("{USAGE}");
             0
         }
-        Some(Parsed::Run(request)) => match measure(&Machine, &Machine, &request) {
+        Some(Parsed::Run(request)) => match measure(machine, machine, &request) {
             Ok(()) => 0,
             Err(error) => {
                 eprintln!("ci-flaky: {error}");
@@ -120,7 +120,9 @@ fn measure(
     fs::create_dir_all(out).map_err(io_error("create the results directory"))?;
 
     println!("ci-flaky: realising {check} once, not counted as a run");
-    let mut realised = commands.run(&build(&installable, false).attached()).success;
+    let mut realised = commands
+        .run(&build(&installable, false).attached())
+        .is_ok_and(|answer| answer.succeeded());
     if !realised {
         eprintln!("ci-flaky: {check} did not realise, each run builds it until one passes");
     }

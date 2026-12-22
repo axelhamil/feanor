@@ -58,22 +58,24 @@ pub fn find(
     let mut refusals = Vec::new();
 
     for (index, candidate) in sources.iter().enumerate() {
-        let listed = git.remote(
-            &[
-                "ls-remote",
-                "--quiet",
-                "--exit-code",
-                "--end-of-options",
-                candidate,
-                &head,
-            ],
-            SOURCE_TIMEOUT,
-        );
+        let listed = git
+            .remote(
+                &[
+                    "ls-remote",
+                    "--quiet",
+                    "--exit-code",
+                    "--end-of-options",
+                    candidate,
+                    &head,
+                ],
+                SOURCE_TIMEOUT,
+            )
+            .unwrap_or_default();
         if listed.code == Some(2) {
             answered = true;
             continue;
         }
-        if !listed.success {
+        if !listed.succeeded() {
             continue;
         }
 
@@ -89,12 +91,12 @@ pub fn find(
             ],
             SOURCE_TIMEOUT,
         );
-        if !fetched.success {
+        if !fetched.is_ok_and(|fetched| fetched.succeeded()) {
             continue;
         }
 
-        let parsed = git.loud(&["rev-parse", &candidate_ref]);
-        if !parsed.success {
+        let parsed = git.loud(&["rev-parse", &candidate_ref]).unwrap_or_default();
+        if !parsed.succeeded() {
             return Err(Error::Git(format!("rev-parse {candidate_ref}")));
         }
         let fetched = parsed.line().to_owned();

@@ -16,7 +16,7 @@ use forge_doctor::{
     self as doctor, Config, DoctorHost, ForkDoctors, ForkReport, Mount, Options, Space, System,
     Totals,
 };
-use forge_kit::{Answer, Commands, Invocation, Output, Owner};
+use forge_kit::{Answer, Commands, Invocation, Output, Owner, RunError};
 use forge_testkit::FakeMachine;
 use insta::assert_snapshot;
 use jiff::Timestamp;
@@ -171,7 +171,7 @@ impl ForkDoctors for Forks {
 }
 
 impl Commands for Fake {
-    fn run(&self, invocation: &Invocation) -> Answer {
+    fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
         let user = invocation
             .run_as
             .map(|owner| format!("as {}:{} ", owner.uid, owner.gid))

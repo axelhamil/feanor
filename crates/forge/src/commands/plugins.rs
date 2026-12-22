@@ -1,10 +1,10 @@
-#![expect(clippy::print_stderr)]
-
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use forge_plugins as plugins;
+
+use super::finish;
 
 pub fn external_command(dirs: &[PathBuf], args: &[OsString]) -> ExitCode {
     let Some((name, rest)) = args.split_first() else {
@@ -15,6 +15,5 @@ pub fn external_command(dirs: &[PathBuf], args: &[OsString]) -> ExitCode {
         Ok(plugin) => plugins::exec(&plugin, rest),
         Err(error) => error,
     };
-    eprintln!("forge: {error}");
-    ExitCode::FAILURE
+    finish("forge", Err(error))
 }

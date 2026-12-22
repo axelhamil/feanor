@@ -1,21 +1,23 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr)]
+#![expect(clippy::disallowed_methods)]
 
 use std::env;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use forge_kit::interrupt::{self, Flag, SIGTERM};
+use forge_kit::interrupt::{Flag, SIGTERM};
 use forge_kit::os::efi::{self, SecureBoot};
 use forge_kit::os::luks::Header;
-use forge_kit::{Answer, Commands, Files, Invocation, Machine};
+use forge_kit::{Answer, Commands, Exit, Files, Invocation, Machine};
 
 use crate::app::ports::TpmHost;
+use crate::error::Error;
 use crate::infra::tpm_host::TpmDevice;
 use crate::settings::Config;
 
 pub const TEMPORARY_SLOT: u32 = 31;
 
 const TPM2_TOKEN: &str = "systemd-tpm2";
+const STOPPED: Exit = Exit::Signal(SIGTERM);
 
 pub struct Settings<'a> {
     pub device: &'a str,
@@ -64,47 +66,35 @@ struct Session {
     temporary_key_added: bool,
 }
 
-pub fn start(config: &Config) -> u8 {
+pub fn start(config: &Config, machine: &Machine) -> Result<Exit, Error> {
     let runtime_dir = env::var_os("RUNTIME_DIRECTORY").map(PathBuf::from);
-    let settings = match Settings::resolve(config, runtime_dir.as_deref()) {
-        Ok(settings) => settings,
-        Err(unready) => {
-            eprintln!("forge enroll tpm2: {unready}");
-            return 1;
-        }
-    };
-    let interrupt = match Flag::register() {
-        Ok(interrupt) => interrupt,
-        Err(error) => {
-            eprintln!("forge enroll tpm2: cannot watch for signals: {error}");
-            return 1;
-        }
-    };
+    let settings = Settings::resolve(config, runtime_dir.as_deref())?;
+    let interrupt = Flag::register().map_err(Error::Signals)?;
 
     let ports = Ports {
-        commands: &Machine,
-        files: &Machine,
-        host: &TpmDevice,
+        commands: machine,
+        files: machine,
+        host: &TpmDevice { storage: machine },
         interrupt: &interrupt,
     };
-    run(
+    Ok(run(
         &settings,
         &ports,
         &mut io::stdout().lock(),
         &mut io::stderr().lock(),
-    )
+    ))
 }
 
-pub fn run(settings: &Settings, ports: &Ports, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+pub fn run(settings: &Settings, ports: &Ports, out: &mut dyn Write, err: &mut dyn Write) -> Exit {
     let device = settings.device;
     let mut header = match read_header(ports.commands, device, err) {
         Ok(header) => header,
-        Err(code) => return code,
+        Err(exit) => return exit,
     };
 
     if is_leftover(&header) {
         let wiped = wipe_temporary_slot(ports.commands, device);
-        if !wiped.success {
+        if !wiped.succeeded() {
             return failure(&wiped, ports.interrupt);
         }
         let _ = writeln!(
@@ -113,26 +103,29 @@ pub fn run(settings: &Settings, ports: &Ports, out: &mut dyn Write, err: &mut dy
         );
         header = match read_header(ports.commands, device, err) {
             Ok(header) => header,
-            Err(code) => return code,
+            Err(exit) => return exit,
         };
     }
     if ports.interrupt.raised().is_some() {
-        return interrupt::exit_code(SIGTERM);
+        return STOPPED;
     }
 
-    let search = ports.commands.run(
-        &Invocation::new(
-            "keyctl",
-            &["search", "@u", "user", settings.volume_key_description],
+    let search = ports
+        .commands
+        .run(
+            &Invocation::new(
+                "keyctl",
+                &["search", "@u", "user", settings.volume_key_description],
+            )
+            .loud(),
         )
-        .loud(),
-    );
-    if !search.success {
+        .unwrap_or_default();
+    if !search.succeeded() {
         let _ = writeln!(
             out,
             "No volume key of {device} linked at this boot, nothing to enroll"
         );
-        return 0;
+        return Exit::Success;
     }
 
     let mut session = Session {
@@ -140,19 +133,19 @@ pub fn run(settings: &Settings, ports: &Ports, out: &mut dyn Write, err: &mut dy
         unlock_key: settings.runtime_dir.join("unlock-key"),
         temporary_key_added: false,
     };
-    let code = enroll(settings, ports, &header, &mut session, out, err);
+    let exit = enroll(settings, ports, &header, &mut session, out, err);
 
     if !clean_up(&session, device, ports, out, err) {
         let _ = writeln!(out, "Cleanup failed, check the keyslots of {device}");
-        return 1;
+        return Exit::Failure;
     }
-    code
+    exit
 }
 
-fn read_header(commands: &dyn Commands, device: &str, err: &mut dyn Write) -> Result<Header, u8> {
+fn read_header(commands: &dyn Commands, device: &str, err: &mut dyn Write) -> Result<Header, Exit> {
     Header::read(commands, device).map_err(|error| {
         let _ = writeln!(err, "forge enroll tpm2: {error}");
-        1
+        Exit::Failure
     })
 }
 
@@ -164,14 +157,16 @@ fn is_leftover(header: &Header) -> bool {
 
 fn wipe_temporary_slot(commands: &dyn Commands, device: &str) -> Answer {
     let wipe = format!("--wipe-slot={TEMPORARY_SLOT}");
-    commands.run(&Invocation::new("systemd-cryptenroll", &[&wipe, device]).attached())
+    commands
+        .run(&Invocation::new("systemd-cryptenroll", &[&wipe, device]).attached())
+        .unwrap_or_default()
 }
 
-fn failure(answer: &Answer, interrupt: &Flag) -> u8 {
+fn failure(answer: &Answer, interrupt: &Flag) -> Exit {
     if interrupt.raised().is_some() {
-        return interrupt::exit_code(SIGTERM);
+        return STOPPED;
     }
-    answer.exit_code()
+    Exit::Child(answer.exit_code())
 }
 
 fn enroll(
@@ -181,26 +176,26 @@ fn enroll(
     session: &mut Session,
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> u8 {
+) -> Exit {
     let device = settings.device;
 
     if header.has_token(TPM2_TOKEN) {
         let _ = writeln!(out, "{device} already has a TPM2 token, nothing to enroll");
-        return 0;
+        return Exit::Success;
     }
     if !ports.host.has_tpm() {
         let _ = writeln!(
             out,
             "No TPM2 on this machine, the passphrase stays the only way to unlock {device}"
         );
-        return 0;
+        return Exit::Success;
     }
     if efi::secure_boot(ports.files) != SecureBoot::Enforced {
         let _ = writeln!(
             out,
             "Secure Boot is not enforced yet, TPM2 enrollment of {device} waits for a boot in user mode"
         );
-        return 0;
+        return Exit::Success;
     }
 
     if let Err(error) = ports.host.write_unlock_key(&session.unlock_key) {
@@ -209,57 +204,63 @@ fn enroll(
             "forge enroll tpm2: cannot write {}: {error}",
             session.unlock_key.display()
         );
-        return 1;
+        return Exit::Failure;
     }
     if ports.interrupt.raised().is_some() {
-        return interrupt::exit_code(SIGTERM);
+        return STOPPED;
     }
 
     let keyring = format!("%user:{}", settings.volume_key_description);
     let slot = TEMPORARY_SLOT.to_string();
     let unlock_key = session.unlock_key.display().to_string();
-    let added = ports.commands.run(
-        &Invocation::new(
-            "cryptsetup",
-            &[
-                "luksAddKey",
-                "--batch-mode",
-                "--volume-key-keyring",
-                &keyring,
-                "--new-key-slot",
-                &slot,
-                "--pbkdf",
-                "pbkdf2",
-                "--pbkdf-force-iterations",
-                "1000",
-                device,
-                &unlock_key,
-            ],
+    let added = ports
+        .commands
+        .run(
+            &Invocation::new(
+                "cryptsetup",
+                &[
+                    "luksAddKey",
+                    "--batch-mode",
+                    "--volume-key-keyring",
+                    &keyring,
+                    "--new-key-slot",
+                    &slot,
+                    "--pbkdf",
+                    "pbkdf2",
+                    "--pbkdf-force-iterations",
+                    "1000",
+                    device,
+                    &unlock_key,
+                ],
+            )
+            .attached(),
         )
-        .attached(),
-    );
-    if !added.success {
+        .unwrap_or_default();
+    if !added.succeeded() {
         return failure(&added, ports.interrupt);
     }
     session.temporary_key_added = true;
     if ports.interrupt.raised().is_some() {
-        return interrupt::exit_code(SIGTERM);
+        return STOPPED;
     }
 
     let unlock_key_file = format!("--unlock-key-file={unlock_key}");
     let pcrs = format!("--tpm2-pcrs={}", settings.pcrs);
-    let enrolled = ports.commands.run(
-        &Invocation::new(
-            "systemd-cryptenroll",
-            &[&unlock_key_file, "--tpm2-device=auto", &pcrs, device],
+    let enrolled = ports
+        .commands
+        .run(
+            &Invocation::new(
+                "systemd-cryptenroll",
+                &[&unlock_key_file, "--tpm2-device=auto", &pcrs, device],
+            )
+            .attached(),
         )
-        .attached(),
-    );
-    if !enrolled.success {
+        .unwrap_or_default();
+    if !enrolled.succeeded() {
         return failure(&enrolled, ports.interrupt);
     }
     if ports.interrupt.raised().is_some() {
-        return interrupt::exit_code(SIGTERM);
+        return STOPPED;
     }
 
     let _ = writeln!(
@@ -267,7 +268,7 @@ fn enroll(
         "Enrolled a TPM2 token on {device} bound to PCRs {}, the passphrase stays as a fallback",
         settings.pcrs
     );
-    0
+    Exit::Success
 }
 
 fn clean_up(
@@ -280,10 +281,10 @@ fn clean_up(
     let mut cleaned = ports
         .commands
         .run(&Invocation::new("keyctl", &["invalidate", &session.volume_key]).attached())
-        .success;
+        .is_ok_and(|answer| answer.succeeded());
 
     if session.temporary_key_added {
-        if wipe_temporary_slot(ports.commands, device).success {
+        if wipe_temporary_slot(ports.commands, device).succeeded() {
             let _ = writeln!(out, "Removed the temporary keyslot {TEMPORARY_SLOT}");
         } else {
             cleaned = false;
@@ -426,7 +427,7 @@ mod tests {
             interrupt,
         };
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let code = run(&settings, &ports, &mut out, &mut err);
+        let code = run(&settings, &ports, &mut out, &mut err).code();
         shell.runs.replace(shell.machine.ran());
         Run {
             code,

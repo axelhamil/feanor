@@ -17,12 +17,16 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
     }
 
     let device = device.display().to_string();
-    let answer = context
+    let listed = context
         .system
         .commands
         .run(&Invocation::new("systemd-cryptenroll", &[&device]));
-    if !answer.success {
-        let output = format!("{}{}", answer.stdout, answer.stderr);
+    let unreadable = match &listed {
+        Ok(answer) if answer.succeeded() => None,
+        Ok(answer) => Some(answer.output()),
+        Err(error) => Some(error.to_string()),
+    };
+    if let Some(output) = unreadable {
         return report.hinted(
             Status::Fail,
             CHECK,
@@ -30,6 +34,7 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
             output.trim_end(),
         );
     }
+    let answer = listed.unwrap_or_default();
 
     let types: Vec<&str> = answer
         .stdout

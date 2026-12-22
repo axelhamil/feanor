@@ -54,6 +54,7 @@ fn failed_units(context: &Context, scope: &[&str]) -> String {
         .system
         .commands
         .run(&Invocation::new("systemctl", &args))
+        .unwrap_or_default()
         .stdout
         .lines()
         .filter_map(|line| line.split_whitespace().next())

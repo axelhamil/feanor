@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.3.0](https://github.com/axelhamil/feanor/compare/v0.2.8...v0.3.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **layout:** hosts and people moved from `modules/` to `hosts/` and `users/`, `modules/flake` to `tooling/`; move yours with the commands of "Your folders moved" in `docs/explanation/updates.md`.
+* **hosts:** `flake.modules.*` names carry their namespace: `nixos.disk` is `nixos.features-disk`, `homeManager.zsh` is `homeManager.apps-zsh`. The flake-parts options `configurations.nixos`, `users`, `features`, `apps`, `hardware`, `profiles` and `base` are gone.
+* **hosts:** hosts and people are plain NixOS modules importing from `forge`; `configurations.nixos` and `users` build nothing. `forge init` takes `--example` instead of `--profile`, `--features`, `--hardware` and `--apps`.
+* **modules:** a feature or app of yours is now a plain module, named in `modules/default.nix`, its check in `modules/checks.nix`. An app is `system.nix` and `home.nix`. Steps: "Migrate your own module" in `docs/explanation/updates.md`. A flake importing `flake.modules.*` must pass this flake's `inputs` and `self` as `specialArgs`.
+* **lib:** `config.helpers` is gone. Import the function by path in each of your files: `inherit (import ../../../lib { inherit lib; }) mkDefaults;`, or `lib/testing` for a check. `flakePackage pkgs "x"` becomes `self.packages.${pkgs.stdenv.hostPlatform.system}.x`.
+* **flake:** nothing under modules/ is loaded on its own any more. In modules/hosts/default.nix and modules/users/default.nix, replace the examples by your folders; add your other files to their folder's default.nix. `nix build .#checks.x86_64-linux.imports` names each missing one.
+* **auto-upgrade:** auto-upgrade refuses a checkout whose origin is not https://, ssh://, user@host:path, file:// or an absolute path: ftp://, git+https://, git+ssh:// and relative origins now end as `refused`. Run `git remote set-url origin https://<host>/<owner>/<repo>.git`.
+
+### Features
+
+* **hosts:** write hosts and people as plain nixos modules ([#156](https://github.com/axelhamil/feanor/issues/156)) ([430da36](https://github.com/axelhamil/feanor/commit/430da36e63ac5c1575e8b456f44f1ce3cd441bca))
+
+
+### Bug fixes
+
+* **auto-upgrade:** refuse an origin outside the allowed urls ([#146](https://github.com/axelhamil/feanor/issues/146)) ([bd58a7c](https://github.com/axelhamil/feanor/commit/bd58a7c4c9cd63c6a0245e370abddbbbb030d508))
+* **cli:** report commands that are killed or cannot start ([#149](https://github.com/axelhamil/feanor/issues/149)) ([ad13b6d](https://github.com/axelhamil/feanor/commit/ad13b6d9b02bbf23835b8ec1465ca6f7dc875423))
+* **desktop:** start the cpu scheduler at every boot ([#142](https://github.com/axelhamil/feanor/issues/142)) ([7aaca09](https://github.com/axelhamil/feanor/commit/7aaca09a6a966a6bd9cf8012d0d8cc1c937f36e7))
+* **hosts:** refuse a host without system.stateVersion ([#162](https://github.com/axelhamil/feanor/issues/162)) ([6de6cc1](https://github.com/axelhamil/feanor/commit/6de6cc1d52872522c1372f64f5afc009afea7ea1))
+* **secure-boot:** stop waiting a minute at boot once the tpm2 is enrolled ([#148](https://github.com/axelhamil/feanor/issues/148)) ([6df038f](https://github.com/axelhamil/feanor/commit/6df038f2ac140e91f345785d4c1814d48089ce4a))
+
+
+### Refactoring
+
+* **flake:** import every module explicitly ([#147](https://github.com/axelhamil/feanor/issues/147)) ([657032f](https://github.com/axelhamil/feanor/commit/657032f82a86349397dfa695c32bfdc37d204abd))
+* **hosts:** remove the host registry ([#158](https://github.com/axelhamil/feanor/issues/158)) ([6bc24fa](https://github.com/axelhamil/feanor/commit/6bc24fadab1b0b18c747ee6f4dbee3b16a82487b))
+* **layout:** give each root of the repository one role ([#160](https://github.com/axelhamil/feanor/issues/160)) ([236dd3e](https://github.com/axelhamil/feanor/commit/236dd3e1e7953127167a95a123d9b980bfa6644e))
+* **lib:** import the shared functions by path ([#150](https://github.com/axelhamil/feanor/issues/150)) ([0a3f58e](https://github.com/axelhamil/feanor/commit/0a3f58ec773dfaccf415c2a9008bc84259af1fcd))
+* **modules:** write every module as a plain nixos module ([#154](https://github.com/axelhamil/feanor/issues/154)) ([c1f089b](https://github.com/axelhamil/feanor/commit/c1f089b9716c548a154d95dfd852ecfbe03d3668))
+
 ## [0.2.8](https://github.com/axelhamil/feanor/compare/v0.2.7...v0.2.8) (2026-12-22)
 
 

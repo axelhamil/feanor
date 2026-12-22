@@ -73,8 +73,7 @@
     inputs.flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
         ./modules/flake
-        ./modules/features
-        ./modules/apps
+        ./modules/checks.nix
         ./modules/users
         ./modules/hosts
       ];

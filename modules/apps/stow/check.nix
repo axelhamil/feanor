@@ -1,8 +1,13 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  config,
+  ...
+}:
 
 let
   inherit (import ../../../lib { inherit lib; }) appPart;
-  inherit (import ../../../lib/testing { inherit lib config; }) testStateVersion appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs config; }) testStateVersion appCheck;
 in
 {
   perSystem = appCheck "stow" {

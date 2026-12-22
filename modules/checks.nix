@@ -1,0 +1,41 @@
+{
+  imports = [
+    ./apps/delta/check.nix
+    ./apps/eza/check.nix
+    ./apps/firefox/check.nix
+    ./apps/fzf/check.nix
+    ./apps/gh/check.nix
+    ./apps/git/check.nix
+    ./apps/hyprland/alone-check.nix
+    ./apps/hyprland/check.nix
+    ./apps/neovim/check.nix
+    ./apps/nix-index/check.nix
+    ./apps/starship/check.nix
+    ./apps/stow/check.nix
+    ./apps/upgrade-notify/check.nix
+    ./apps/zsh/check.nix
+    ./features/auto-upgrade/check.nix
+    ./features/auto-upgrade/rollback-check.nix
+    ./features/auto-upgrade/sources-check.nix
+    ./features/base/doctor/check.nix
+    ./features/base/forge/check.nix
+    ./features/base/journald/check.nix
+    ./features/base/nix/check.nix
+    ./features/base/resolved/check.nix
+    ./features/base/update/check.nix
+    ./features/docker/check.nix
+    ./features/dual-boot/check.nix
+    ./features/fido2/check.nix
+    ./features/hibernate/check.nix
+    ./features/libvirt/check.nix
+    ./features/nix-ld/check.nix
+    ./features/plymouth/check.nix
+    ./features/printing/check.nix
+    ./features/profiles/desktop/check.nix
+    ./features/profiles/laptop/check.nix
+    ./features/profiles/pi/check.nix
+    ./features/profiles/server/check.nix
+    ./features/secrets/check.nix
+    ./features/ssh/check.nix
+  ];
+}

@@ -1,12 +1,8 @@
 {
-  imports = [ ./check.nix ];
+  programs.nix-ld.enable = true;
 
-  features.nix-ld = {
-    programs.nix-ld.enable = true;
-
-    programs.appimage = {
-      enable = true;
-      binfmt = true;
-    };
+  programs.appimage = {
+    enable = true;
+    binfmt = true;
   };
 }

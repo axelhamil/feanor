@@ -16,33 +16,44 @@ Your fork is not bound by that rule. Once `nix run .#init` made it yours, it set
 | Word | Meaning |
 |---|---|
 | module | a Nix file that adds settings; NixOS merges all modules into one system |
-| index | the `default.nix` of a folder, whose `imports` lists what the folder holds |
+| index | a file that lists others by hand: `modules/default.nix` lists every feature, profile, hardware module and app |
 | registry | every host entry of the fork, `configurations.nixos.<name>` |
-| namespace | a named group a module publishes into: `features`, `apps`, `hardware`, `profiles` |
+| namespace | a named group of modules, one per registry field: `features`, `apps`, `hardware`, `profiles` |
 | generation | one built version of a system; the boot menu lists the recent ones |
 | closure | a system and everything it needs from the Nix store |
 | impermanence | `/` wiped at every boot, with the state you declare kept in `/persist` ([doctor](../how-to/doctor.md#what-the-next-boot-erases)) |
 
-## Every file is imported by its folder
+## Two kinds of module, all listed by hand
 
-`flake.nix` lists the five folders of `modules/` and hands them to [flake-parts](https://flake.parts). From there, each `default.nix` imports what its folder holds:
+**What a machine runs is a plain module.** Open `modules/features/docker/default.nix` and you read a NixOS module, with nothing around it. Open `modules/apps/kitty/home.nix` and you read a home-manager module. One file, `modules/default.nix`, names them all:
 
-- a folder that only groups others (`modules/apps`, `modules/features/base`...) has a `default.nix` that is only a sorted `imports` list, its index;
-- a tool folder imports its neighbours (`check.nix`, `home.nix`...) and sub-folders at the top of its own `default.nix`.
+```nix
+{
+  base = [ ./features/base/nix ];
+  profiles.desktop = ./features/profiles/desktop;
+  features.docker = ./features/docker;
+  hardware.audio = ./features/hardware/audio;
+  apps.kitty.home = ./apps/kitty/home.nix;
+}
+```
 
-Follow the imports from `flake.nix` and you reach every file. A new file or folder needs its line, and a deleted one loses it. The `imports` check stops on a file or folder that no `default.nix` imports, and names it. Every file is a flake-parts module, except one whose name starts with `_`: a value a neighbour imports by hand, which the check skips. The check also reads `lib/`, where each folder's `default.nix` names every file next to it.
+| Folder | Holds | Line in `modules/default.nix` |
+|---|---|---|
+| `modules/features/base/<tool>` | a NixOS module, on every host | in the `base` list |
+| `modules/features/profiles/<name>` | a NixOS module | `profiles.<name>` |
+| `modules/features/<name>` | a NixOS module | `features.<name>` |
+| `modules/features/hardware/<name>` | a NixOS module | `hardware.<name>` |
+| `modules/apps/<name>` | `system.nix`, a NixOS module, and `home.nix`, a home-manager module, each optional | `apps.<name>.system` and `apps.<name>.home` |
 
-A file does not import NixOS config of another folder. It publishes its own under a name, in the namespace of its folder:
+- A module made of several files has a `default.nix` that imports its parts: `disk` imports `rollback.nix`, `snapshots/` and `beside-windows/`. No module imports another folder's, except a profile built on another: `laptop` imports `desktop`, `pi` imports `server`.
+- Besides the usual arguments, every module can take `inputs` and `self`, the flake's own. They come from `moduleArgs` (`lib/module-args.nix`), given to each system as `specialArgs` and to home-manager as `extraSpecialArgs`.
 
-| Folder | Publishes |
-|---|---|
-| `modules/features/base/<tool>` | `base`, on every host |
-| `modules/features/profiles/<name>` | `profiles.<name>` |
-| `modules/features/<name>` | `features.<name>` |
-| `modules/features/hardware/<name>` | `hardware.<name>` |
-| `modules/apps/<name>` | `apps.<name>`, a NixOS part and a home-manager part |
-| `modules/users/<user>` | `users.<user>`, a person: name, email, keys, apps and home config |
-| `modules/hosts/<host>` | `configurations.nixos.<host>`, a registry entry |
+**What builds the flake is a [flake-parts](https://flake.parts) module.** `flake.nix` imports four of them:
+
+- `modules/flake`, `modules/users` and `modules/hosts`, where each `default.nix` imports what its folder holds;
+- `modules/checks.nix`, the list of the `check.nix` files that sit next to the modules they test.
+
+A new file needs its line, and a deleted one loses it. The `imports` check stops on a file that nothing imports, and names it. It skips a file whose name starts with `_`, a value a neighbour imports by hand. It also reads `lib/`, where each folder's `default.nix` names every file next to it.
 
 ## A host entry becomes a system
 
@@ -73,7 +84,7 @@ flowchart LR
 
 ### An example
 
-The file `modules/hosts/my-laptop/default.nix` sets `configurations.nixos.my-laptop`, an entry of the **registry** (every host entry of the fork). Its `features = [ "disk" ]` names `features.disk`, which `modules/features/disk` **publishes** in the `features` **namespace**. From that one entry, the flake builds:
+The file `modules/hosts/my-laptop/default.nix` sets `configurations.nixos.my-laptop`, an entry of the **registry** (every host entry of the fork). Its `features = [ "disk" ]` names `disk` in the `features` **namespace**, which the index maps to `modules/features/disk`. From that one entry, the flake builds:
 
 - `nixosConfigurations.my-laptop`, the system you switch to;
 - the checks `my-laptop-toplevel`, `my-laptop-boots` and, with `disk`, `my-laptop-disk`;
@@ -83,7 +94,7 @@ The file `modules/hosts/my-laptop/default.nix` sets `configurations.nixos.my-lap
 
 ## Layout of `modules/`
 
-One folder per tool, never a loose `.nix` file at layer level but its `default.nix`:
+One folder per tool, never a loose `.nix` file at layer level but an index:
 
 - `flake/`: the wiring, the registry, the checks, the installer, the `init` and `upstream` wrappers, the dev shell, the CI scripts and `rust/` (which builds `crates/`).
 - `features/`: `base/` (`nix`, `home-manager`, `impermanence`, `resolved`, `journald`, `doctor`, `update`, `forge`: mechanisms every fork needs, their choices set with `mkDefault`), `profiles/` (`desktop`, `laptop`, `server`, `pi`), `hardware/`, and one folder per feature ([features.md](../reference/features.md)). `disk` has the sub-folders `snapshots/` and `beside-windows/`.
@@ -104,15 +115,15 @@ inherit (import ../../../lib { inherit lib; }) mkDefaults relativeToHome;
 
 ## Namespaces
 
-`modules/flake/hosts/namespaces.nix` declares one flake-level option per registry field:
+`modules/flake/hosts/namespaces.nix` declares one flake-level option per registry field and fills it from `modules/default.nix`, which no other file reads:
 
-- `base`: one module, on every host. Every `features/base/<tool>` adds to it.
+- `base`: one module, on every host, which imports the `base` list.
 - `profiles.<name>`, `features.<name>`, `hardware.<name>`: NixOS modules. Each is wrapped with the `key` `nixos-forge/<field>/<name>`, so NixOS imports it once however many times it is named. <!-- docs-check: allow nixos-forge -->
-- `apps.<name>`: a `nixos` part and a `homeManager` part, each imported with `_class` set to its part, so a home-manager module put in a `nixos` part stops the evaluation.
+- `apps.<name>`: a `nixos` part (`system.nix`) and a `homeManager` part (`home.nix`), each imported with `_class` set to its part, so a home-manager module put in a `nixos` part stops the evaluation.
 
-Several files may write to the same name, and the module system merges them: `features/disk/snapshots`, a sub-folder of the feature it extends, adds to `disk`; an app's `default.nix` and `home.nix` both define it. A name published by two namespaces stops the evaluation (the `flake-modules` check).
+A name in two namespaces stops the evaluation (the `flake-modules` check).
 
-`flake.modules.nixos.<name>` and `flake.modules.homeManager.<name>` are outputs only, for other flakes to import. `modules/flake/flake-parts/modules.nix` maps them from `base`, the three namespaces and the app parts some file defines (an app with no `nixos` part is absent from `flake.modules.nixos`). Nothing in the flake reads them.
+`flake.modules.nixos.<name>` and `flake.modules.homeManager.<name>` are outputs only, for other flakes to import. `modules/flake/flake-parts/modules.nix` maps them from `base`, the three namespaces and the app parts some file defines (an app with no `nixos` part is absent from `flake.modules.nixos`). Nothing in the flake reads them. A flake that imports one passes the arguments of this flake, not its own: `specialArgs = { inherit (inputs.<fork>) inputs; self = inputs.<fork>; }`, or `extraSpecialArgs` for a home-manager module outside NixOS.
 
 ## How names resolve
 
@@ -154,4 +165,4 @@ A host's `users.<user>` holds per-machine fields only (`admin`, `groups`, `apps`
 
 ## Checks follow the registry
 
-Nobody lists checks. Every host gets `<host>-toplevel` and a boot test, a host with `disk` an install test, and each module with a `check.nix` its own VM test. A new host or module reaches CI without touching a workflow ([reference/ci.md](../reference/ci.md#checks)).
+Nobody lists checks one by one. Every host gets `<host>-toplevel` and a boot test, a host with `disk` an install test, and each `check.nix` of `modules/checks.nix` its own VM test. A new host or module reaches CI without touching a workflow ([reference/ci.md](../reference/ci.md#checks)).

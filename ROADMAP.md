@@ -81,6 +81,7 @@ One line per lot; [CHANGELOG.md](CHANGELOG.md) has the details of each release.
 | **70. Kit out of the global config**: `config.helpers` is gone: `lib/` holds the shared functions and `lib/testing/` what the checks use, and each file imports what it needs by path | `imports`, `vm-launchers`, `wrong-namespace`, `drv-unchanged` (Nix part alone: every host derivation unchanged) |
 | **71. Hotfix lane**: a `hotfix/*` branch of `main` gets its own patch release through a second release PR, without what waits on `develop`; `sync-develop` brings it back through a backdated bridge commit, so no pending commit is lost from the next changelog | `sync-develop` (local repositories). The release-please run itself was proven in a sandbox repository, not in Actions |
 | **72. Triaged issues and PRs, enforced by CI**: every PR, hotfixes and agents included, closes an open issue that has a type label, `accepted` and an assignee, and carries a type label and an assignee itself; only the release App and Dependabot are exempt, by identity. `PR policy` reads `Closes #N` in the body, since GitHub ignores that keyword outside the default branch, and runs on `pull_request` with a read-only token, since GitHub blocks `pull_request_target` by default in public repositories; `triage` removes `needs-triage`, reruns the policy when an issue changes and closes the issue on merge | `linked-issue` on every PR; `rust-tests` (`forge-ci pr-policy`) |
+| **73. Modules as plain modules**: each feature, app, hardware module, profile and base tool is a plain NixOS or home-manager module; `modules/default.nix` lists every one by name and `modules/checks.nix` their checks, both by hand; an app is `system.nix` and `home.nix`; the registry reads that list | `imports` (names each orphan file), `drv-unchanged` (every host derivation unchanged) |
 
 ## Planned
 
@@ -88,7 +89,6 @@ In order, each with its guardrail. Every lot starts with a state of the art revi
 
 | Lot | Guardrail |
 |---|---|
-| **73. Modules as plain modules**: each feature, app, hardware module and profile becomes a plain NixOS (and home-manager) module exported through the `modules/default.nix` index, which the registry namespaces read | `drv-unchanged`, `wrong-namespace`, `apps-once`, the module checks |
 | **74. Hosts and users as modules**: `mkHost`; the three example hosts and `alice` rewritten as plain modules; host checks derived from `nixosConfigurations` | `drv-unchanged`, every `<host>-*` check |
 | **75. Fork tooling on the new format**: `forge init` reduced to copying an example host and person; `example-hosts` and `check-docs` read `forge.<ns>.<name> # description` lines | `init`, `example-hosts`, `docs`, `drv-unchanged` |
 | **76. Registry removed**: the `modules/flake/hosts` mechanism, namespaces, `wrong-namespace`, `flake-modules` and the second evaluation deleted; `options-doc` documents the forge's own options | `drv-unchanged`, `options-doc` |

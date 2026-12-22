@@ -3,6 +3,8 @@
 let
   inherit (lib) mkOption types;
 
+  index = import ../../default.nix;
+
   published = field: name: module: {
     key = "nixos-forge/${field}/${name}";
     _class = "nixos";
@@ -24,7 +26,7 @@ in
       type = types.deferredModule;
       default = { };
       apply = published "base" "base";
-      description = "NixOS config of every host, assembled by the files under `modules/features/base/<tool>`.";
+      description = "NixOS config of every host, the tools `modules/default.nix` lists in `base`.";
     };
 
     profiles = nixosNamespace "profiles" "Roles a host names in `profile`, one folder each under `modules/features/profiles/<name>`.";
@@ -40,13 +42,13 @@ in
             nixos = mkOption {
               type = types.nullOr types.deferredModule;
               default = null;
-              description = "NixOS part of the app, imported once by every host that names it; `null` when the app has none.";
+              description = "NixOS part of the app (`system.nix`), imported once by every host that names it; `null` when the app has none.";
             };
 
             homeManager = mkOption {
               type = types.nullOr types.deferredModule;
               default = null;
-              description = "home-manager part of the app, imported once for every user who gets it; `null` when the app has none.";
+              description = "home-manager part of the app (`home.nix`), imported once for every user who gets it; `null` when the app has none.";
             };
           };
         }
@@ -54,5 +56,14 @@ in
       default = { };
       description = "Apps a host or user names in `apps`, with their config, one folder each under `modules/apps/<name>`.";
     };
+  };
+
+  config = {
+    base = lib.mkMerge index.base;
+    inherit (index) profiles features hardware;
+    apps = lib.mapAttrs (_: app: {
+      nixos = app.system or null;
+      homeManager = app.home or null;
+    }) index.apps;
   };
 }

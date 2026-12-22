@@ -9,76 +9,106 @@ description: Recipes to add an app, feature, hardware module, profile, base tool
 
 ## Rules for every recipe
 
-- One folder per tool under its layer (`modules/apps/<name>/`, `modules/features/<name>/`...), never a loose `.nix` at layer level. A file starting with `_` is not a flake-parts module: use it for a value a neighbour imports by hand.
-- Nothing is loaded on its own. A new folder is a line `./<name>` in the `imports` of its parent's `default.nix`, sorted; a new file (`check.nix`...) is `imports = [ ./check.nix ];` at the top of its folder's own `default.nix`. Each recipe names the index; the `imports` check names what you forgot.
+- One folder per tool under its layer (`modules/apps/<name>/`, `modules/features/<name>/`...), never a loose `.nix` at layer level. A file starting with `_` is not a module: use it for a value a neighbour imports by hand.
+- Nothing is loaded on its own. `modules/default.nix` names every feature, profile, hardware module, base tool and app by its path, sorted (`base` aside); `modules/checks.nix` lists every `check.nix` and `*-check.nix` under `modules/features` and `modules/apps`, sorted; any other new file goes in the `imports` of the `default.nix` beside it. The `imports` check names what you forgot.
+- A feature, profile, hardware module, base tool or app part is a plain NixOS or home-manager module. Beside the usual arguments it may take `inputs` and `self`; it never sees the flake-parts `config`. A check is a flake-parts module.
 - `git add` every new file before any `nix` command, or nix does not see it.
 - No comments in `.nix` and `.sh`, except the example hosts and `modules/users/alice`.
 - Values a user may override go through `mkDefaults` of `lib/`. `enable` flags and lists meant to be extended stay plain.
 - Unfree package: add its `lib.getName` to `nixpkgs.config.allowUnfreePackages`, never `allowUnfree = true`.
 - State outside `/nix`, `/home`, `/persist` is wiped at boot: persist it from the module that owns it (`environment.persistence."/persist".directories`), or list it in `doctor.ephemeralPaths` when it may vanish. Home state: `home.persistence."/persist".directories` with `relativeToHome`, or `persistInEveryHome` from a NixOS module.
 - No module imports an app or a feature. Read a neighbour's option instead (`config.programs.fuzzel.enable`).
-- Helpers are plain functions of `lib/` and `lib/testing/`, imported by path in each file that uses them; count one `../` per folder down from the repo root (3 in `modules/apps/<name>/`, 4 in `modules/features/base/<tool>/`). A package of the flake is `self.packages.${pkgs.stdenv.hostPlatform.system}.<name>`, with `self` an argument of the file.
+- Helpers are plain functions of `lib/` and `lib/testing/`, imported by path in each file that uses them; count one `../` per folder down from the repo root (3 in `modules/apps/<name>/`, 4 in `modules/features/base/<tool>/`). A package of the flake is `self.packages.${pkgs.stdenv.hostPlatform.system}.<name>`, with `self` an argument of the module.
 - Never set `nixpkgs.hostPlatform`: the registry does.
 
 ## App: `modules/apps/<name>/`
 
 Everything a user runs, with its config. Tools with nothing to configure are nixpkgs names in `apps`, not apps.
 
+`home.nix`, a home-manager module for every user of the app:
+
 ```nix
-{ lib, ... }:
+{ lib, config, ... }:
+
 let
   inherit (import ../../../lib { inherit lib; }) mkDefaults relativeToHome;
 in
 {
-  apps.<name>.nixos.nixpkgs.config.allowUnfreePackages = [ "<name>" ];
-  apps.<name>.homeManager =
-    { config, ... }:
-    {
-      programs.<name> = { enable = true; settings = mkDefaults { }; };
-      home.persistence."/persist".directories = [ (relativeToHome config config.programs.<name>.configDir) ];
-    };
+  programs.<name> = {
+    enable = true;
+    settings = mkDefaults { };
+  };
+
+  home.persistence."/persist".directories = [
+    (relativeToHome config "${config.xdg.configHome}/<name>")
+  ];
 }
 ```
 
-- Index: `modules/apps/default.nix`.
-- Two parts, each optional: `nixos` (a NixOS module, on the host) and `homeManager` (a home-manager module, for every user). A home-manager option in the `nixos` part throws.
-- Smallest real one: `modules/apps/btop/default.nix`. With persistence and a test: `modules/apps/firefox/`.
-- Test: `check.nix` with `{ lib, config, ... }: let inherit (import ../../../lib/testing { inherit lib config; }) appCheck; in { perSystem = appCheck "<name>" { testScripts = [ ./test.py ]; }; }`, giving `app-<name>`. The machine has user `tester`; `test.py` starts with `machine.wait_for_unit("home-manager-tester.service")`.
+`system.nix`, a NixOS module for the host, only when the app needs one:
+
+```nix
+{
+  nixpkgs.config.allowUnfreePackages = [ "<name>" ];
+}
+```
+
+- Index: `<name>.home = ./apps/<name>/home.nix;` in the `apps` of `modules/default.nix`, or `<name> = { system = ./apps/<name>/system.nix; home = ./apps/<name>/home.nix; };`. No `default.nix` in the folder. A home-manager option in `system.nix` throws.
+- Smallest real one: `modules/apps/btop/home.nix`. With persistence and a test: `modules/apps/firefox/`. With both parts: `modules/apps/zsh/`.
+- Test: `check.nix`, listed as `./apps/<name>/check.nix` in `modules/checks.nix`, giving `app-<name>`. The machine has user `tester`; `test.py` starts with `machine.wait_for_unit("home-manager-tester.service")`. An app whose `system.nix` sets `nixpkgs.config` has no such test, as `steam`: the packages of a test machine are read-only.
+
+```nix
+{
+  lib,
+  inputs,
+  config,
+  ...
+}:
+
+let
+  inherit (import ../../../lib/testing { inherit lib inputs config; }) appCheck;
+in
+{
+  perSystem = appCheck "<name>" { testScripts = [ ./test.py ]; };
+}
+```
+
 - Docs: the table and text of `docs/reference/apps.md`.
 
 ## Feature: `modules/features/<name>/`
 
+`default.nix`, a NixOS module:
+
 ```nix
 {
-  features.<name> = {
-    programs.nix-ld.enable = true;
-  };
+  programs.nix-ld.enable = true;
 }
 ```
 
-- Index: `modules/features/default.nix`.
-- Real ones: `nix-ld` (smallest), `printing` (`doctor.ephemeralPaths`), `docker` (home state through `persistInEveryHome`, imported with the outer `lib` and used in the inner NixOS module).
+- Index: `<name> = ./features/<name>;` in the `features` of `modules/default.nix`.
+- Several files: `default.nix` imports the others (`imports = [ ./rollback.nix ];`), as `disk` and `secure-boot`.
+- Real ones: `nix-ld` (smallest), `printing` (`doctor.ephemeralPaths`), `docker` (home state through `persistInEveryHome`), `secrets` (a module of a flake input, `imports = [ inputs.sops-nix.nixosModules.sops ];`).
 - Test: `check.nix` as for an app, with `featureCheck "<name>" { machine = { }; testScripts = [ ./test.py ]; }`, giving `feature-<name>`. Persistence in the test: `machine.environment.persistence."/persist".enable = true;`. An emulated device that needs another QEMU build: `qemu = pkgs: pkgs.qemu_test.override { canokeySupport = true; };`, as `fido2`. A test longer than 2 minutes in CI sets `globalTimeout` (seconds, 400 by default) to about 3 times its duration, as `plymouth`.
 - Docs: a section in the matching `docs/` page (`reference/services.md`, `reference/dev.md`...), whose heading names the feature in backticks (the `docs` check fails otherwise), and its name in the `features` row of the README's "Make it yours" table.
 
 ## Hardware: `modules/features/hardware/<name>/`
 
-- Index: `modules/features/hardware/default.nix`.
-- `{ hardware.<name> = { ... }; }`. One file may publish several names (`raspberry-pi`).
-- A name in `hardware = [ ]` resolves to the `hardware.<name>` namespace, else to `inputs.nixos-hardware.nixosModules.<name>`: add a module only for what nixos-hardware lacks.
+- A NixOS module in `default.nix`. Index: `<name> = ./features/hardware/<name>;` in the `hardware` of `modules/default.nix`.
+- Several names from one folder: one file per name over a shared `_board.nix`, each with its line in the index, as `raspberry-pi`.
+- A name in `hardware = [ ]` resolves to that index, else to `inputs.nixos-hardware.nixosModules.<name>`: add a module only for what nixos-hardware lacks.
 - No module check: the hosts' `<host>-toplevel` covers it.
 
 ## Profile: `modules/features/profiles/<name>/`
 
-- Index: `modules/features/profiles/default.nix`.
-- `{ profiles.<name> = { ... }; }`, one role per host (`profile = "<name>";`).
+- A NixOS module in `default.nix`, one role per host (`profile = "<name>";`). Index: `<name> = ./features/profiles/<name>;` in the `profiles` of `modules/default.nix`.
+- Built on another profile: `imports = [ ../desktop ];`, as `laptop`.
 - Test: `check.nix` as for an app, with `../../../../lib/testing` and `profileCheck "<name>" { testScripts = [ ./test.py ]; }`, giving `profile-<name>`.
 - Name it in the comment of the `profile` field of every example host, in the `profile` description of `modules/flake/hosts/_fields.nix`, then run `nix run .#options-doc`.
 
 ## Base tool: `modules/features/base/<tool>/`
 
-- Index: `modules/features/base/default.nix`.
-- `{ base = { ... }; }`: on every host, merged with the other base tools. Think twice: a feature is opt-in, base is not.
+- A NixOS module in `default.nix`, on every host. Index: `./features/base/<tool>` at the end of the `base` list of `modules/default.nix`, whose order decides how lists set by several tools merge.
+- Think twice: a feature is opt-in, base is not.
 - Test: `check.nix` as for an app, with `../../../../lib/testing` and `baseCheck "<tool>" { testScripts = [ ./test.py ]; }`, giving `base-<tool>`.
 
 ## Host: `modules/hosts/<name>/default.nix`
@@ -157,7 +187,7 @@ in
 
 ## Flake input: `flake.nix`
 
-- `<name> = { url = "github:owner/repo"; inputs.nixpkgs.follows = "nixpkgs"; };`, then read it as `{ inputs, ... }:` in the module that uses it (`modules/apps/nix-index`).
+- `<name> = { url = "github:owner/repo"; inputs.nixpkgs.follows = "nixpkgs"; };`, then take `inputs` as an argument of the module that uses it (`modules/apps/nix-index/system.nix`).
 - `nix flake lock`, then `git add flake.nix flake.lock`.
 
 ## Finish

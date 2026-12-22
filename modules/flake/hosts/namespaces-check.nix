@@ -48,6 +48,7 @@ let
     root = ../../..;
     fileset = lib.fileset.unions [
       ../../../lib
+      ../../default.nix
       ./namespaces.nix
       ./options.nix
       ./users.nix

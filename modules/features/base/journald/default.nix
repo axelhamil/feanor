@@ -1,9 +1,5 @@
-{
-  imports = [ ./check.nix ];
+{ lib, ... }:
 
-  base =
-    { lib, ... }:
-    {
-      services.journald.settings.Journal.SystemMaxUse = lib.mkDefault "500M";
-    };
+{
+  services.journald.settings.Journal.SystemMaxUse = lib.mkDefault "500M";
 }

@@ -6,10 +6,10 @@ This page covers what an app is, the ones upstream ships, how to add yours and h
 
 ## What an app is
 
-One folder that publishes up to two parts:
+One folder with up to two files:
 
-- `apps.<name>.nixos`: the system side, such as a PAM service, a login shell or fonts.
-- `apps.<name>.homeManager`: the user side, through [home-manager](https://nix-community.github.io/home-manager/): the program and its settings.
+- `system.nix`, a NixOS module: the system side, such as a PAM service, a login shell or fonts.
+- `home.nix`, a [home-manager](https://nix-community.github.io/home-manager/) module: the user side: the program and its settings.
 
 Three places name apps:
 
@@ -54,30 +54,42 @@ A name with no folder in `modules/apps` installs the nixpkgs package of that nam
 
 ## Add an app
 
-Create `modules/apps/<name>/default.nix`, add `./<name>` to the `imports` of `modules/apps/default.nix`, `git add` both, and name the app in `apps`:
+1. Write `modules/apps/<name>/home.nix`, a home-manager module:
+
+   ```nix
+   {
+     programs.<name>.enable = true;
+   }
+   ```
+
+2. When the app needs something of the system, write `modules/apps/<name>/system.nix`, a NixOS module.
+3. Add its line to `apps` in [`modules/default.nix`](../../modules/default.nix), with the parts it has:
+
+   ```nix
+   <name>.home = ./apps/<name>/home.nix;
+   ```
+
+4. `git add` the files and name the app in `apps`.
+
+A `check.nix`, listed in `modules/checks.nix` as `./apps/<name>/check.nix`, boots it in a VM test, `app-<name>`:
 
 ```nix
 {
-  apps.<name>.homeManager = {
-    programs.<name>.enable = true;
-  };
-}
-```
-
-A `check.nix`, imported by the app's `default.nix` (`imports = [ ./check.nix ];`), boots it in a VM test, `app-<name>`:
-
-```nix
-{ lib, config, ... }:
+  lib,
+  inputs,
+  config,
+  ...
+}:
 
 let
-  inherit (import ../../../lib/testing { inherit lib config; }) appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs config; }) appCheck;
 in
 {
   perSystem = appCheck "<name>" { testScripts = [ ./test.py ]; };
 }
 ```
 
-[`modules/apps/firefox`](../../modules/apps/firefox/default.nix) is the model.
+[`modules/apps/firefox`](../../modules/apps/firefox/home.nix) is the model.
 
 ## Change a default
 

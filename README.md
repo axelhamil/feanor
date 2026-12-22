@@ -227,15 +227,21 @@ A person (`modules/users/<name>`, every field in [docs/reference/options.md](doc
 > [!NOTE]
 > An unknown name stops the evaluation with the list of known ones, so a typo never builds a machine without what you asked for. In `apps`, that is a name that is no app and no nixpkgs package; in `users`, a person with no folder in `modules/users`.
 
-**Add a feature.** Publish `features.<name>` from `modules/features/<name>/default.nix`, import the folder in `modules/features/default.nix` and name it in `features`. Another desktop, Plasma or GNOME, plugs in as an app, a sibling of `hyprland`.
+**Add a feature.** Write a plain NixOS module in `modules/features/<name>/default.nix`, add its line to `features` in [`modules/default.nix`](modules/default.nix) and name it in your host's `features`. Another desktop, Plasma or GNOME, plugs in as an app, a sibling of `hyprland`.
 
-**Add an app with its config** ([docs/reference/apps.md](docs/reference/apps.md)). Create `modules/apps/<name>/default.nix`, import the folder in `modules/apps/default.nix` and name it in `apps`. An app brings no other app; it reads their home-manager options to fit with them when they are listed. A `check.nix` with `appCheck` (`lib/testing`) gives it a VM test, `app-<name>`. [`modules/apps/firefox`](modules/apps/firefox/default.nix) is the model to copy.
+```nix
+{ pkgs, ... }:
+
+{
+  environment.systemPackages = [ pkgs.hello ];
+}
+```
+
+**Add an app with its config** ([docs/reference/apps.md](docs/reference/apps.md)). Write its home-manager module in `modules/apps/<name>/home.nix`, its NixOS module in `system.nix` if it needs one, add its line to `apps` in `modules/default.nix` and name it in `apps`. An app brings no other app; it reads their home-manager options to fit with them when they are listed. A `check.nix` with `appCheck` (`lib/testing`), listed in `modules/checks.nix`, gives it a VM test, `app-<name>`. [`modules/apps/firefox`](modules/apps/firefox/home.nix) is the model to copy.
 
 ```nix
 {
-  apps.<name>.homeManager = {
-    programs.<name>.enable = true;
-  };
+  programs.<name>.enable = true;
 }
 ```
 
@@ -245,13 +251,15 @@ A person (`modules/users/<name>`, every field in [docs/reference/options.md](doc
 
 ## Layout
 
-Every `.nix` file under `modules/` is a [flake-parts](https://flake.parts) module. `flake.nix` imports the five folders below, and the `default.nix` of each folder imports what it holds, one line each: add a file or a folder, add its line. The `imports` check names one you forgot. A file starting with `_` is not a module but a value its neighbours import. `lib/` holds the functions modules share, imported by path where they are used, and `lib/testing/` those of the tests.
+`features/` and `apps/` hold plain NixOS and home-manager modules, and `modules/default.nix` lists them by name. `flake/`, `users/` and `hosts/` hold [flake-parts](https://flake.parts) modules, which `flake.nix` imports along with `modules/checks.nix`, the list of the module tests. Add a file, add its line: the `imports` check names one you forgot. A file starting with `_` is not a module but a value its neighbours import. `lib/` holds the functions modules share, imported by path where they are used, and `lib/testing/` those of the tests.
 
 ```text
 lib/           functions shared by modules: defaults, home persistence, forge wrappers
 └── testing/   functions of the tests: module checks, test machines, disk tests
 
 modules/
+├── default.nix   the index: every feature, profile, hardware module and app, by name
+├── checks.nix    the list of the module tests
 ├── flake/     flake wiring: host registry and its checks, installer ISO, init, upstream,
 │              formatter, dev shell, CI scripts, rust/ (builds and checks crates/, the
 │              forge command)

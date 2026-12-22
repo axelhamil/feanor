@@ -1,7 +1,12 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  config,
+  ...
+}:
 
 let
-  inherit (import ../../../../lib/testing { inherit lib; }) vmCheck;
+  inherit (import ../../../../lib/testing { inherit lib inputs; }) vmCheck;
 
   inherit (config) base;
 

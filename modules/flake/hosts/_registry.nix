@@ -15,7 +15,9 @@ let
     modules = modules ++ [
       {
         options.systems = lib.mkOption { default = [ "x86_64-linux" ]; };
-        config = lib.mapAttrs (_: empty) names;
+        config = lib.mapAttrs (_: list: lib.mkForce (empty list)) names // {
+          base = lib.mkForce { };
+        };
       }
     ];
   };

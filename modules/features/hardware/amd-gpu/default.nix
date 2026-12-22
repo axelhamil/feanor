@@ -1,7 +1,5 @@
 {
-  hardware.amd-gpu = {
-    hardware.enableRedistributableFirmware = true;
-    hardware.graphics.enable = true;
-    hardware.amdgpu.initrd.enable = true;
-  };
+  hardware.enableRedistributableFirmware = true;
+  hardware.graphics.enable = true;
+  hardware.amdgpu.initrd.enable = true;
 }

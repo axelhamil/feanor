@@ -91,7 +91,7 @@ pub(crate) fn untrusted(checkout: &Path) -> String {
 #[must_use]
 pub(crate) fn cleartext(checkout: &Path) -> String {
     format!(
-        "the origin remote of {} uses http:// or git://, which is not encrypted: anyone on the network path could choose what this machine builds; set it to an https or ssh URL",
+        "the origin remote of {} must be https://, ssh://, an scp-like user@host:path, file:// or an absolute path: over any other, such as http:// or git://, which are not encrypted, anyone on the network path could choose what this machine builds; set it to an https or ssh URL",
         checkout.display()
     )
 }

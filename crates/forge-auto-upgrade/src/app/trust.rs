@@ -2,7 +2,8 @@ use std::io;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::path::Path;
 
-use forge_kit::{Answer, Commands, Directory, Invocation, PatternInvalid};
+use forge_contracts::auto_upgrade::urls::{UrlClass, UrlsInvalid, classify};
+use forge_kit::{Answer, Commands, Directory, Invocation};
 use rustix::fs::{FileType, Mode, OFlags, Stat, fstat, open, openat};
 use rustix::io::Errno;
 
@@ -13,7 +14,7 @@ pub(crate) enum InspectError {
     #[error(transparent)]
     Io(#[from] io::Error),
     #[error(transparent)]
-    Pattern(#[from] PatternInvalid),
+    Urls(#[from] UrlsInvalid),
 }
 
 impl From<Errno> for InspectError {
@@ -81,7 +82,7 @@ pub(crate) fn inspect(
     Ok(origin(&config, commands)?)
 }
 
-fn origin(config: &OwnedFd, commands: &dyn Commands) -> Result<Checkout, PatternInvalid> {
+fn origin(config: &OwnedFd, commands: &dyn Commands) -> Result<Checkout, UrlsInvalid> {
     let opened = format!("/proc/{}/fd/{}", std::process::id(), config.as_raw_fd());
     let answer = commands.run(
         &Invocation::new(
@@ -95,7 +96,7 @@ fn origin(config: &OwnedFd, commands: &dyn Commands) -> Result<Checkout, Pattern
     };
 
     let url = answer.line();
-    if url.starts_with("http://") || url.starts_with("git://") {
+    if classify(url)? == UrlClass::Cleartext {
         return Ok(Checkout::Cleartext);
     }
     Ok(Checkout::Origin(over_https(url)?))
@@ -268,14 +269,21 @@ mod tests {
     }
 
     #[test]
-    fn a_cleartext_origin_is_refused() {
+    fn an_origin_outside_the_allowed_urls_is_refused() {
         for origin in [
             "http://github.com/alice/nixos.git",
             "git://github.com/alice/nixos.git",
+            "ftp://example.org/alice/nixos.git",
+            "git+https://github.com/alice/nixos.git",
+            "mirror.git",
         ] {
             let checkout = Tree::new(origin);
 
-            assert_eq!(checkout.inspect(true, OWN_GROUP), Checkout::Cleartext);
+            assert_eq!(
+                checkout.inspect(true, OWN_GROUP),
+                Checkout::Cleartext,
+                "{origin}"
+            );
         }
     }
 

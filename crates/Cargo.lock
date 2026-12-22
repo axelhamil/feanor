@@ -309,6 +309,7 @@ dependencies = [
 name = "forge-contracts"
 version = "0.0.0"
 dependencies = [
+ "forge-kit",
  "insta",
  "serde",
  "serde_json",

@@ -3,9 +3,9 @@ use std::path::Path;
 use forge_kit::Pattern;
 use forge_testkit::statics_declared_under;
 
-use crate::domain::sources::{SCP_LIKE, SSH_URL};
+use crate::domain::sources::SSH_URL;
 
-const ALL: &[&Pattern] = &[&SSH_URL, &SCP_LIKE];
+const ALL: &[&Pattern] = &[&SSH_URL];
 
 #[test]
 fn every_constant_pattern_compiles() {

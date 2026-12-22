@@ -150,7 +150,7 @@ The `mirror` workflow keeps such a mirror up to date: it pushes `main` and every
 
 Source rules:
 
-- A mirror or an `origin` remote over `http://` or `git://` is refused: anyone on the network path could then choose what the machine builds.
+- A mirror and the `origin` remote of a checkout follow one rule: `https://`, `ssh://`, an scp-like `user@host:path`, `file://` or an absolute path. Any other URL is refused, such as `http://` or `git://`, which are not encrypted: anyone on the network path could then choose what the machine builds. A refused mirror stops the build of the system; a refused `origin` ends each run as `refused` until you set it with `git remote set-url origin https://...`.
 - It fetches over https without credentials. An `origin` over ssh is fetched at its https URL, so a private fork needs a mirror the machine can read without a login, or a mirror over ssh.
 - A mirror over ssh (`ssh://` or `user@host:path`) is fetched as root with `HOME=/root`. It needs a root SSH key that survives a reboot, such as `/root/.ssh` in `environment.persistence."/persist"` or a sops-nix secret at `/root/.ssh/id_ed25519`, and the mirror's host key in `programs.ssh.knownHosts`. The build warns about every ssh mirror as a reminder.
 
@@ -166,7 +166,7 @@ It never replaces a system it cannot place in the history of `deploy/<host>`. Ea
 | `up-to-date` | `deploy/<host>` is the running commit, or is installed and applies at next boot | nothing, or reboot |
 | `waiting` | CI has not validated a version for this host yet (a source answered without `deploy/<host>`), or the cache lacks that version and local builds are off | nothing, the next run retries. If it lasts, check that the bot App is set up ([ci.md](../how-to/ci.md#turn-ci-on-in-your-fork)), since without it `promote` never runs, and that the host's checks pass |
 | `rolled-back` | the version installed for next boot spent its tries and the machine went back to the previous generation; auto-upgrade does not install it again while `deploy/<host>` points to it | fix it and push: CI validates the fix, and a newer `deploy/<host>` is installed as usual |
-| `refused` | the system running or installed for next boot is not in the history of `deploy/<host>` (uncommitted changes, a commit not pushed yet, or a pointer moved back by a force push), the checkout is not owned by an admin, or, with `signers`, no source serves a commit signed for this host ([below](#signed-deploy-commits)) | commit and push, and let CI validate it; or `chown` the checkout; or check the `DEPLOY_SIGNING_KEY` secret of the fork |
+| `refused` | the system running or installed for next boot is not in the history of `deploy/<host>` (uncommitted changes, a commit not pushed yet, or a pointer moved back by a force push), the checkout is not owned by an admin, its `origin` is not one of the URLs allowed ([above](#sources)), or, with `signers`, no source serves a commit signed for this host ([below](#signed-deploy-commits)) | commit and push, and let CI validate it; or `chown` the checkout; or set its `origin` to an https or ssh URL; or check the `DEPLOY_SIGNING_KEY` secret of the fork |
 | `unreachable` | no source answered within 60 seconds | check the network or the mirrors; the machine stays on its version |
 | `failed` | the build or the switch failed | `journalctl -u auto-upgrade` |
 

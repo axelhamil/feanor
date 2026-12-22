@@ -157,7 +157,7 @@ fn inspect(checkout: &Path, ports: &Ports) -> Result<Checkout, Error> {
     trust::inspect(checkout, &ports.accounts.directory(), ports.commands).map_err(|error| {
         match error {
             InspectError::Io(source) => cannot("open the checkout", checkout)(source),
-            InspectError::Pattern(error) => error.into(),
+            InspectError::Urls(error) => error.into(),
         }
     })
 }

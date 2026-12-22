@@ -1,0 +1,39 @@
+# AGENTS.md
+
+Rules of the Rust workspace. The crate table is in `docs/explanation/architecture.md`, the frozen contract of `forge` in `docs/reference/forge.md`.
+
+## Crates
+
+- **A capability is a crate** (`forge-<capability>`, one per built-in command), so that seeing another one is a compile error and a fork can drop it. It depends on `forge-kit` and `forge-contracts` only, dev-dependencies included; what it needs from another capability is a port that `forge` binds (`ForkDoctors` in `forge/src/commands/doctor.rs`).
+- `forge-ci` is one crate because its subcommands are one pipeline: they share `model`, not each other.
+- A new crate carries `[lints] workspace = true`, or no rule below reaches it.
+- Any change to a source, manifest or snapshot here, even in `forge-ci`, rebuilds `forge` and changes every host's toplevel: a `refactor` PR needs its `Drv-change:` trailer.
+- To remove a capability: its crate, its member and `forge` dependency lines, its `forge/src/commands/` file and `Command` variant, the count in `crate_graph.rs`. The compiler finds the rest.
+
+## Layers
+
+| Place | Holds | Never |
+|---|---|---|
+| `domain/` | pure rules; time is an argument | IO, environment, clock, a kit port, `app`, `infra` |
+| `app/` | use cases on ports, and `ports.rs` for the ports they declare | a direct system call |
+| `infra/` | the adapter of a port this crate declares, when the kit has none | a rule |
+| binary roots: `forge/src/{main.rs,commands/}`, `forge-ci/src/{main.rs,commands/}`, `forge-apps/src/bin/` | environment, adapters, signals, final error, exit code | a rule |
+
+- The consumer declares the port. A port has one production adapter: the kit's `Machine` or the crate's `infra/`.
+- A constant regex is a `forge_kit::Pattern`, listed in the crate's `patterns.rs` test: a broken one is an error, never a silent miss.
+- Errors are `thiserror` enums, never a `String`. Guard clauses; no `unwrap`, `expect`, `panic!` or indexing outside tests.
+
+## The ratchet
+
+`forge/tests/crate_graph.rs` holds the crate rules, `clippy.toml` bans the system calls, `forge/tests/layering.rs` says where the ban may be lifted.
+
+- Older code still breaks the layers: it is listed in `PENDING`, `PENDING_DOMAIN` and `PENDING_CI` of `layering.rs`. These lists only shrink. Fix new code, never list it; a settled entry left in a list fails the test.
+- Lift a ban with `#![expect(clippy::...)]` at the top of the file, never `allow`: clippy then reports it once nothing needs it.
+- Clippy has no test exemption for `disallowed_methods`: a test file allows it at its top, a crate whose unit tests need it has `#![cfg_attr(test, allow(clippy::disallowed_methods))]` in `lib.rs`, which leaves production code checked.
+- A kit value a domain may use goes in `DOMAIN_KIT_VALUES`; a public trait that is not a port in `NOT_PORTS`.
+
+## Tests
+
+- `tests/surface.rs` of each binary freezes its output and exit codes. A changed surface snapshot is a user-visible change: it comes with its docs, never with a refactor.
+- A `.snap` is renamed with `git mv` when its module moves, never regenerated.
+- What only a real system proves (boot, disks, TPM, users) is a VM check, not a Rust test.

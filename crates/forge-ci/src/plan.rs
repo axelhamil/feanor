@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, clippy::print_stderr)]
+
 use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsString;

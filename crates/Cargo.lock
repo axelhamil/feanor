@@ -234,6 +234,7 @@ dependencies = [
  "forge-upstream",
  "insta",
  "serde_json",
+ "syn 3.0.9",
  "tempfile",
  "walkdir",
 ]

@@ -1,3 +1,5 @@
+#![expect(clippy::print_stderr)]
+
 use std::io;
 use std::path::Path;
 

@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::fs;
 use std::io;
 use std::os::unix::fs::MetadataExt;

@@ -24,6 +24,7 @@ forge-upstream = { path = "../forge-upstream" }
 fancy-regex = "0.19"
 insta = "1"
 serde_json = "1"
+syn = { version = "3", features = ["full", "visit"] }
 tempfile = "3"
 walkdir = "2"
 

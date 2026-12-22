@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods)]
+
 mod common;
 
 fn forge(args: &[&str], envs: &[(&str, &str)]) -> String {

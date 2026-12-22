@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 use std::fs;

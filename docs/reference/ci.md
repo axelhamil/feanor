@@ -87,11 +87,11 @@ The Cargo workspace `crates/` is built with [crane](https://github.com/ipetkov/c
 
 | Check | When | What it proves |
 |---|---|---|
-| `rust-clippy` | always, on `x86_64-linux` | `cargo clippy --all-targets` finds nothing, with `clippy::pedantic` on and every warning an error |
+| `rust-clippy` | always, on `x86_64-linux` | `cargo clippy --all-targets` finds nothing, with `clippy::pedantic` on and every warning an error; a direct system call (`crates/clippy.toml`) is one |
 | `rust-fmt` | always, on `x86_64-linux` | `cargo fmt --check` changes nothing |
 | `rust-deny` | always, on `x86_64-linux` | `cargo deny` (bans, licenses, sources, offline) accepts every dependency: a license of `crates/deny.toml`, crates.io only |
 | `rust-audit` | always, on `x86_64-linux` | `cargo audit` finds no RustSec advisory against `Cargo.lock`, with the advisory database of the `advisory-db` input, which the weekly lock PR refreshes |
-| `rust-tests` | always, on `x86_64-linux` | every Rust test passes under nextest, the insta snapshots included, never written in CI; among them `forge upstream` lists upstream's breaking changes and merges its release into a branch whose PR lists the upstream commits, or stops cleanly on a conflict, over real git repositories |
+| `rust-tests` | always, on `x86_64-linux` | every Rust test passes under nextest, the insta snapshots included, never written in CI; among them `forge upstream` lists upstream's breaking changes and merges its release into a branch whose PR lists the upstream commits, or stops cleanly on a conflict, over real git repositories; `crate_graph` and `layering` fail on a dependency or an import that crosses a crate or a layer |
 
 ### Checks of the CI scripts
 

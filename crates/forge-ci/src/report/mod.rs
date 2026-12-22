@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, clippy::print_stderr)]
+
 mod causes;
 mod sections;
 mod truncate;

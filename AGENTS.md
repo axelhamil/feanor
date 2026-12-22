@@ -50,7 +50,7 @@ The dendritic pattern: `flake.nix` hands `modules/` to `import-tree`, and every 
 - **Helpers** live in `config.helpers` (`modules/flake/helpers/`, one file per topic), read with `inherit (config.helpers) <name>;`. App values go through `helpers.mkDefaults`; lists meant to be extended stay plain.
 - **Layout.** One folder per tool under `modules/{flake,features,apps,users,hosts}`, never a loose `.nix` file at layer level (`flake/helpers/` excepted). `users/` and `hosts/` belong to the fork; upstream keeps them minimal (the person `alice`, the hosts `example`, `example-server`, `example-pi`).
 - **`forge init` rewrites the examples by line** (`crates/forge-init/src/`): the `"name" # description` lines of `features`, `hardware`, `apps`; the plain host fields (`system`, `profile`, `flake`, `timeZone`, `locale`, `keyboard`), the person fields (`fullName`, `email`), the `users.alice = {` line, the `flake = "github:` and `"auto-upgrade"` lines. Keep that layout. The `init` check runs it on copies of the flake (`modules/flake/init/_call-fork.nix`, locked inputs, no fetch) and evaluates every remaining host's `toplevel.drvPath`.
-- **Rust**: `crates/` holds `forge` (every host, a binary that binds one `forge-<capability>` crate per built-in command), `forge-ci` (CI scripts, no host), `forge-apps` (hosts listing its app) and the kit they share, `forge-kit` and `forge-contracts`; a capability never depends on another one (`crates/forge/tests/crate_graph.rs`); `forge` commands follow `docs/reference/forge.md`.
+- **Rust**: `crates/` has its own rules in `crates/AGENTS.md`; read it before touching a crate.
 
 Modules shipped by Fëanor stay generic: no user name, host name, path or personal value in them. Personal values belong in `hosts/` and `users/`, or behind an option with a neutral default.
 
@@ -84,7 +84,7 @@ Modules shipped by Fëanor stay generic: no user name, host name, path or person
 
 ## Conventions
 
-- **No comments** in `.nix`, `.sh` and `.rs` files: names carry the intent. Rust uses guard clauses, typed errors (`thiserror`) and no `unwrap` or `expect` outside tests. Tool directives stay.
+- **No comments** in `.nix`, `.sh` and `.rs` files: names carry the intent. Tool directives stay.
 - **Except the examples** (`example`, `example-server`, `example-pi`, `modules/users/alice`), commented for a forker. Each example host has one or two lines per registry field and one line per shipped profile, feature, hardware module and app, enabled or commented out; the example person one or two lines per person field.
 - **A change that adds or renames a registry field, a person field, a profile, a feature, a hardware module or an app updates all three example hosts (or the example person) in the same commit**, and `docs/reference/options.md` with `nix run .#options-doc`. A commented line never changes what the host builds. The `example-hosts` check names a missing line. This binds upstream only: a fork after `init` has no example host left.
 - Code, docs, commits and README in English. No em dash or en dash anywhere.

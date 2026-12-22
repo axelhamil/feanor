@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::ffi::OsStr;
 use std::fs::{self, OpenOptions, Permissions};
 use std::io::{self, Write};

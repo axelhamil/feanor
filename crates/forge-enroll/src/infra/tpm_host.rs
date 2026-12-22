@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{self, Read};

@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::collections::{BTreeMap, HashMap};
 use std::env;
 use std::fmt;

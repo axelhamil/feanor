@@ -1,3 +1,5 @@
+#![expect(clippy::print_stderr, clippy::print_stdout)]
+
 use std::path::Path;
 use std::process::ExitCode;
 

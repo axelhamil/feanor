@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::Path;

@@ -4,7 +4,7 @@ expression: "forge_ci(&[\"--help\"])"
 ---
 exit: 0
 --- stdout
-The CI of a nixos-forge flake: each subcommand is one step of its workflows
+The CI of a Fëanor flake: each subcommand is one step of its workflows
 
 Usage: forge-ci <COMMAND>
 

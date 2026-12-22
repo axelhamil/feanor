@@ -1,6 +1,6 @@
 use crate::pattern::{Pattern, PatternInvalid};
 
-pub const UPSTREAM_REPOSITORY: &str = "axelhamil/nixos-forge";
+pub const UPSTREAM_REPOSITORY: &str = "axelhamil/feanor";
 pub const GITHUB: &str = "https://github.com/";
 
 pub(crate) static GITHUB_URL: Pattern =
@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn upstream_is_matched_whatever_the_case() {
-        assert!(is_upstream("AxelHamil/NixOS-Forge", UPSTREAM_REPOSITORY));
-        assert!(!is_upstream("bob/nixos-forge", UPSTREAM_REPOSITORY));
+        assert!(is_upstream("AxelHamil/Feanor", UPSTREAM_REPOSITORY));
+        assert!(!is_upstream("bob/feanor", UPSTREAM_REPOSITORY));
     }
 }

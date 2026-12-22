@@ -12,7 +12,7 @@ permissions: {}
 
 jobs:
   release:
-    if: github.repository == 'axelhamil/nixos-forge'
+    if: github.repository == 'axelhamil/feanor'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -1,6 +1,6 @@
 [package]
 name = "forge-ci"
-description = "The CI of a nixos-forge flake: plan, build, report, promote, badges, flaky and reproducibility runs"
+description = "The CI of a Fëanor flake: plan, build, report, promote, badges, flaky and reproducibility runs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

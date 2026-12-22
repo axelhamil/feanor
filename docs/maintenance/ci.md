@@ -1,4 +1,4 @@
-# CI of nixos-forge
+# CI of Fëanor
 
 What CI proves about upstream's own examples and upgrade path. A fork that ran `nix run .#init` has no example host left, so these checks either do not exist there or prove nothing it relies on. The CI a fork runs is in [ci.md](../how-to/ci.md).
 

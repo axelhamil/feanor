@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
-    <img src="docs/assets/hero-light.svg" alt="nixos-forge: a doorway drawn in fine lines, its arch keyed by the Nix snowflake between two holly trees" width="100%">
+    <img src="docs/assets/hero-light.svg" alt="Fëanor: a doorway drawn in fine lines, its arch keyed by the Nix snowflake between two holly trees" width="100%">
   </picture>
 </p>
 
@@ -10,7 +10,7 @@
 <p align="center">Build your own NixOS distro. Fork it, customize everything, and CI tests every machine before it reaches you: build, VM boot, install on a blank disk.</p>
 
 > [!WARNING]
-> **Work in progress.** nixos-forge is in `0.x`. Every release is a pre-release, and options, names and commands may still change. Read the [CHANGELOG](CHANGELOG.md) before you merge upstream into your fork.
+> **Work in progress.** Fëanor is in `0.x`. Every release is a pre-release, and options, names and commands may still change. Read the [CHANGELOG](CHANGELOG.md) before you merge upstream into your fork.
 
 <div align="center">
 
@@ -18,16 +18,16 @@
   <tr>
     <td>Proved by CI</td>
     <td>
-      <a href="https://github.com/axelhamil/nixos-forge/actions/workflows/check.yml"><img alt="check" src="https://img.shields.io/github/actions/workflow/status/axelhamil/nixos-forge/check.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=check"></a>
-      <a href="https://github.com/axelhamil/nixos-forge/actions/workflows/reproducibility.yml"><img alt="reproducibility workflow" src="https://img.shields.io/github/actions/workflow/status/axelhamil/nixos-forge/reproducibility.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=reproducibility"></a>
-      <a href="https://github.com/axelhamil/nixos-forge/actions/workflows/update-flake-lock.yml"><img alt="update-flake-lock" src="https://img.shields.io/github/actions/workflow/status/axelhamil/nixos-forge/update-flake-lock.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=update-flake-lock"></a>
-      <a href="https://github.com/axelhamil/nixos-forge/actions/workflows/release.yml"><img alt="release" src="https://img.shields.io/github/actions/workflow/status/axelhamil/nixos-forge/release.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=release"></a>
+      <a href="https://github.com/axelhamil/feanor/actions/workflows/check.yml"><img alt="check" src="https://img.shields.io/github/actions/workflow/status/axelhamil/feanor/check.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=check"></a>
+      <a href="https://github.com/axelhamil/feanor/actions/workflows/reproducibility.yml"><img alt="reproducibility workflow" src="https://img.shields.io/github/actions/workflow/status/axelhamil/feanor/reproducibility.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=reproducibility"></a>
+      <a href="https://github.com/axelhamil/feanor/actions/workflows/update-flake-lock.yml"><img alt="update-flake-lock" src="https://img.shields.io/github/actions/workflow/status/axelhamil/feanor/update-flake-lock.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=update-flake-lock"></a>
+      <a href="https://github.com/axelhamil/feanor/actions/workflows/release.yml"><img alt="release" src="https://img.shields.io/github/actions/workflow/status/axelhamil/feanor/release.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=release"></a>
       <br>
-      <a href="docs/how-to/ci.md#live-badges"><img alt="checks passing" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faxelhamil%2Fnixos-forge%2Fbadges%2Fchecks.json&style=flat-square&logo=nixos&logoColor=white"></a>
-      <a href="docs/how-to/ci.md#live-badges"><img alt="VM tests" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faxelhamil%2Fnixos-forge%2Fbadges%2Fvm-tests.json&style=flat-square&logo=qemu&logoColor=white"></a>
-      <a href="docs/how-to/ci.md#live-badges"><img alt="hosts built" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faxelhamil%2Fnixos-forge%2Fbadges%2Fhosts.json&style=flat-square&logo=nixos&logoColor=white"></a>
-      <a href="docs/how-to/ci.md#live-badges"><img alt="boot time" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faxelhamil%2Fnixos-forge%2Fbadges%2Fboot-time.json&style=flat-square&logo=nixos&logoColor=white"></a>
-      <a href="docs/reference/ci.md#reproducibility"><img alt="reproducibility" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faxelhamil%2Fnixos-forge%2Fbadges%2Freproducibility.json&style=flat-square&logo=nixos&logoColor=white"></a>
+      <a href="docs/how-to/ci.md#live-badges"><img alt="checks passing" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faxelhamil%2Ffeanor%2Fbadges%2Fchecks.json&style=flat-square&logo=nixos&logoColor=white"></a>
+      <a href="docs/how-to/ci.md#live-badges"><img alt="VM tests" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faxelhamil%2Ffeanor%2Fbadges%2Fvm-tests.json&style=flat-square&logo=qemu&logoColor=white"></a>
+      <a href="docs/how-to/ci.md#live-badges"><img alt="hosts built" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faxelhamil%2Ffeanor%2Fbadges%2Fhosts.json&style=flat-square&logo=nixos&logoColor=white"></a>
+      <a href="docs/how-to/ci.md#live-badges"><img alt="boot time" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faxelhamil%2Ffeanor%2Fbadges%2Fboot-time.json&style=flat-square&logo=nixos&logoColor=white"></a>
+      <a href="docs/reference/ci.md#reproducibility"><img alt="reproducibility" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faxelhamil%2Ffeanor%2Fbadges%2Freproducibility.json&style=flat-square&logo=nixos&logoColor=white"></a>
     </td>
   </tr>
   <tr>
@@ -46,18 +46,18 @@
   <tr>
     <td>Project</td>
     <td>
-      <a href="https://github.com/axelhamil/nixos-forge/releases"><img alt="latest release" src="https://img.shields.io/github/v/release/axelhamil/nixos-forge?include_prereleases&sort=semver&style=flat-square&color=6B7A90&label=release"></a>
-      <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/axelhamil/nixos-forge?style=flat-square&color=6B7A90"></a>
+      <a href="https://github.com/axelhamil/feanor/releases"><img alt="latest release" src="https://img.shields.io/github/v/release/axelhamil/feanor?include_prereleases&sort=semver&style=flat-square&color=6B7A90&label=release"></a>
+      <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/axelhamil/feanor?style=flat-square&color=6B7A90"></a>
       <a href="https://www.conventionalcommits.org"><img alt="Conventional Commits" src="https://img.shields.io/badge/Conventional%20Commits-1.0.0-6B7A90?style=flat-square&logo=conventionalcommits&logoColor=white"></a>
       <a href="https://github.com/googleapis/release-please"><img alt="release-please" src="https://img.shields.io/badge/release--please-6B7A90?style=flat-square"></a>
-      <a href="https://github.com/axelhamil/nixos-forge/commits/develop"><img alt="commit activity" src="https://img.shields.io/github/commit-activity/w/axelhamil/nixos-forge/develop?style=flat-square&color=6B7A90"></a>
+      <a href="https://github.com/axelhamil/feanor/commits/develop"><img alt="commit activity" src="https://img.shields.io/github/commit-activity/w/axelhamil/feanor/develop?style=flat-square&color=6B7A90"></a>
     </td>
   </tr>
 </table>
 
 </div>
 
-**nixos-forge** is [kickstart.nvim](https://github.com/nvim-lua/kickstart.nvim) for a whole NixOS distro. You fork it, describe your machines, CI proves them, and they pull only what CI proved.
+**Fëanor** is [kickstart.nvim](https://github.com/nvim-lua/kickstart.nvim) for a whole NixOS distro. You fork it, describe your machines, CI proves them, and they pull only what CI proved.
 
 Why it is different:
 
@@ -71,7 +71,7 @@ Why it is different:
 ## Philosophy
 
 - **Proven before trusted.** CI builds every machine of your fork and boots it in a VM before any of them applies a change. A machine with `disk` is also installed on a blank encrypted disk, and goes back to the previous generation (system version) when a new one fails to boot.
-- **nixos-forge ships mechanisms, your fork chooses policy.** The forge gives you the registry of hosts, its checks, impermanence (a `/` wiped at every boot), `forge doctor` and `forge update`. Your desktop, terminal, editor or kernel is a name you list, never imposed. [More on this rule](docs/explanation/architecture.md#the-forge-rule).
+- **Fëanor ships mechanisms, your fork chooses policy.** The forge gives you the registry of hosts, its checks, impermanence (a `/` wiped at every boot), `forge doctor` and `forge update`. Your desktop, terminal, editor or kernel is a name you list, never imposed. [More on this rule](docs/explanation/architecture.md#the-forge-rule).
 - **Your fork is sovereign.** After `nix run .#init` it is your distro. You take upstream's releases when you choose, with `nix run .#upstream`. Nothing reaches your machines without passing your own CI.
 - **Read it top to bottom.** Plain lists of names, one file per machine, one folder per tool. A mistyped name stops the build and lists the known ones.
 - **Nothing brings anything else.** An app keeps only what it cannot work without. Your terminal, launcher, bar or lock screen is always a name you listed.
@@ -120,7 +120,7 @@ The words this README uses:
 
 That is the whole host. It gets a `nixosConfigurations` entry, a build check and a VM boot test. With `disk`, it also gets an installer ISO (`nix build .#installer-my-laptop`). The disk it erases is picked at install, never written in the host. Every field is in [docs/reference/options.md](docs/reference/options.md), and `module` takes any other NixOS setting.
 
-The commented [`example`](modules/hosts/example/default.nix) host lists every profile, feature, hardware module and app nixos-forge ships, one line each to uncomment. `example-server` shows a headless machine with `wipe-home`, `example-pi` a Raspberry Pi. Read them top to bottom and keep what you like.
+The commented [`example`](modules/hosts/example/default.nix) host lists every profile, feature, hardware module and app Fëanor ships, one line each to uncomment. `example-server` shows a headless machine with `wipe-home`, `example-pi` a Raspberry Pi. Read them top to bottom and keep what you like.
 
 ## Quick start
 
@@ -291,7 +291,7 @@ modules/
 
 ## Releases
 
-Versions come from Conventional Commits through [release-please](https://github.com/googleapis/release-please). nixos-forge is in alpha. It stays in `0.x`, every release is a pre-release, and your fork takes each one when you run `nix run .#upstream` ([docs/explanation/updates.md](docs/explanation/updates.md#your-fork-follows-upstream)). Shipped lots and their CI guardrails are in [ROADMAP.md](ROADMAP.md).
+Versions come from Conventional Commits through [release-please](https://github.com/googleapis/release-please). Fëanor is in alpha. It stays in `0.x`, every release is a pre-release, and your fork takes each one when you run `nix run .#upstream` ([docs/explanation/updates.md](docs/explanation/updates.md#your-fork-follows-upstream)). Shipped lots and their CI guardrails are in [ROADMAP.md](ROADMAP.md).
 
 ## License
 

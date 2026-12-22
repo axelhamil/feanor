@@ -5,7 +5,7 @@ expression: "forge_ci(&[])"
 exit: 2
 --- stdout
 --- stderr
-The CI of a nixos-forge flake: each subcommand is one step of its workflows
+The CI of a Fëanor flake: each subcommand is one step of its workflows
 
 Usage: forge-ci <COMMAND>
 

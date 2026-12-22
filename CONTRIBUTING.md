@@ -1,10 +1,10 @@
 # Contributing
 
-Thanks for helping improve nixos-forge, the forge where you build your own NixOS distro.
+Thanks for helping improve Fëanor, the forge where you build your own NixOS distro.
 
 - Architecture, conventions and pitfalls are in [AGENTS.md](AGENTS.md); read it before a non-trivial change.
 - Step-by-step recipes to add an app, feature, hardware module, profile, host or input are in the [`extend-flake` skill](.agents/skills/extend-flake/SKILL.md).
-- To try nixos-forge first, follow the [README](README.md).
+- To try Fëanor first, follow the [README](README.md).
 
 ## Setup
 

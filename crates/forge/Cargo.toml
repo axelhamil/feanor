@@ -1,6 +1,6 @@
 [package]
 name = "forge"
-description = "The nixos-forge command line: built-in checks and the commands a fork adds"
+description = "The Fëanor command line: built-in checks and the commands a fork adds"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

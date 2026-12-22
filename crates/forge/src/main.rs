@@ -16,7 +16,7 @@ use forge_kit::{Git, Machine, load_settings};
 #[command(
     name = "forge",
     version,
-    about = "The command line of a nixos-forge flake: built-in commands, and the forge-<name> commands a fork adds",
+    about = "The command line of a Fëanor flake: built-in commands, and the forge-<name> commands a fork adds",
     allow_external_subcommands = true,
     arg_required_else_help = true
 )]

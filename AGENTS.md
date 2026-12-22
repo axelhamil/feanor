@@ -4,11 +4,11 @@
 
 ## What this is
 
-nixos-forge is not a distro: it is the forge where you build your own NixOS distro. Forks rename the example user and host, then grow their own system; CI, its headline strength, tests every machine (build, VM boot, install on a blank disk). The original repository, seen from a fork, is upstream. Desktops and Raspberry Pi hosts are both in scope. User-facing behavior is in `README.md` and `docs/`; this file holds the rules an agent needs to change the code safely.
+Fëanor is not a distro: it is the forge where you build your own NixOS distro. Forks rename the example user and host, then grow their own system; CI, its headline strength, tests every machine (build, VM boot, install on a blank disk). The original repository, seen from a fork, is upstream. Desktops and Raspberry Pi hosts are both in scope. User-facing behavior is in `README.md` and `docs/`; this file holds the rules an agent needs to change the code safely.
 
 ## The forge rule
 
-**nixos-forge ships mechanisms, forks choose policy.** Before adding or changing any setting, ask whether two forks could choose differently without either being wrong. If not, it is a mechanism and belongs to the forge (the registry, its checks, impermanence, `forge doctor`, `forge update`). If so, it is policy: a named profile, app or feature a host lists, or at most a `mkDefault` a fork overrides without `mkForce`. `base` is imposed on every fork, so it holds mechanisms only. A fork that ran `nix run .#init` is a distro and sets whatever policy it wants.
+**Fëanor ships mechanisms, forks choose policy.** Before adding or changing any setting, ask whether two forks could choose differently without either being wrong. If not, it is a mechanism and belongs to the forge (the registry, its checks, impermanence, `forge doctor`, `forge update`). If so, it is policy: a named profile, app or feature a host lists, or at most a `mkDefault` a fork overrides without `mkForce`. `base` is imposed on every fork, so it holds mechanisms only. A fork that ran `nix run .#init` is a distro and sets whatever policy it wants.
 
 ## Commands
 
@@ -52,7 +52,7 @@ The dendritic pattern: `flake.nix` hands `modules/` to `import-tree`, and every 
 - **`forge init` rewrites the examples by line** (`crates/forge/src/init/`): the `"name" # description` lines of `features`, `hardware`, `apps`; the plain host fields (`system`, `profile`, `flake`, `timeZone`, `locale`, `keyboard`), the person fields (`fullName`, `email`), the `users.alice = {` line, the `flake = "github:` and `"auto-upgrade"` lines. Keep that layout. The `init` check runs it on copies of the flake (`modules/flake/init/_call-fork.nix`, locked inputs, no fetch) and evaluates every remaining host's `toplevel.drvPath`.
 - **Rust**: `crates/` holds `forge` (every host), `forge-ci` (CI scripts, no host) and `forge-apps` (hosts listing its app); `forge` commands follow `docs/reference/forge.md`.
 
-Modules shipped by nixos-forge stay generic: no user name, host name, path or personal value in them. Personal values belong in `hosts/` and `users/`, or behind an option with a neutral default.
+Modules shipped by Fëanor stay generic: no user name, host name, path or personal value in them. Personal values belong in `hosts/` and `users/`, or behind an option with a neutral default.
 
 ## Pitfalls already hit
 

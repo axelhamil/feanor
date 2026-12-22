@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   plan:
-    if: github.repository == 'axelhamil/nixos-forge' || vars.FLAKY == 'true'
+    if: github.repository == 'axelhamil/feanor' || vars.FLAKY == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:

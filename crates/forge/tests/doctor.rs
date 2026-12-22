@@ -1607,7 +1607,7 @@ fn a_missing_config_says_this_is_no_nixos_forge_host() {
 
     assert_eq!(
         error.to_string(),
-        "no /nonexistent/doctor.json, this machine is not a nixos-forge host"
+        "no /nonexistent/doctor.json, this machine is not a Fëanor host"
     );
 }
 

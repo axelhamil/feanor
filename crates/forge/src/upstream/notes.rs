@@ -156,7 +156,7 @@ mod tests {
             "file:///srv/starter"
         );
         assert_eq!(source_url("/srv/git/starter").unwrap(), "/srv/git/starter");
-        assert_eq!(starter(), "https://github.com/axelhamil/nixos-forge.git");
+        assert_eq!(starter(), "https://github.com/axelhamil/feanor.git");
     }
 
     #[test]

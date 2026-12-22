@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   reproducibility:
-    if: github.repository == 'axelhamil/nixos-forge' || vars.REPRODUCIBILITY == 'true'
+    if: github.repository == 'axelhamil/feanor' || vars.REPRODUCIBILITY == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write

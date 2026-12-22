@@ -1,6 +1,6 @@
-# Releases of nixos-forge
+# Releases of Fëanor
 
-How upstream (`axelhamil/nixos-forge`) publishes a release. A fork runs none of this: its `release` workflow is skipped, and it takes releases with `nix run .#upstream` ([updates.md](../explanation/updates.md#your-fork-follows-upstream)).
+How upstream (`axelhamil/feanor`) publishes a release. A fork runs none of this: its `release` workflow is skipped, and it takes releases with `nix run .#upstream` ([updates.md](../explanation/updates.md#your-fork-follows-upstream)).
 
 ## Branches
 
@@ -10,7 +10,7 @@ How upstream (`axelhamil/nixos-forge`) publishes a release. A fork runs none of 
 
 ## The release flow
 
-The `release` workflow runs on every push to `develop`, only when `github.repository` is `axelhamil/nixos-forge`:
+The `release` workflow runs on every push to `develop`, only when `github.repository` is `axelhamil/feanor`:
 
 1. [release-please](https://github.com/googleapis/release-please) keeps a release PR against `develop` that bumps the version and `CHANGELOG.md` from the Conventional Commits. Its checks are the last proof before a release.
 2. Merging it tags the release and publishes the GitHub Release. release-please writes the release notes alone.
@@ -36,4 +36,4 @@ On top of what a fork sets ([ci.md](../how-to/ci.md#turn-ci-on-in-your-fork)), t
 
 ## Where forks find upstream
 
-`nix run .#upstream` falls back to `https://github.com/axelhamil/nixos-forge.git` when it gets no argument and the fork has no `upstream` remote, and the `sync-upstream` workflow to `axelhamil/nixos-forge` when the variable `UPSTREAM` is not set. `sync-upstream` never runs upstream itself.
+`nix run .#upstream` falls back to `https://github.com/axelhamil/feanor.git` when it gets no argument and the fork has no `upstream` remote, and the `sync-upstream` workflow to `axelhamil/feanor` when the variable `UPSTREAM` is not set. `sync-upstream` never runs upstream itself.

@@ -5,7 +5,7 @@ expression: "forge(&[], &[])"
 exit: 2
 --- stdout
 --- stderr
-The command line of a nixos-forge flake: built-in commands, and the forge-<name> commands a fork adds
+The command line of a Fëanor flake: built-in commands, and the forge-<name> commands a fork adds
 
 Usage: forge <COMMAND>
 

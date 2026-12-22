@@ -20,13 +20,12 @@ const PENDING: &[&str] = &[
     "forge-check-docs/src/domain/model.rs",
     "forge-check-docs/src/domain/sections.rs",
     "forge-ci/src/badges.rs",
-    "forge-ci/src/badges_branch.rs",
+    "forge-ci/src/badges_branch/publish.rs",
     "forge-ci/src/build.rs",
     "forge-ci/src/drv_unchanged.rs",
-    "forge-ci/src/flaky/plan.rs",
     "forge-ci/src/flaky/report.rs",
     "forge-ci/src/flaky/run.rs",
-    "forge-ci/src/model.rs",
+    "forge-ci/src/model/env.rs",
     "forge-ci/src/plan.rs",
     "forge-ci/src/promote.rs",
     "forge-ci/src/promote/signing.rs",
@@ -59,22 +58,7 @@ const PENDING_DOMAIN: &[&str] = &[
     "forge-doctor/src/domain/history.rs -> crate::app",
 ];
 
-const PENDING_CI: &[&str] = &[
-    "forge-ci/src/badges.rs -> badges_branch",
-    "forge-ci/src/badges.rs -> results",
-    "forge-ci/src/badges_branch.rs -> results",
-    "forge-ci/src/build.rs -> excerpt",
-    "forge-ci/src/drv_unchanged.rs -> jobs",
-    "forge-ci/src/flaky/plan.rs -> badges",
-    "forge-ci/src/flaky/plan.rs -> jobs",
-    "forge-ci/src/flaky/report.rs -> badges",
-    "forge-ci/src/flaky/report.rs -> results",
-    "forge-ci/src/plan.rs -> jobs",
-    "forge-ci/src/promote.rs -> badges_branch",
-    "forge-ci/src/promote.rs -> results",
-    "forge-ci/src/report/mod.rs -> results",
-    "forge-ci/src/reproducibility.rs -> jobs",
-];
+const CI_SHARED: &[&str] = &["badges_branch", "jobs", "model", "results"];
 
 const INFRA: &[&str] = &[
     "forge-kit/src/machine/",
@@ -479,7 +463,7 @@ fn domain_imports_no_io() {
 }
 
 #[test]
-fn ci_subcommands_import_only_the_model() {
+fn ci_subcommands_import_only_what_they_share() {
     let sources: Vec<Source> = production_sources()
         .into_iter()
         .filter(|source| source.file.starts_with("forge-ci/") && !source.is_under(ROOTS))
@@ -489,7 +473,7 @@ fn ci_subcommands_import_only_the_model() {
         .filter_map(|source| source.module.first())
         .collect();
 
-    let offenders = sources
+    let offenders: Vec<String> = sources
         .iter()
         .flat_map(|source| {
             let own = source.module.first();
@@ -499,13 +483,14 @@ fn ci_subcommands_import_only_the_model() {
                 .filter_map(|path| path.strip_prefix("crate::")?.split("::").next())
                 .map(str::to_owned)
                 .filter(|sibling| modules.contains(sibling))
-                .filter(move |sibling| Some(sibling) != own && sibling != "model")
+                .filter(move |sibling| {
+                    Some(sibling) != own && !CI_SHARED.contains(&sibling.as_str())
+                })
                 .map(|sibling| format!("{} -> {sibling}", source.file))
         })
         .collect();
 
-    assert_only_pending(&offenders, PENDING_CI);
-    assert_none_settled(&offenders, PENDING_CI);
+    assert_eq!(offenders, Vec::<String>::new());
 }
 
 #[test]

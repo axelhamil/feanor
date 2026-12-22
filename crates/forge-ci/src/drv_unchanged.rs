@@ -1,12 +1,12 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr, clippy::print_stdout)]
+#![expect(clippy::disallowed_methods)]
 
 use std::env;
 use std::ffi::OsString;
 use std::fmt::Write as _;
-use std::io::{self, Write};
+use std::io::Write;
 use std::path::Path;
 
-use forge_kit::{Answer, Commands, Invocation, Machine};
+use forge_kit::{Answer, Coded, Commands, Exit, Invocation, Machine};
 
 use crate::jobs::{self, EVALUATION_TIMEOUT};
 
@@ -19,13 +19,26 @@ const REPORTED: &str = "A host derivation changed. Only a `refactor` PR must kee
 const UNEVALUATED: &str = "A host did not evaluate: the job log has the error.";
 
 #[derive(Debug, thiserror::Error)]
-enum DrvError {
+pub enum Error {
+    #[error("{USAGE}")]
+    Usage,
     #[error("drv-unchanged: {0} is not a commit")]
     Base(String),
     #[error("drv-unchanged: {0} failed")]
     Failed(String),
     #[error("drv-unchanged: {0}")]
     Hosts(#[from] jobs::JobsError),
+}
+
+impl Coded for Error {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Usage => "CI_DRV_UNCHANGED_USAGE",
+            Self::Base(_) => "CI_DRV_UNCHANGED_BASE_NOT_FOUND",
+            Self::Failed(_) => "CI_DRV_UNCHANGED_COMMAND_PROVIDER_FAILURE",
+            Self::Hosts(error) => error.code(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,6 +114,17 @@ impl Request {
             _ => None,
         }
     }
+
+    fn range(&self) -> String {
+        self.commits
+            .clone()
+            .unwrap_or_else(|| format!("{}..HEAD", self.base))
+    }
+}
+
+struct Compared {
+    host: String,
+    verdict: Verdict,
 }
 
 struct Outcome {
@@ -121,11 +145,11 @@ impl Guard<'_> {
             .map(|answer| answer.stdout)
     }
 
-    fn git(&self, args: &[&str]) -> Result<String, DrvError> {
+    fn git(&self, args: &[&str]) -> Result<String, Error> {
         let invocation = Invocation::new("git", args).loud();
         self.stdout(&invocation)
             .map(|stdout| stdout.trim_end_matches('\n').to_owned())
-            .ok_or_else(|| DrvError::Failed(invocation.command_line()))
+            .ok_or_else(|| Error::Failed(invocation.command_line()))
     }
 
     fn nix(&self, args: &[&str]) -> Option<String> {
@@ -136,16 +160,16 @@ impl Guard<'_> {
         )
     }
 
-    fn base_flake(&self, base: &str) -> Result<String, DrvError> {
+    fn base_flake(&self, base: &str) -> Result<String, Error> {
         let commit = format!("{base}^{{commit}}");
         let rev = self
             .git(&["rev-parse", "--verify", "--quiet", &commit])
-            .map_err(|_| DrvError::Base(base.to_owned()))?;
+            .map_err(|_| Error::Base(base.to_owned()))?;
         let top = self.git(&["rev-parse", "--show-toplevel"])?;
         Ok(format!("git+file://{}?rev={rev}", escaped(Path::new(&top))))
     }
 
-    fn system(&self) -> Result<String, DrvError> {
+    fn system(&self) -> Result<String, Error> {
         let args = [
             "eval",
             "--impure",
@@ -154,7 +178,7 @@ impl Guard<'_> {
             "builtins.currentSystem",
         ];
         self.nix(&args)
-            .ok_or_else(|| DrvError::Failed(format!("nix {}", args.join(" "))))
+            .ok_or_else(|| Error::Failed(format!("nix {}", args.join(" "))))
     }
 
     fn base_hosts(&self, flake: &str) -> Option<Vec<String>> {
@@ -191,7 +215,7 @@ impl Guard<'_> {
         }
     }
 
-    fn reason(&self, range: &str) -> Result<Option<String>, DrvError> {
+    fn reason(&self, range: &str) -> Result<Option<String>, Error> {
         let trailers = self.git(&["log", TRAILERS, range])?;
         Ok(trailers
             .lines()
@@ -200,33 +224,32 @@ impl Guard<'_> {
             .map(str::to_owned))
     }
 
-    fn check(&self, request: &Request, policy: Policy) -> Result<Outcome, DrvError> {
+    fn compare(&self, base: &str, system: &str) -> Result<Vec<Compared>, Error> {
+        let hosts: Vec<String> = jobs::ci(self.commands, &format!("hosts.{system}"))?;
+        let base_hosts = self.base_hosts(base);
+        Ok(hosts
+            .into_iter()
+            .map(|host| Compared {
+                verdict: self.verdict(base, base_hosts.as_deref(), &host),
+                host,
+            })
+            .collect())
+    }
+
+    fn check(&self, request: &Request, policy: Policy) -> Result<Outcome, Error> {
         let base = self.base_flake(&request.base)?;
         let system = self.system()?;
-        let hosts: Vec<String> = jobs::ci(self.commands, &format!("hosts.{system}"))?;
-        let base_hosts = self.base_hosts(&base);
+        let compared = self.compare(&base, &system)?;
 
-        let verdicts: Vec<(String, Verdict)> = hosts
-            .into_iter()
-            .map(|host| {
-                let verdict = self.verdict(&base, base_hosts.as_deref(), &host);
-                (host, verdict)
-            })
-            .collect();
-
-        let mut markdown = format!("### Derivations ({system})\n\n");
-        for (host, verdict) in &verdicts {
-            let _ = writeln!(markdown, "- {host}: {}", verdict.label());
-        }
-
-        let unevaluated = verdicts
+        let unevaluated = compared
             .iter()
-            .any(|(_, verdict)| *verdict == Verdict::EvaluationFailed);
+            .any(|host| host.verdict == Verdict::EvaluationFailed);
+        let mut markdown = table(&system, &compared);
         if unevaluated {
             let _ = write!(markdown, "\n{UNEVALUATED}\n");
         }
 
-        let changed = verdicts.iter().any(|(_, verdict)| verdict.is_change());
+        let changed = compared.iter().any(|host| host.verdict.is_change());
         if !changed {
             return Ok(Outcome {
                 markdown,
@@ -234,23 +257,29 @@ impl Guard<'_> {
             });
         }
 
-        let range = request
-            .commits
-            .clone()
-            .unwrap_or_else(|| format!("{}..HEAD", request.base));
-        let declared = self.reason(&range)?;
-        let closing = match (&declared, policy) {
-            (Some(reason), _) => format!("Declared: {reason}"),
-            (None, Policy::Block) => BLOCKED.to_owned(),
-            (None, Policy::Report) => REPORTED.to_owned(),
-        };
-        let _ = write!(markdown, "\n{closing}\n");
-
+        let declared = self.reason(&request.range())?;
+        let _ = write!(markdown, "\n{}\n", closing(declared.as_deref(), policy));
         let blocked = declared.is_none() && policy == Policy::Block;
         Ok(Outcome {
             markdown,
             passed: !unevaluated && !blocked,
         })
+    }
+}
+
+fn table(system: &str, compared: &[Compared]) -> String {
+    let mut markdown = format!("### Derivations ({system})\n\n");
+    for Compared { host, verdict } in compared {
+        let _ = writeln!(markdown, "- {host}: {}", verdict.label());
+    }
+    markdown
+}
+
+fn closing(declared: Option<&str>, policy: Policy) -> String {
+    match (declared, policy) {
+        (Some(reason), _) => format!("Declared: {reason}"),
+        (None, Policy::Block) => BLOCKED.to_owned(),
+        (None, Policy::Report) => REPORTED.to_owned(),
     }
 }
 
@@ -267,33 +296,25 @@ fn escaped(path: &Path) -> String {
         })
 }
 
-#[must_use]
-pub fn run(args: &[OsString], machine: &Machine) -> u8 {
+pub fn run(args: &[OsString], machine: &Machine, out: &mut dyn Write) -> Result<Exit, Error> {
     if matches!(
         args.first().and_then(|arg| arg.to_str()),
         Some("-h" | "--help")
     ) {
-        println!("{USAGE}");
-        return 0;
+        let _ = writeln!(out, "{USAGE}");
+        return Ok(Exit::Success);
     }
 
-    let Some(request) = Request::parse(args) else {
-        eprintln!("{USAGE}");
-        return 2;
-    };
-
+    let request = Request::parse(args).ok_or(Error::Usage)?;
     let title = env::var(TITLE_ENV).ok().filter(|title| !title.is_empty());
     let guard = Guard { commands: machine };
-    match guard.check(&request, Policy::of(title.as_deref())) {
-        Ok(outcome) => {
-            let _ = io::stdout().write_all(outcome.markdown.as_bytes());
-            u8::from(!outcome.passed)
-        }
-        Err(error) => {
-            eprintln!("{error}");
-            1
-        }
+    let outcome = guard.check(&request, Policy::of(title.as_deref()))?;
+
+    let _ = out.write_all(outcome.markdown.as_bytes());
+    if outcome.passed {
+        return Ok(Exit::Success);
     }
+    Ok(Exit::Failure)
 }
 
 #[cfg(test)]

@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-use forge_ci::excerpt::excerpt;
+use forge_ci::build::excerpt::excerpt;
 use forge_testkit::FakeBin;
 use forge_testkit::sandbox::sandboxed;
 use serde_json::{Value, json};

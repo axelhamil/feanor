@@ -1,12 +1,12 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr, clippy::print_stdout)]
+#![expect(clippy::disallowed_methods)]
 
 use std::ffi::OsString;
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use forge_kit::{Commands, Invocation, Machine, Streams};
+use forge_kit::{Coded, Commands, Exit, Invocation, Machine, Streams};
 use serde_json::Number;
 
 use crate::model::{FlakyRecord, FlakyRun};
@@ -27,18 +27,31 @@ enum Parsed {
 }
 
 #[derive(Debug, thiserror::Error)]
-enum RunError {
-    #[error("cannot {action}: {error}")]
+pub enum Error {
+    #[error("{USAGE}")]
+    Usage,
+    #[error("ci-flaky: cannot {action}: {source}")]
     Io {
         action: &'static str,
-        error: io::Error,
+        #[source]
+        source: io::Error,
     },
-    #[error("cannot run nix build: {0}")]
-    Stream(io::Error),
+    #[error("ci-flaky: cannot run nix build: {0}")]
+    Stream(#[source] io::Error),
 }
 
-fn io_error(action: &'static str) -> impl FnOnce(io::Error) -> RunError {
-    move |error| RunError::Io { action, error }
+impl Coded for Error {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Usage => "CI_FLAKY_USAGE",
+            Self::Io { .. } => "CI_FLAKY_FILES_PROVIDER_FAILURE",
+            Self::Stream(_) => "CI_FLAKY_BUILD_PROVIDER_FAILURE",
+        }
+    }
+}
+
+fn io_error(action: &'static str) -> impl FnOnce(io::Error) -> Error {
+    move |source| Error::Io { action, source }
 }
 
 fn parse(args: &[OsString]) -> Option<Parsed> {
@@ -67,25 +80,19 @@ fn parse(args: &[OsString]) -> Option<Parsed> {
     }))
 }
 
-#[must_use]
-pub fn run(args: &[OsString], machine: &Machine) -> u8 {
-    match parse(args) {
-        Some(Parsed::Help) => {
-            println!("{USAGE}");
-            0
+pub fn run(
+    args: &[OsString],
+    machine: &Machine,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<Exit, Error> {
+    match parse(args).ok_or(Error::Usage)? {
+        Parsed::Help => {
+            let _ = writeln!(out, "{USAGE}");
         }
-        Some(Parsed::Run(request)) => match measure(machine, machine, &request) {
-            Ok(()) => 0,
-            Err(error) => {
-                eprintln!("ci-flaky: {error}");
-                1
-            }
-        },
-        None => {
-            eprintln!("{USAGE}");
-            2
-        }
+        Parsed::Run(request) => measure(machine, machine, &request, out, err)?,
     }
+    Ok(Exit::Success)
 }
 
 fn only_differs(log: &str) -> bool {
@@ -107,24 +114,32 @@ fn measure(
     commands: &dyn Commands,
     streams: &dyn Streams,
     request: &Request,
-) -> Result<(), RunError> {
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<(), Error> {
     let Request {
         system,
         check,
         runs,
-        out,
+        out: results,
     } = request;
     let installable = format!(".#checks.{system}.{check}");
     let work = tempfile::tempdir().map_err(io_error("create a temporary directory"))?;
     let log = work.path().join("log");
-    fs::create_dir_all(out).map_err(io_error("create the results directory"))?;
+    fs::create_dir_all(results).map_err(io_error("create the results directory"))?;
 
-    println!("ci-flaky: realising {check} once, not counted as a run");
+    let _ = writeln!(
+        out,
+        "ci-flaky: realising {check} once, not counted as a run"
+    );
     let mut realised = commands
         .run(&build(&installable, false).attached())
         .is_ok_and(|answer| answer.succeeded());
     if !realised {
-        eprintln!("ci-flaky: {check} did not realise, each run builds it until one passes");
+        let _ = writeln!(
+            err,
+            "ci-flaky: {check} did not realise, each run builds it until one passes"
+        );
     }
 
     let mut record = FlakyRecord {
@@ -136,7 +151,7 @@ fn measure(
         let start = Instant::now();
         let streamed = streams
             .stream(&build(&installable, realised), &log)
-            .map_err(RunError::Stream)?;
+            .map_err(Error::Stream)?;
         let passed = streamed.succeeded || (realised && logged_only_differs(&log));
         realised |= passed;
 
@@ -144,17 +159,20 @@ fn measure(
             passed,
             seconds: Number::from(start.elapsed().as_secs()),
         });
-        println!("ci-flaky: run {run} of {runs} of {check} passed: {passed}");
+        let _ = writeln!(
+            out,
+            "ci-flaky: run {run} of {runs} of {check} passed: {passed}"
+        );
     }
 
-    write_record(&out.join(format!("{system}-{check}.json")), &record)
+    write_record(&results.join(format!("{system}-{check}.json")), &record)
 }
 
 fn logged_only_differs(log: &Path) -> bool {
     fs::read(log).is_ok_and(|bytes| only_differs(&String::from_utf8_lossy(&bytes)))
 }
 
-fn write_record(path: &Path, record: &FlakyRecord) -> Result<(), RunError> {
+fn write_record(path: &Path, record: &FlakyRecord) -> Result<(), Error> {
     let mut text = serde_json::to_string_pretty(record)
         .map_err(|error| io_error("write the result")(error.into()))?;
     text.push('\n');

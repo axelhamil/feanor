@@ -1,6 +1,7 @@
 #![expect(clippy::disallowed_methods)]
 
 use fancy_regex::Regex;
+use forge_kit::Coded;
 
 const TABLE: &str = include_str!("causes.tsv");
 
@@ -13,6 +14,12 @@ pub enum CausesError {
         line: usize,
         source: Box<fancy_regex::Error>,
     },
+}
+
+impl Coded for CausesError {
+    fn code(&self) -> &'static str {
+        "CI_REPORT_CAUSES_INVALID"
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

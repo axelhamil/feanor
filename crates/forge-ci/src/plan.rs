@@ -1,4 +1,4 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr)]
+#![expect(clippy::disallowed_methods)]
 
 use std::collections::BTreeMap;
 use std::env;
@@ -8,25 +8,40 @@ use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use forge_kit::{Commands, Machine};
-use serde::Deserialize;
+use forge_kit::{Coded, Commands, Exit, Machine, ProviderFailure};
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::jobs::{self, Evaluated, JobsError};
-use crate::model::{CACHED, COMPILES_A_KERNEL, PlannedJob, SkippedJob};
+use crate::model::{Event, PlannedJob, SkipReason, SkippedJob};
 
 const USAGE: &str = "usage: ci-plan <event>";
 const KERNEL_TIMEOUT: u32 = 240;
 const TIMEOUT: u32 = 60;
 
+type Kernels = BTreeMap<String, Vec<String>>;
+
 #[derive(Debug, thiserror::Error)]
-enum Error {
-    #[error(transparent)]
+pub enum Error {
+    #[error("{USAGE}")]
+    Usage,
+    #[error("ci-plan: {0}")]
     Jobs(#[from] JobsError),
-    #[error("cannot write the summary to {}: {source}", path.display())]
-    Summary { path: PathBuf, source: io::Error },
-    #[error("cannot print the plan: {0}")]
-    Print(io::Error),
+    #[error("ci-plan: {0}")]
+    Summary(#[source] ProviderFailure),
+    #[error("ci-plan: cannot print the plan: {0}")]
+    Print(#[source] io::Error),
+}
+
+impl Coded for Error {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Usage => "CI_PLAN_USAGE",
+            Self::Jobs(error) => error.code(),
+            Self::Summary(_) => "CI_PLAN_SUMMARY_PROVIDER_FAILURE",
+            Self::Print(_) => "CI_PLAN_OUTPUT_PROVIDER_FAILURE",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -41,63 +56,105 @@ struct MatrixJob {
     base_input: Option<String>,
 }
 
-struct Status {
-    cached: bool,
-    kernel: bool,
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(transparent)]
+struct ClosureJob(Map<String, Value>);
+
+impl ClosureJob {
+    fn runs_on(&self, system: &str) -> bool {
+        self.0.get("system").and_then(Value::as_str) == Some(system)
+    }
+
+    fn building(mut self, build: bool) -> Self {
+        self.0.insert("build".to_owned(), Value::Bool(build));
+        self
+    }
 }
 
 struct Job {
     planned: PlannedJob,
     cached: bool,
     kernel: bool,
-    build: bool,
 }
 
-struct Plan {
-    checks: Vec<PlannedJob>,
-    skipped: Vec<SkippedJob>,
-    closures: Vec<Map<String, Value>>,
-}
+impl Job {
+    fn new(job: &MatrixJob, evaluated: &Evaluated, kernels: &Kernels) -> Self {
+        let kernel = compiles_a_kernel(evaluated, kernels);
+        Self {
+            planned: PlannedJob {
+                check: job.check.clone(),
+                system: job.system.clone(),
+                runner: job.runner.clone(),
+                vm: job.vm,
+                base_input: job.base_input.clone(),
+                timeout: if kernel { KERNEL_TIMEOUT } else { TIMEOUT },
+            },
+            cached: evaluated.is_cached && job.base_input.is_none(),
+            kernel,
+        }
+    }
 
-#[must_use]
-pub fn run(args: &[OsString], machine: &Machine) -> u8 {
-    let Some(event) = args.first().and_then(|event| event.to_str()) else {
-        eprintln!("{USAGE}");
-        return 2;
-    };
+    fn skip_reason(&self, event: Event) -> Option<SkipReason> {
+        if self.cached {
+            return Some(SkipReason::Cached);
+        }
+        (self.kernel && !event.compiles_kernels()).then_some(SkipReason::CompilesAKernel)
+    }
 
-    let summary = env::var_os("GITHUB_STEP_SUMMARY")
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from);
-    match print_plan(machine, event, summary.as_deref(), &mut io::stdout()) {
-        Ok(()) => 0,
-        Err(error) => {
-            eprintln!("ci-plan: {error}");
-            1
+    fn skipped(&self, reason: SkipReason) -> SkippedJob {
+        SkippedJob {
+            check: self.planned.check.clone(),
+            system: self.planned.system.clone(),
+            vm: self.planned.vm,
+            reason,
         }
     }
 }
 
+#[derive(Default)]
+struct Plan {
+    checks: Vec<PlannedJob>,
+    skipped: Vec<SkippedJob>,
+    closures: Vec<ClosureJob>,
+}
+
+pub fn run(args: &[OsString], machine: &Machine, out: &mut dyn Write) -> Result<Exit, Error> {
+    let event = args
+        .first()
+        .and_then(|event| event.to_str())
+        .map(Event::named)
+        .ok_or(Error::Usage)?;
+    let summary = env::var_os("GITHUB_STEP_SUMMARY")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from);
+
+    print_plan(machine, event, summary.as_deref(), out)?;
+    Ok(Exit::Success)
+}
+
 fn print_plan(
     commands: &dyn Commands,
-    event: &str,
+    event: Event,
     summary: Option<&Path>,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
-    let kernels: BTreeMap<String, Vec<String>> = jobs::ci(commands, "kernels")?;
+    let kernels: Kernels = jobs::ci(commands, "kernels")?;
     let matrix: Vec<MatrixJob> = jobs::ci(commands, "matrix")?;
-    let closures: Vec<Map<String, Value>> = jobs::ci(commands, "closureMatrix")?;
+    let closures: Vec<ClosureJob> = jobs::ci(commands, "closureMatrix")?;
     let perf: Value = jobs::ci(commands, "perfMatrix")?;
     let host_checks: Value = jobs::ci(commands, "hostChecks")?;
     let descriptions: Value = jobs::ci(commands, "descriptions")?;
 
     let evaluated = jobs::evaluate(commands, true, jobs::workers())?;
-    let plan = plan(event, &matrix, &closures, &kernels, &evaluated)?;
+    let plan = plan(event, &matrix, closures, &kernels, &evaluated)?;
 
     if let Some(path) = summary {
-        append(path, &summary_of(&plan)).map_err(|source| Error::Summary {
-            path: path.to_path_buf(),
-            source,
+        append(path, &summary_of(&plan)).map_err(|source| {
+            Error::Summary(ProviderFailure {
+                action: "write the summary to",
+                path: path.to_path_buf(),
+                source,
+            })
         })?;
     }
 
@@ -116,7 +173,7 @@ fn print_plan(
     out.write_all(text.as_bytes()).map_err(Error::Print)
 }
 
-fn json(value: &impl serde::Serialize) -> String {
+fn json(value: &impl Serialize) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "null".to_owned())
 }
 
@@ -128,92 +185,49 @@ fn append(path: &Path, text: &str) -> io::Result<()> {
         .write_all(text.as_bytes())
 }
 
-fn status(evaluated: &Evaluated, kernels: &BTreeMap<String, Vec<String>>) -> Status {
-    let system = evaluated.attr.split('.').next().unwrap_or_default();
-    let kernel = kernels.get(system).is_some_and(|kernels| {
+fn compiles_a_kernel(evaluated: &Evaluated, kernels: &Kernels) -> bool {
+    kernels.get(evaluated.attr.system()).is_some_and(|kernels| {
         evaluated
             .needed_builds
             .iter()
             .any(|needed| kernels.contains(needed))
-    });
-    Status {
-        cached: evaluated.is_cached,
-        kernel,
-    }
+    })
 }
 
 fn plan(
-    event: &str,
+    event: Event,
     matrix: &[MatrixJob],
-    closures: &[Map<String, Value>],
-    kernels: &BTreeMap<String, Vec<String>>,
+    closures: Vec<ClosureJob>,
+    kernels: &Kernels,
     evaluated: &[Evaluated],
 ) -> Result<Plan, JobsError> {
     let jobs = matrix
         .iter()
         .map(|job| {
-            let status = status(jobs::find(evaluated, &job.system, &job.check)?, kernels);
-            let cached = status.cached && job.base_input.is_none();
-            let build = !cached && (event == "push" || !status.kernel);
-            Ok(Job {
-                planned: PlannedJob {
-                    check: job.check.clone(),
-                    system: job.system.clone(),
-                    runner: job.runner.clone(),
-                    vm: job.vm,
-                    base_input: job.base_input.clone(),
-                    timeout: if status.kernel {
-                        KERNEL_TIMEOUT
-                    } else {
-                        TIMEOUT
-                    },
-                },
-                cached,
-                kernel: status.kernel,
-                build,
-            })
+            let found = jobs::find(evaluated, &job.system, &job.check)?;
+            Ok(Job::new(job, found, kernels))
         })
         .collect::<Result<Vec<_>, JobsError>>()?;
 
-    let closures = closures
-        .iter()
-        .map(|closure| {
-            let system = closure.get("system").and_then(Value::as_str);
-            let compiles_a_kernel = jobs.iter().any(|job| {
-                Some(job.planned.system.as_str()) == system && job.kernel && !job.cached
-            });
-            let mut closure = closure.clone();
-            closure.insert("build".to_owned(), Value::Bool(!compiles_a_kernel));
-            closure
-        })
-        .collect();
-
-    let skipped = jobs
-        .iter()
-        .filter(|job| !job.build)
-        .map(|job| SkippedJob {
-            check: job.planned.check.clone(),
-            system: job.planned.system.clone(),
-            vm: job.planned.vm,
-            reason: if job.cached {
-                CACHED
-            } else {
-                COMPILES_A_KERNEL
-            }
-            .to_owned(),
-        })
-        .collect();
-    let checks = jobs
-        .into_iter()
-        .filter(|job| job.build)
-        .map(|job| job.planned)
-        .collect();
-
-    Ok(Plan {
-        checks,
-        skipped,
-        closures,
-    })
+    let mut plan = Plan {
+        closures: closures
+            .into_iter()
+            .map(|closure| {
+                let waits_for_a_kernel = jobs
+                    .iter()
+                    .any(|job| closure.runs_on(&job.planned.system) && job.kernel && !job.cached);
+                closure.building(!waits_for_a_kernel)
+            })
+            .collect(),
+        ..Plan::default()
+    };
+    for job in jobs {
+        match job.skip_reason(event) {
+            Some(reason) => plan.skipped.push(job.skipped(reason)),
+            None => plan.checks.push(job.planned),
+        }
+    }
+    Ok(plan)
 }
 
 fn summary_of(plan: &Plan) -> String {

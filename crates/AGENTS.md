@@ -5,7 +5,7 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 ## Crates
 
 - **A capability is a crate** (`forge-<capability>`, one per built-in command), so that seeing another one is a compile error and a fork can drop it. It depends on `forge-kit` and `forge-contracts` only, plus `forge-testkit` for its tests; what it needs from another capability is a port that `forge` binds (`ForkDoctors` in `forge/src/commands/doctor.rs`).
-- `forge-ci` is one crate because its subcommands are one pipeline: they share `model`, not each other.
+- `forge-ci` is one crate because its subcommands are one pipeline: they share a few modules, not each other (`forge-ci/AGENTS.md`).
 - A new crate carries `[lints] workspace = true`, or no rule below reaches it.
 - Any change to a source, manifest or snapshot here, even in `forge-ci`, rebuilds `forge` and changes every host's toplevel: a `refactor` PR needs its `Drv-change:` trailer.
 - To remove a capability: its crate, its member and `forge` dependency lines, its `forge/src/commands/` file and `Command` variant, the count in `crate_graph.rs`. The compiler finds the rest.
@@ -22,7 +22,7 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 - The consumer declares the port. A port has one production adapter: the kit's `Machine` or the crate's `infra/`. `Machine` is built in a binary root and handed down.
 - A constant regex is a `forge_kit::Pattern`, listed in the crate's `patterns.rs` test: a broken one is an error, never a silent miss.
 - Errors are `thiserror` enums, never a `String`. One per capability, `forge_<capability>::Error`, which implements `Coded`: its code is never printed, its suffix picks the exit in `forge-kit/src/error/coded.rs` (`_USAGE` 2, the rest 1), and only an interrupt, a child's code or a stated policy overrides `exit()`. `forge-kit/tests/error_codes.rs` freezes the codes of the kit, the test in `error.rs` those of a capability.
-- A capability's `run` returns `Result<Exit, Error>` and prints no final error: the binary root does, through `report`. A stop that must print nothing (an interrupt, a child that already spoke) is an `Ok` of its exit.
+- A capability's `run` returns `Result<Exit, Error>` and prints no final error: the binary root does, through `report` (`forge-ci` prints the error as is). A stop that must print nothing (an interrupt, a child that already spoke) is an `Ok` of its exit.
 - `Commands::run` fails with a `RunError` when a command did not start, timed out or printed too much; a command that ran and failed is an `Answer`. Where the reason was shown, show the `RunError` too; `unwrap_or_default()` is an answer that did not succeed, for a site that tolerates both.
 - Guard clauses; no `unwrap`, `expect`, `panic!` or indexing outside tests.
 
@@ -30,7 +30,7 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 
 `forge/tests/crate_graph.rs` holds the crate rules, `clippy.toml` bans the system calls, `forge/tests/layering.rs` says where the ban may be lifted.
 
-- Older code still breaks the layers: it is listed in `PENDING`, `PENDING_DOMAIN` and `PENDING_CI` of `layering.rs`. These lists only shrink. Fix new code, never list it; a settled entry left in a list fails the test.
+- Older code still breaks the layers: it is listed in `PENDING` and `PENDING_DOMAIN` of `layering.rs`. These lists only shrink. Fix new code, never list it; a settled entry left in a list fails the test.
 - Lift a ban with `#![expect(clippy::...)]` at the top of the file, never `allow`: clippy then reports it once nothing needs it.
 - Clippy has no test exemption for `disallowed_methods`: a test file allows it at its top, a crate whose unit tests need it has `#![cfg_attr(test, allow(clippy::disallowed_methods))]` in `lib.rs`, which leaves production code checked.
 - A kit value a domain may use goes in `DOMAIN_KIT_VALUES`; a public trait that is not a port in `NOT_PORTS`.

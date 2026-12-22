@@ -1,4 +1,7 @@
+mod error;
 pub mod remote;
+
+pub use error::GitError;
 
 use std::time::Duration;
 
@@ -80,5 +83,16 @@ impl<'a> Git<'a> {
 
     pub fn remote(&self, args: &[&str], timeout: Duration) -> Result<Answer, RunError> {
         self.run(&Invocation::new("git", args).timeout(timeout).loud())
+    }
+    pub fn is_ancestor(&self, ancestor: &str, descendant: &str) -> Result<bool, GitError> {
+        let action = "compare two commits";
+        let answer = self
+            .quiet(&["merge-base", "--is-ancestor", ancestor, descendant])
+            .map_err(|source| GitError::Run { action, source })?;
+        match answer.code {
+            Some(0) => Ok(true),
+            Some(1) => Ok(false),
+            _ => Err(GitError::Refused { action, answer }),
+        }
     }
 }

@@ -1,30 +1,55 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr)]
+#![expect(clippy::disallowed_methods)]
 
 mod causes;
+mod inputs;
+mod markdown;
+mod metrics;
 mod sections;
 mod truncate;
+mod view;
 
-use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value};
+use forge_kit::{Coded, Exit};
+use serde_json::Value;
 
-use crate::model::{Descriptions, HostChecks, env_json, json_or_none};
+use crate::model::{Status, env_json, json_or_none};
 use crate::results;
 use causes::Causes;
+pub use causes::CausesError;
+use inputs::{Inputs, boots_of, readable};
+use view::View;
 
 const USAGE: &str = "usage: ci-report [--comment]";
-const USAGE_ERROR: u8 = 2;
-const FAILURE: u8 = 1;
 
 const SUMMARY_LIMIT: usize = 1_048_576;
 const COMMENT_LIMIT: usize = 65_536;
 const SUMMARY_FOOTER: &str =
     "The report is too long for the run summary: the end is cut, the build logs hold every detail.";
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("{USAGE}")]
+    Usage,
+    #[error("ci-report: {0}")]
+    Causes(#[from] CausesError),
+    #[error("ci-report: cannot write the report: {0}")]
+    Print(#[source] io::Error),
+}
+
+impl Coded for Error {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Usage => "CI_REPORT_USAGE",
+            Self::Causes(error) => error.code(),
+            Self::Print(_) => "CI_REPORT_OUTPUT_PROVIDER_FAILURE",
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -58,21 +83,6 @@ impl Mode {
     }
 }
 
-#[derive(Debug, Default)]
-pub struct Inputs {
-    pub planned: Option<Vec<Value>>,
-    pub skipped: Vec<Value>,
-    pub hosts: HostChecks,
-    pub descriptions: Descriptions,
-    pub base_boot: Map<String, Value>,
-    pub results: Vec<Map<String, Value>>,
-    pub perf: BTreeMap<String, Map<String, Value>>,
-    pub cache: String,
-    pub lint: String,
-    pub plan: String,
-    pub run: String,
-}
-
 fn text_env(name: &str) -> String {
     env::var(name).unwrap_or_default()
 }
@@ -84,17 +94,6 @@ fn results_dir() -> PathBuf {
     }
 
     PathBuf::from(dir)
-}
-
-fn objects(dir: &Path) -> Vec<Map<String, Value>> {
-    results::load::<Value>(dir)
-        .values
-        .into_iter()
-        .filter_map(|value| match value {
-            Value::Object(result) => Some(result),
-            _ => None,
-        })
-        .collect()
 }
 
 fn markdown_files(dir: &Path, prefix: &str) -> String {
@@ -121,65 +120,49 @@ fn derivations(dir: &Path) -> String {
     markdown_files(dir, "drv-")
 }
 
+fn lint(result: &str) -> Status {
+    match result {
+        "success" => Status::Passed,
+        "failure" => Status::Failed,
+        "skipped" => Status::Skipped,
+        _ => Status::DidNotFinish,
+    }
+}
+
 impl Inputs {
     fn from_env(dir: &Path) -> Self {
         let base_boot = fs::read_to_string(dir.join("base/boot-time.json")).ok();
         Self {
-            planned: env_json("PLANNED"),
-            skipped: env_json("SKIPPED").unwrap_or_default(),
+            planned: env_json::<Vec<Value>>("PLANNED").map(readable),
+            skipped: env_json("SKIPPED").map(readable).unwrap_or_default(),
             hosts: env_json("HOST_CHECKS").unwrap_or_default(),
             descriptions: env_json("DESCRIPTIONS").unwrap_or_default(),
-            base_boot: json_or_none(base_boot.as_deref()).unwrap_or_default(),
-            results: objects(dir),
+            base_boot: json_or_none(base_boot.as_deref())
+                .as_ref()
+                .map(boots_of)
+                .unwrap_or_default(),
+            results: results::load(dir).values,
             perf: results::perf(dir),
-            cache: text_env("CACHE_OUTCOME"),
-            lint: text_env("LINT_RESULT"),
-            plan: text_env("PLAN_RESULT"),
-            run: text_env("RUN_URL"),
+            cache_unreachable: text_env("CACHE_OUTCOME") == "failure",
+            lint: lint(&text_env("LINT_RESULT")),
+            plan_failed: text_env("PLAN_RESULT") == "failure",
+            run: Some(text_env("RUN_URL")).filter(|run| !run.is_empty()),
         }
     }
 }
 
-fn with_derivations(mut report: String, derivations: &str) -> String {
-    report.push_str(derivations);
-    report
-}
-
-fn with_closures(mut report: String, closures: &str) -> String {
-    if closures.is_empty() {
-        return report;
-    }
-
-    report.push_str("<details>\n<summary>Package changes per machine</summary>\n\n");
-    report.push_str(closures);
-    report.push_str("</details>\n");
-    report
-}
-
-#[must_use]
-pub fn run(args: &[OsString]) -> u8 {
-    let Some(mode) = Mode::parse(args) else {
-        eprintln!("{USAGE}");
-        return USAGE_ERROR;
-    };
-
-    let causes = match Causes::embedded() {
-        Ok(causes) => causes,
-        Err(error) => {
-            eprintln!("ci-report: {error}");
-            return FAILURE;
-        }
-    };
-
+pub fn run(args: &[OsString], out: &mut dyn Write) -> Result<Exit, Error> {
+    let mode = Mode::parse(args).ok_or(Error::Usage)?;
+    let causes = Causes::embedded()?;
     let dir = results_dir();
     let inputs = Inputs::from_env(&dir);
-    let report = with_derivations(sections::render(&inputs, &causes), &derivations(&dir));
-    let report = with_closures(report, &closures(&dir));
-    let report = truncate::truncate(&report, mode.limit(), &mode.footer(&inputs.run));
-    if let Err(error) = io::stdout().lock().write_all(report.as_bytes()) {
-        eprintln!("ci-report: cannot write the report: {error}");
-        return FAILURE;
-    }
 
-    0
+    let mut report = String::new();
+    sections::render(&View::build(&inputs, &causes), &mut report);
+    sections::changes::render(&derivations(&dir), &closures(&dir), &mut report);
+
+    let footer = mode.footer(inputs.run.as_deref().unwrap_or_default());
+    let report = truncate::truncate(&report, mode.limit(), &footer);
+    out.write_all(report.as_bytes()).map_err(Error::Print)?;
+    Ok(Exit::Success)
 }

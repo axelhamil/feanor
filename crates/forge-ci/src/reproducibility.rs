@@ -1,4 +1,4 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr, clippy::print_stdout)]
+#![expect(clippy::disallowed_methods)]
 
 use std::ffi::OsString;
 use std::fs;
@@ -6,7 +6,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use forge_kit::{Commands, Invocation, Machine, Streams};
+use forge_kit::{Coded, Commands, Exit, Invocation, Machine, Streams};
 
 use crate::jobs::EVALUATION_TIMEOUT;
 use crate::model::{REPRODUCIBILITY_HEADING, REPRODUCIBILITY_INTRO, Verdict};
@@ -17,23 +17,37 @@ const DIFF_LINES: usize = 200;
 const DIFFOSCOPE_TIMEOUT: Duration = Duration::from_mins(240);
 
 #[derive(Debug, thiserror::Error)]
-enum ReproducibilityError {
+pub enum Error {
+    #[error("{USAGE}")]
+    Usage,
     #[error("reproducibility: {0} failed")]
     Hosts(String),
     #[error("reproducibility: {0} printed no list of hosts")]
     HostsInvalid(String),
-    #[error("reproducibility: cannot {action}: {error}")]
+    #[error("reproducibility: cannot {action}: {source}")]
     Io {
         action: &'static str,
-        error: io::Error,
+        #[source]
+        source: io::Error,
     },
 }
 
-fn io_error(action: &'static str) -> impl FnOnce(io::Error) -> ReproducibilityError {
-    move |error| ReproducibilityError::Io { action, error }
+impl Coded for Error {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Usage => "CI_REPRODUCIBILITY_USAGE",
+            Self::Hosts(_) => "CI_REPRODUCIBILITY_HOSTS_PROVIDER_FAILURE",
+            Self::HostsInvalid(_) => "CI_REPRODUCIBILITY_HOSTS_INVALID",
+            Self::Io { .. } => "CI_REPRODUCIBILITY_FILES_PROVIDER_FAILURE",
+        }
+    }
 }
 
-fn hosts(commands: &dyn Commands) -> Result<Vec<String>, ReproducibilityError> {
+fn io_error(action: &'static str) -> impl FnOnce(io::Error) -> Error {
+    move |source| Error::Io { action, source }
+}
+
+fn hosts(commands: &dyn Commands) -> Result<Vec<String>, Error> {
     let invocation = Invocation::new(
         "nix",
         &[
@@ -49,10 +63,9 @@ fn hosts(commands: &dyn Commands) -> Result<Vec<String>, ReproducibilityError> {
     .loud();
     let answer = commands.run(&invocation).unwrap_or_default();
     if !answer.succeeded() {
-        return Err(ReproducibilityError::Hosts(invocation.command_line()));
+        return Err(Error::Hosts(invocation.command_line()));
     }
-    serde_json::from_str(&answer.stdout)
-        .map_err(|_| ReproducibilityError::HostsInvalid(invocation.command_line()))
+    serde_json::from_str(&answer.stdout).map_err(|_| Error::HostsInvalid(invocation.command_line()))
 }
 
 fn lines_of(file: &Path) -> Vec<String> {
@@ -98,33 +111,16 @@ enum Checked {
 }
 
 impl Checker<'_> {
-    fn check(&self, host: &str) -> Result<Checked, ReproducibilityError> {
+    fn check(&self, host: &str) -> Result<Checked, Error> {
         let installable = format!(".#nixosConfigurations.{host}.config.system.build.toplevel");
         let build_log = self.work.join("build.log");
-        let out_paths = self.work.join("out-paths");
-        let built = self
-            .streams
-            .stream(
-                &Invocation::new(
-                    "nix",
-                    &["build", "--no-link", "--print-out-paths", &installable],
-                )
-                .stdout_to(&out_paths)
-                .discard_output(),
-                &build_log,
-            )
-            .map_err(io_error("run nix build"))?;
-        if !built.succeeded {
+        let Some(path) = self.build(&installable, &build_log)? else {
             return Ok(Checked::Failed(
                 Verdict::NotBuilt,
                 tail(&build_log, LOG_LINES),
             ));
-        }
+        };
 
-        let path = fs::read_to_string(&out_paths)
-            .map_err(io_error("read the output path of nix build"))?
-            .trim_end_matches('\n')
-            .to_owned();
         let check = PathBuf::from(format!("{path}.check"));
         remove(&check);
         if fs::symlink_metadata(&check).is_ok() {
@@ -132,24 +128,7 @@ impl Checker<'_> {
         }
 
         let rebuild_log = self.work.join("rebuild.log");
-        let rebuilt = self
-            .streams
-            .stream(
-                &Invocation::new(
-                    "nix",
-                    &[
-                        "build",
-                        "--no-link",
-                        "--rebuild",
-                        "--keep-failed",
-                        &installable,
-                    ],
-                )
-                .discard_output(),
-                &rebuild_log,
-            )
-            .map_err(io_error("run nix build --rebuild"))?;
-        if rebuilt.succeeded {
+        if self.rebuild(&installable, &rebuild_log)? {
             return Ok(Checked::Verdict(Verdict::Identical));
         }
 
@@ -159,25 +138,65 @@ impl Checker<'_> {
                 tail(&rebuild_log, LOG_LINES),
             ));
         }
+        Ok(Checked::Differs(self.diff(host, &path, &check)))
+    }
 
+    fn build(&self, installable: &str, log: &Path) -> Result<Option<String>, Error> {
+        let out_paths = self.work.join("out-paths");
+        let nix_build = Invocation::new(
+            "nix",
+            &["build", "--no-link", "--print-out-paths", installable],
+        )
+        .stdout_to(&out_paths)
+        .discard_output();
+        let built = self
+            .streams
+            .stream(&nix_build, log)
+            .map_err(io_error("run nix build"))?;
+        if !built.succeeded {
+            return Ok(None);
+        }
+
+        let path = fs::read_to_string(&out_paths)
+            .map_err(io_error("read the output path of nix build"))?;
+        Ok(Some(path.trim_end_matches('\n').to_owned()))
+    }
+
+    fn rebuild(&self, installable: &str, log: &Path) -> Result<bool, Error> {
+        let nix_rebuild = Invocation::new(
+            "nix",
+            &[
+                "build",
+                "--no-link",
+                "--rebuild",
+                "--keep-failed",
+                installable,
+            ],
+        )
+        .discard_output();
+        let rebuilt = self
+            .streams
+            .stream(&nix_rebuild, log)
+            .map_err(io_error("run nix build --rebuild"))?;
+        Ok(rebuilt.succeeded)
+    }
+
+    fn diff(&self, host: &str, path: &str, check: &Path) -> String {
         let diff = self.work.join(format!("{host}.diff"));
-        let diff_arg = diff.display().to_string();
-        let check_arg = check.display().to_string();
-        let _ = self.commands.run(
-            &Invocation::new(
-                "diffoscope",
-                &[
-                    "--text",
-                    &diff_arg,
-                    "--exclude-directory-metadata=yes",
-                    &path,
-                    &check_arg,
-                ],
-            )
-            .timeout(DIFFOSCOPE_TIMEOUT)
-            .loud(),
-        );
-        Ok(Checked::Differs(head(&diff, DIFF_LINES)))
+        let diffoscope = Invocation::new(
+            "diffoscope",
+            &[
+                "--text",
+                &diff.display().to_string(),
+                "--exclude-directory-metadata=yes",
+                path,
+                &check.display().to_string(),
+            ],
+        )
+        .timeout(DIFFOSCOPE_TIMEOUT)
+        .loud();
+        let _ = self.commands.run(&diffoscope);
+        head(&diff, DIFF_LINES)
     }
 }
 
@@ -194,7 +213,7 @@ fn compare(
     hosts: &[String],
     out: &mut dyn Write,
     err: &mut dyn Write,
-) -> Result<bool, ReproducibilityError> {
+) -> Result<bool, Error> {
     let work = tempfile::tempdir().map_err(io_error("create a temporary directory"))?;
     let checker = Checker {
         commands,
@@ -226,44 +245,30 @@ fn compare(
     Ok(ok)
 }
 
-#[must_use]
-pub fn run(args: &[OsString], machine: &Machine) -> u8 {
+pub fn run(
+    args: &[OsString],
+    machine: &Machine,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<Exit, Error> {
     let first = args.first().and_then(|arg| arg.to_str());
     if matches!(first, Some("-h" | "--help")) {
-        println!("{USAGE}");
-        return 0;
+        let _ = writeln!(out, "{USAGE}");
+        return Ok(Exit::Success);
     }
     if first.is_some_and(|arg| arg.starts_with('-')) {
-        eprintln!("{USAGE}");
-        return 2;
+        return Err(Error::Usage);
     }
 
     let hosts = if args.is_empty() {
-        match hosts(machine) {
-            Ok(hosts) => hosts,
-            Err(error) => {
-                eprintln!("{error}");
-                return 1;
-            }
-        }
+        hosts(machine)?
     } else {
         args.iter()
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect()
     };
-
-    match compare(
-        machine,
-        machine,
-        &hosts,
-        &mut io::stdout(),
-        &mut io::stderr(),
-    ) {
-        Ok(true) => 0,
-        Ok(false) => 1,
-        Err(error) => {
-            eprintln!("{error}");
-            1
-        }
+    if compare(machine, machine, &hosts, out, err)? {
+        return Ok(Exit::Success);
     }
+    Ok(Exit::Failure)
 }

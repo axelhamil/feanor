@@ -1,3 +1,5 @@
+use super::markdown::push_line;
+
 const MARGIN: usize = 1024;
 
 #[derive(Debug, Default)]
@@ -34,11 +36,6 @@ impl<'a> Blocks<'a> {
             push_line(out, "</details>");
         }
     }
-}
-
-fn push_line(out: &mut String, line: &str) {
-    out.push_str(line);
-    out.push('\n');
 }
 
 #[must_use]

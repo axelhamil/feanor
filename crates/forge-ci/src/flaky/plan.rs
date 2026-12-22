@@ -1,13 +1,11 @@
-#![expect(clippy::print_stderr, clippy::print_stdout)]
-
 use std::ffi::OsString;
 use std::io::{self, Write};
 
-use forge_kit::{Commands, Git, Machine};
+use forge_kit::{Coded, Commands, Exit, Git, Machine, RunError};
 use serde::{Deserialize, Serialize};
 
 use super::RUNS;
-use crate::badges::{FlakyHistoryError, flaky_history};
+use crate::badges_branch::{FlakyHistoryError, flaky_history};
 use crate::jobs::{self, JobsError};
 use crate::model::FlakyHistory;
 
@@ -31,18 +29,37 @@ pub struct Plan {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum PlanError {
+pub enum Error {
+    #[error("{USAGE}")]
+    Usage,
     #[error(transparent)]
     History(#[from] FlakyHistoryError),
     #[error("ci-flaky-plan: git rev-parse HEAD^{{tree}} failed: {0}")]
-    Tree(String),
+    Git(#[from] RunError),
+    #[error("ci-flaky-plan: git rev-parse HEAD^{{tree}} failed: {0}")]
+    NoTree(String),
     #[error("ci-flaky-plan: {0}")]
-    Jobs(JobsError),
+    Jobs(#[source] JobsError),
     #[error("{0}")]
-    DoesNotEvaluate(JobsError),
+    DoesNotEvaluate(#[source] JobsError),
+    #[error("ci-flaky-plan: cannot print the plan: {0}")]
+    Print(#[source] io::Error),
 }
 
-impl From<JobsError> for PlanError {
+impl Coded for Error {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Usage => "CI_FLAKY_PLAN_USAGE",
+            Self::History(error) => error.code(),
+            Self::Git(_) => "CI_FLAKY_PLAN_TREE_PROVIDER_FAILURE",
+            Self::NoTree(_) => "CI_FLAKY_PLAN_TREE_NOT_FOUND",
+            Self::Jobs(error) | Self::DoesNotEvaluate(error) => error.code(),
+            Self::Print(_) => "CI_FLAKY_PLAN_OUTPUT_PROVIDER_FAILURE",
+        }
+    }
+}
+
+impl From<JobsError> for Error {
     fn from(error: JobsError) -> Self {
         match error {
             JobsError::DoesNotEvaluate(_) => Self::DoesNotEvaluate(error),
@@ -51,12 +68,10 @@ impl From<JobsError> for PlanError {
     }
 }
 
-pub(crate) fn tree(commands: &dyn Commands) -> Result<String, String> {
-    let answer = Git::new(commands, ".")
-        .quiet(&["rev-parse", "HEAD^{tree}"])
-        .map_err(|error| error.to_string())?;
+pub(crate) fn tree(commands: &dyn Commands) -> Result<String, Error> {
+    let answer = Git::new(commands, ".").quiet(&["rev-parse", "HEAD^{tree}"])?;
     if !answer.succeeded() {
-        return Err(answer.stderr.trim().to_owned());
+        return Err(Error::NoTree(answer.stderr.trim().to_owned()));
     }
     Ok(answer.line().to_owned())
 }
@@ -72,9 +87,9 @@ fn measured(history: &FlakyHistory, job: &FlakyJob) -> bool {
     record.runs.len() >= RUNS as usize && record.runs.iter().all(|run| run.passed)
 }
 
-pub fn plan(commands: &dyn Commands, err: &mut dyn Write) -> Result<Plan, PlanError> {
+pub fn plan(commands: &dyn Commands, err: &mut dyn Write) -> Result<Plan, Error> {
     let history = flaky_history(commands, ".", err)?;
-    let tree = tree(commands).map_err(PlanError::Tree)?;
+    let tree = tree(commands)?;
     if history.tree.as_deref() == Some(tree.as_str()) {
         let _ = writeln!(
             err,
@@ -83,11 +98,24 @@ pub fn plan(commands: &dyn Commands, err: &mut dyn Write) -> Result<Plan, PlanEr
         return Ok(Plan::default());
     }
 
-    let jobs: Vec<FlakyJob> = jobs::ci(commands, "flakyMatrix")?;
-    let evaluated = jobs::evaluate(commands, false, jobs::workers())?;
+    let all = with_derivations(commands, jobs::ci(commands, "flakyMatrix")?)?;
+    let checks = all
+        .iter()
+        .filter(|job| !measured(&history, job))
+        .map(|job| FlakyJob {
+            runs: Some(RUNS),
+            ..job.clone()
+        })
+        .collect();
+    Ok(Plan { checks, all })
+}
 
-    let all = jobs
-        .into_iter()
+fn with_derivations(
+    commands: &dyn Commands,
+    jobs: Vec<FlakyJob>,
+) -> Result<Vec<FlakyJob>, JobsError> {
+    let evaluated = jobs::evaluate(commands, false, jobs::workers())?;
+    jobs.into_iter()
         .map(|job| {
             let found = jobs::find(&evaluated, &job.system, &job.check)?;
             let drv_path = found
@@ -100,46 +128,30 @@ pub fn plan(commands: &dyn Commands, err: &mut dyn Write) -> Result<Plan, PlanEr
                 ..job
             })
         })
-        .collect::<Result<Vec<_>, JobsError>>()?;
-
-    let checks = all
-        .iter()
-        .filter(|job| !measured(&history, job))
-        .map(|job| FlakyJob {
-            runs: Some(RUNS),
-            ..job.clone()
-        })
-        .collect();
-    Ok(Plan { checks, all })
+        .collect()
 }
 
 fn compact<T: Serialize>(value: &T) -> String {
     serde_json::to_string(value).unwrap_or_else(|_| "[]".to_owned())
 }
 
-#[must_use]
-pub fn run(args: &[OsString], machine: &Machine) -> u8 {
+pub fn run(
+    args: &[OsString],
+    machine: &Machine,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<Exit, Error> {
     match args.first() {
         Some(arg) if arg == "-h" || arg == "--help" => {
-            println!("{USAGE}");
-            return 0;
+            let _ = writeln!(out, "{USAGE}");
+            return Ok(Exit::Success);
         }
-        Some(arg) if !arg.is_empty() => {
-            eprintln!("{USAGE}");
-            return 2;
-        }
+        Some(arg) if !arg.is_empty() => return Err(Error::Usage),
         _ => {}
     }
 
-    match plan(machine, &mut io::stderr()) {
-        Ok(plan) => {
-            println!("checks={}", compact(&plan.checks));
-            println!("all={}", compact(&plan.all));
-            0
-        }
-        Err(error) => {
-            eprintln!("{error}");
-            1
-        }
-    }
+    let plan = plan(machine, err)?;
+    writeln!(out, "checks={}", compact(&plan.checks)).map_err(Error::Print)?;
+    writeln!(out, "all={}", compact(&plan.all)).map_err(Error::Print)?;
+    Ok(Exit::Success)
 }

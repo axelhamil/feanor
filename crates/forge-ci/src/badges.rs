@@ -5,14 +5,14 @@ use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use forge_kit::{Commands, Machine};
+use forge_kit::{Coded, Exit, Machine, ProviderFailure};
 
-use crate::badges_branch::{self, ReadError};
+use crate::badges_branch::{self, PublishError, ReadError};
 use crate::model::{
-    Badge, BootTime, CheckResult, FlakyHistory, HostChecks, PlannedJob, SkippedJob, Status,
-    Verdict, env_json, json_or_none, seconds, statuses,
+    Badge, BootTime, CheckResult, HostChecks, JobStatus, PlannedJob, SkippedJob, Status, Verdict,
+    env_json, seconds, statuses,
 };
 use crate::results;
 
@@ -21,74 +21,91 @@ const USAGE: &str = "usage: ci-badges checks <out-dir>
        ci-badges publish <dir>
        ci-badges read <file>";
 
-const USAGE_ERROR: u8 = 2;
-const FAILED: u8 = 1;
 const BADGE_COLOR: &str = "5277C3";
-const FLAKY_FILE: &str = "flaky.json";
 
 #[derive(Debug, thiserror::Error)]
-pub enum FlakyHistoryError {
-    #[error(
-        "flaky-history: without the record, every VM check would be measured again; fix the fetch instead"
-    )]
-    Fetch,
+pub enum Error {
+    #[error("{USAGE}")]
+    Usage,
+    #[error("ci-badges: {} does not exist", .0.display())]
+    NoSummary(PathBuf),
+    #[error("ci-badges: cannot serialize a badge: {0}")]
+    Serialize(#[source] serde_json::Error),
+    #[error("ci-badges: {0}")]
+    Files(#[from] ProviderFailure),
+    #[error("ci-badges: {0}")]
+    Publish(#[from] PublishError),
+    #[error("ci-badges: {0}")]
+    Read(#[from] ReadError),
 }
 
-#[derive(Debug, thiserror::Error)]
-enum BadgesError {
-    #[error("{0} does not exist")]
-    NoSummary(String),
-    #[error("cannot {action}: {error}")]
-    Io { action: String, error: io::Error },
+impl Coded for Error {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Usage => "CI_BADGES_USAGE",
+            Self::NoSummary(_) => "CI_BADGES_SUMMARY_NOT_FOUND",
+            Self::Serialize(_) => "CI_BADGES_BADGE_INVALID",
+            Self::Files(_) => "CI_BADGES_FILES_PROVIDER_FAILURE",
+            Self::Publish(error) => error.code(),
+            Self::Read(error) => error.code(),
+        }
+    }
+
+    fn exit(&self) -> Exit {
+        match self {
+            Self::Read(error) => error.exit(),
+            _ => Exit::of_code(self.code()),
+        }
+    }
 }
 
-fn io_error(action: &str) -> impl FnOnce(io::Error) -> BadgesError {
-    let action = action.to_owned();
-    move |error| BadgesError::Io { action, error }
+fn failed(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Error {
+    let path = path.to_path_buf();
+    move |source| {
+        Error::Files(ProviderFailure {
+            action,
+            path,
+            source,
+        })
+    }
 }
 
-#[must_use]
-pub fn run(args: &[OsString], machine: &Machine) -> u8 {
+pub fn run(
+    args: &[OsString],
+    machine: &Machine,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<Exit, Error> {
     let args: Vec<String> = args
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let mut out = io::stdout();
-    let mut err = io::stderr();
 
-    let done = match args.as_slice() {
-        ["checks", out_dir] => checks(Path::new(out_dir), &mut out),
+    match args.as_slice() {
+        ["checks", out_dir] => checks(Path::new(out_dir), out)?,
         ["reproducibility", summary, out_dir] => {
-            reproducibility(Path::new(summary), Path::new(out_dir), &mut out)
+            reproducibility(Path::new(summary), Path::new(out_dir), out)?;
         }
-        ["publish", dir] => return publish(machine, Path::new(dir), &mut out, &mut err),
-        ["read", file] => return read(machine, file, &mut out, &mut err),
+        ["publish", dir] => {
+            let published = badges_branch::publish(machine, ".", Path::new(dir), err)?;
+            let _ = writeln!(out, "ci-badges: {}", published.message());
+        }
+        ["read", file] => {
+            let text = badges_branch::read(machine, ".", file)?;
+            let _ = write!(out, "{text}");
+        }
         ["-h" | "--help", ..] => {
             let _ = writeln!(out, "{USAGE}");
-            return 0;
         }
-        _ => {
-            let _ = writeln!(err, "{USAGE}");
-            return USAGE_ERROR;
-        }
-    };
-
-    match done {
-        Ok(()) => 0,
-        Err(error) => {
-            let _ = writeln!(err, "ci-badges: {error}");
-            FAILED
-        }
+        _ => return Err(Error::Usage),
     }
+    Ok(Exit::Success)
 }
 
-fn write_badge(path: &Path, badge: &Badge) -> Result<String, BadgesError> {
-    let text = serde_json::to_string_pretty(badge).map_err(|error| BadgesError::Io {
-        action: "serialize a badge".to_owned(),
-        error: error.into(),
-    })? + "\n";
-    fs::write(path, &text).map_err(io_error(&format!("write {}", path.display())))?;
+fn write_badge(path: &Path, badge: &Badge) -> Result<String, Error> {
+    let text = serde_json::to_string_pretty(badge).map_err(Error::Serialize)? + "\n";
+    fs::write(path, &text).map_err(failed("write", path))?;
     Ok(text)
 }
 
@@ -132,22 +149,43 @@ impl Run {
         };
 
         let jobs = statuses(planned, &self.skipped, &self.results);
-        let ok = |status: &Status| *status == Status::Passed;
-        let total = jobs.len() + 1;
-        let passing =
-            jobs.iter().filter(|job| ok(&job.status)).count() + usize::from(self.lint_passed);
-        let checks = if passing == total {
-            Badge::new("checks", &format!("{total}/{total} passing"), "brightgreen")
-        } else {
-            Badge::new(
-                "checks",
-                &format!("{}/{total} failing", total - passing),
-                "red",
-            )
-        };
-
         let vm_tests = jobs.iter().filter(|job| job.vm).count();
+        let mut badges = vec![
+            ("checks.json", self.checks_badge(&jobs)),
+            (
+                "vm-tests.json",
+                Badge::new("vm tests", &vm_tests.to_string(), BADGE_COLOR),
+            ),
+            ("hosts.json", self.hosts_badge(&jobs)),
+        ];
+        if let Some(boot) = self.boot_time() {
+            badges.push((
+                "boot-time.json",
+                Badge::new("boot to multi-user", &seconds(boot), BADGE_COLOR),
+            ));
+        }
+        badges
+    }
 
+    fn checks_badge(&self, jobs: &[JobStatus]) -> Badge {
+        let total = jobs.len() + 1;
+        let passing = jobs
+            .iter()
+            .filter(|job| job.status == Status::Passed)
+            .count()
+            + usize::from(self.lint_passed);
+        if passing == total {
+            return Badge::new("checks", &format!("{total}/{total} passing"), "brightgreen");
+        }
+
+        Badge::new(
+            "checks",
+            &format!("{}/{total} failing", total - passing),
+            "red",
+        )
+    }
+
+    fn hosts_badge(&self, jobs: &[JobStatus]) -> Badge {
         let builds = |name: &str, check: &str| {
             check == format!("{name}-toplevel") || check == format!("{name}-sd-image")
         };
@@ -158,31 +196,15 @@ impl Run {
             .map(|(name, _)| {
                 jobs.iter()
                     .filter(|job| builds(name, job.check))
-                    .all(|job| ok(&job.status))
+                    .all(|job| job.status == Status::Passed)
             })
             .collect();
         let built = machines.iter().filter(|built| **built).count();
-        let hosts = if built == machines.len() {
-            Badge::new("hosts", &format!("{built} built"), BADGE_COLOR)
-        } else {
-            Badge::new("hosts", &format!("{built}/{} built", machines.len()), "red")
-        };
-
-        let mut badges = vec![
-            ("checks.json", checks),
-            (
-                "vm-tests.json",
-                Badge::new("vm tests", &vm_tests.to_string(), BADGE_COLOR),
-            ),
-            ("hosts.json", hosts),
-        ];
-        if let Some(boot) = self.boot_time() {
-            badges.push((
-                "boot-time.json",
-                Badge::new("boot to multi-user", &seconds(boot), BADGE_COLOR),
-            ));
+        if built == machines.len() {
+            return Badge::new("hosts", &format!("{built} built"), BADGE_COLOR);
         }
-        badges
+
+        Badge::new("hosts", &format!("{built}/{} built", machines.len()), "red")
     }
 
     fn boot_time(&self) -> Option<f64> {
@@ -206,15 +228,15 @@ impl Run {
     }
 }
 
-fn checks(out_dir: &Path, out: &mut dyn Write) -> Result<(), BadgesError> {
-    fs::create_dir_all(out_dir).map_err(io_error(&format!("create {}", out_dir.display())))?;
+fn checks(out_dir: &Path, out: &mut dyn Write) -> Result<(), Error> {
+    fs::create_dir_all(out_dir).map_err(failed("create", out_dir))?;
 
     for (name, badge) in Run::from_env().badges() {
         write_badge(&out_dir.join(name), &badge)?;
     }
 
     let mut names: Vec<String> = fs::read_dir(out_dir)
-        .map_err(io_error(&format!("list {}", out_dir.display())))?
+        .map_err(failed("list", out_dir))?
         .filter_map(Result::ok)
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .collect();
@@ -251,68 +273,17 @@ fn reproducibility_badge(summary: &str) -> Badge {
     }
 }
 
-fn reproducibility(summary: &Path, out_dir: &Path, out: &mut dyn Write) -> Result<(), BadgesError> {
-    fs::create_dir_all(out_dir).map_err(io_error(&format!("create {}", out_dir.display())))?;
+fn reproducibility(summary: &Path, out_dir: &Path, out: &mut dyn Write) -> Result<(), Error> {
+    fs::create_dir_all(out_dir).map_err(failed("create", out_dir))?;
     if !summary.is_file() {
-        return Err(BadgesError::NoSummary(summary.display().to_string()));
+        return Err(Error::NoSummary(summary.to_path_buf()));
     }
 
-    let text =
-        fs::read_to_string(summary).map_err(io_error(&format!("read {}", summary.display())))?;
+    let text = fs::read_to_string(summary).map_err(failed("read", summary))?;
     let written = write_badge(
         &out_dir.join("reproducibility.json"),
         &reproducibility_badge(&text),
     )?;
     let _ = write!(out, "{written}");
     Ok(())
-}
-
-fn publish(machine: &Machine, dir: &Path, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
-    match badges_branch::publish(machine, ".", dir, err) {
-        Ok(published) => {
-            let _ = writeln!(out, "ci-badges: {}", published.message());
-            0
-        }
-        Err(error) => {
-            let _ = writeln!(err, "ci-badges: {error}");
-            FAILED
-        }
-    }
-}
-
-fn read(machine: &Machine, file: &str, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
-    match badges_branch::read(machine, ".", file) {
-        Ok(text) => {
-            let _ = write!(out, "{text}");
-            0
-        }
-        Err(error) => {
-            let _ = writeln!(err, "ci-badges: {error}");
-            error.exit_code()
-        }
-    }
-}
-
-pub fn flaky_history(
-    commands: &dyn Commands,
-    repo: &str,
-    err: &mut dyn Write,
-) -> Result<FlakyHistory, FlakyHistoryError> {
-    let read = badges_branch::read(commands, repo, FLAKY_FILE);
-    if let Err(error) = &read {
-        let _ = writeln!(err, "ci-badges: {error}");
-        if matches!(error, ReadError::Fetch) {
-            return Err(FlakyHistoryError::Fetch);
-        }
-    }
-
-    if let Some(history) = json_or_none(read.ok().as_deref()) {
-        return Ok(history);
-    }
-
-    let _ = writeln!(
-        err,
-        "flaky-history: no valid flaky.json on the badges branch, every VM check is measured"
-    );
-    Ok(FlakyHistory::default())
 }

@@ -3,8 +3,9 @@
 use std::io;
 use std::path::PathBuf;
 
+use forge_kit::git::GitError;
 use forge_kit::interrupt::{Interrupted, SIGTERM};
-use forge_kit::{Coded, ConfigError, Pattern, ProviderFailure, RunError};
+use forge_kit::{Answer, Coded, ConfigError, Pattern, ProviderFailure, RunError};
 
 static BROKEN: Pattern = Pattern::new("(");
 
@@ -14,7 +15,7 @@ fn failure() -> io::Error {
 
 #[test]
 fn error_codes() {
-    let errors: [Box<dyn Coded>; 9] = [
+    let errors: [Box<dyn Coded>; 11] = [
         Box::new(RunError::Spawn {
             program: "nvd".to_owned(),
             source: failure(),
@@ -40,6 +41,14 @@ fn error_codes() {
             source: serde_json::from_str::<u8>("").unwrap_err(),
         }),
         Box::new(BROKEN.is_match("").unwrap_err()),
+        Box::new(GitError::Run {
+            action: "fetch",
+            source: RunError::TimedOut,
+        }),
+        Box::new(GitError::Refused {
+            action: "fetch",
+            answer: Answer::failed("fatal"),
+        }),
     ];
 
     let table: Vec<String> = errors

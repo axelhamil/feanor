@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use forge_kit::{Commands, Git, Invocation};
 use tempfile::TempDir;
 
-use super::is_promotion;
+use super::promoter::is_promotion;
 
 const PRIVATE_DIR: u32 = 0o700;
 const PRIVATE_FILE: u32 = 0o600;

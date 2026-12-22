@@ -1,0 +1,9 @@
+# AGENTS.md
+
+- The subcommands are the steps of one pipeline. They share four modules and never import each other: `model` (the formats they exchange), `jobs` (what Nix evaluates), `results` (reading a results dir), `badges_branch` (the `badges` branch, which also holds the flaky history). `CI_SHARED` in `forge/tests/layering.rs` is that list; code a single subcommand uses goes in its own folder.
+- `model` stays pure, apart from `model/env.rs`, which is on its way to the binary root.
+- An error's text is the whole line, program name included (`ci-plan: ...`), and `main.rs` prints it as is: usage texts, the flaky history and a check that does not evaluate have no such prefix.
+- Exit codes other than 0, 1 and 2: `badges read` exits 3 when the branch or the file does not exist, and 1 when the fetch failed (`docs/reference/ci.md`); `promote` forwards the code of a `git` that already showed its error.
+- `report` reads its JSON leniently, in `report/inputs.rs`: a field of the wrong type is absent, so a broken result still gives a report. `promote` and `badges` read the same files strictly, through `model::CheckResult`.
+- `report/view.rs` decides what the report says and `report/sections/` holds every text; a section never reads `Inputs`.
+- `badges reproducibility` reads the verdicts back from the markdown `reproducibility` printed: `model/verdict.rs` writes and parses these lines, so a wording change is a format change.

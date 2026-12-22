@@ -40,12 +40,10 @@ impl Asker<'_, '_, '_> {
 
     fn taken(&self, check: Check, value: &str) -> Option<AnswerRejected> {
         match check {
-            Check::Host if self.exists(&format!("modules/hosts/{value}")) => {
+            Check::Host if self.exists(&format!("hosts/{value}")) => {
                 Some(AnswerRejected::HostTaken(value.to_owned()))
             }
-            Check::Login
-                if value != EXAMPLE_PERSON && self.exists(&format!("modules/users/{value}")) =>
-            {
+            Check::Login if value != EXAMPLE_PERSON && self.exists(&format!("users/{value}")) => {
                 Some(AnswerRejected::LoginTaken(value.to_owned()))
             }
             _ => None,
@@ -153,7 +151,7 @@ impl Asker<'_, '_, '_> {
     }
 
     fn keep(&mut self, example: &str, given: bool) -> Result<bool, Interrupted> {
-        let dir = self.root.join("modules/hosts").join(example);
+        let dir = self.root.join("hosts").join(example);
         if !self.ports.files.is_dir(&dir) {
             return Ok(given);
         }
@@ -295,13 +293,13 @@ mod tests {
             machine
                 .ran()
                 .iter()
-                .any(|line| line.ends_with("rm -r -q -- modules/hosts/example-server"))
+                .any(|line| line.ends_with("rm -r -q -- hosts/example-server"))
         );
         assert!(
             machine
                 .ran()
                 .iter()
-                .any(|line| line.ends_with("rm -r -q -- modules/hosts/example-pi"))
+                .any(|line| line.ends_with("rm -r -q -- hosts/example-pi"))
         );
     }
 
@@ -320,7 +318,7 @@ mod tests {
 
         assert_eq!(outcome.code, 0, "{}", outcome.err);
         let removed = |host: &str| {
-            let command = format!("rm -r -q -- modules/hosts/{host}");
+            let command = format!("rm -r -q -- hosts/{host}");
             machine.ran().iter().any(|line| line.ends_with(&command))
         };
         assert!(removed("example-server"));

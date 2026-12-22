@@ -1,6 +1,13 @@
 # Design: explicit composition
 
-Status: draft, 2026-12-12. Replaces the dendritic layout and the host registry with plain NixOS modules that a host imports. Machines do not change: every lot proves it.
+Status: shipped, 2026-12-22. It replaced the dendritic layout and the host registry with plain NixOS modules that a host imports. Machines did not change: every lot proved it. The text below is the design as it was written; [architecture.md](../explanation/architecture.md) describes the result, which departs from it here:
+
+- The host name comes from the line of the host in `hosts/default.nix`, not from `networking.hostName` in its file, and `flake.nix` maps that index instead of naming each host.
+- The system part of an app is `system.nix`, as `forge.apps.<name>.system`, not `nixos.nix`.
+- The update options kept their name, `update.*`, and `apps-once` stayed: it proves an app counts once.
+- `tooling/host-checks/` holds the host checks, so it is not confused with `hosts/`.
+- Lots 5 and 6 shipped as one PR, since `forge init` could not write the old format on the new one.
+- The hotfix lane and the triage lots shipped between lots 3 and 4, not after this series.
 
 ## Why
 

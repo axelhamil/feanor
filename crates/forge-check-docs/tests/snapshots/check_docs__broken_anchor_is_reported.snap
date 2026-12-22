@@ -8,4 +8,4 @@ docs/how-to/guide.md:7: broken link to docs/how-to/guide.md#gone (Cannot find fr
 docs/how-to/guide.md:9: broken link to docs/reference#x (Cannot find fragment) [link docs/how-to/guide.md docs/reference#x]
 docs/how-to/guide.md:7: broken link to docs/reference/apps.md#also-gone (Cannot find fragment) [link docs/how-to/guide.md docs/reference/apps.md#also-gone]
 docs/how-to/guide.md:7: broken link to docs/reference/apps.md#nowhere (Cannot find fragment) [link docs/how-to/guide.md docs/reference/apps.md#nowhere]
-check-docs: 6 problem(s); a known violation waiting for its fix goes in modules/flake/docs/pending.txt as "<rule> <what>"
+check-docs: 6 problem(s); a known violation waiting for its fix goes in tooling/docs/pending.txt as "<rule> <what>"

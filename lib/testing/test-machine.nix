@@ -32,10 +32,6 @@ let
         testMachineScript config.hostPkgs + withoutNetworkCard (test.config.testScript { inherit nodes; })
       );
     };
-in
-{
-  inherit qemuBinary testMachineScript;
-
   secureMachineScript =
     pkgs:
     let
@@ -64,6 +60,17 @@ in
       prepare_secure_machine = "${lib.getExe prepareSecureMachine}"
       ${builtins.readFile ./test-machine/secure-machine.py}
     '';
+
+  secureBootMachine =
+    { config, pkgs, ... }:
+    {
+      disko.tests.extraChecks = lib.mkIf (config.boot.lanzaboote.enable or false) (
+        lib.mkOrder 1499 (secureMachineScript pkgs)
+      );
+    };
+in
+{
+  inherit qemuBinary testMachineScript secureMachineScript;
 
   storeOnDiskTest =
     { lib, pkgs, ... }:
@@ -94,5 +101,10 @@ in
       '';
     };
 
-  diskTest = seconds: test: test.extend { modules = [ (diskTestModule seconds test) ]; };
+  diskTest =
+    seconds: system:
+    let
+      test = (system.extendModules { modules = [ secureBootMachine ]; }).config.system.build.installTest;
+    in
+    test.extend { modules = [ (diskTestModule seconds test) ]; };
 }

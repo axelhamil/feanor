@@ -173,7 +173,7 @@ btrfs subvolumes, mounted with `compress=zstd` and `noatime` (`@swap` with `noat
 
 Every boot, the initrd deletes `@root` and snapshots it again from the empty `@root-blank`. Anything outside `/nix`, `/home`, `/persist` and `/.snapshots` is gone unless it is declared in `environment.persistence."/persist"`:
 
-- **Kept by the shipped modules**: logs, `/var/lib/nixos`, `/var/lib/systemd`, `machine-id` and the dhcpcd lease and DUID (`modules/features/base/impermanence`), NetworkManager state (`modules/features/profiles/desktop`).
+- **Kept by the shipped modules**: logs, `/var/lib/nixos`, `/var/lib/systemd`, `machine-id` and the dhcpcd lease and DUID (`modules/base/impermanence`), NetworkManager state (`modules/profiles/desktop`).
 - **Fresh at every boot, on purpose**: CUPS (with `printing`), power-profiles-daemon and fwupd (with `firmware`). Printers are found again through Avahi, the power profile is the default one, firmware metadata is fetched again.
 - **Yours**: declare what your own modules need next to them, in the same option. `sudo forge doctor` lists what the next boot would erase ([doctor.md](../how-to/doctor.md)).
 

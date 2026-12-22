@@ -14,13 +14,13 @@ One folder with up to two files:
 A file imports the parts it needs from `forge`, the modules of the repository by name:
 
 - **a host** imports `forge.apps.<name>`: the system part, and the user part for every user of that machine;
-- **your person**, in `modules/users/<you>/default.nix`, imports `forge.apps.<name>.home` in `home-manager.users.<you>`: it follows you on every machine. When the app has a `system.nix`, the person's file also imports `forge.apps.<name>.system`;
+- **your person**, in `users/<you>/default.nix`, imports `forge.apps.<name>.home` in `home-manager.users.<you>`: it follows you on every machine. When the app has a `system.nix`, the person's file also imports `forge.apps.<name>.system`;
 - **a host, for one user**: the same two lines in that host, with `home-manager.users.<you>.imports`.
 
 An app without one of the two files lacks that attribute, and Nix says `attribute 'system' missing`.
 
 ```nix
-# modules/hosts/<host>/default.nix
+# hosts/<host>/default.nix
 imports = [
   forge.apps.hyprland
   forge.apps.waybar
@@ -29,7 +29,7 @@ imports = [
 ```
 
 ```nix
-# modules/users/<you>/default.nix
+# users/<you>/default.nix
 imports = [ forge.apps.zsh.system ];
 
 home-manager.users.<you>.imports = [
@@ -125,7 +125,7 @@ Every setting an app writes goes through `mkDefaults` (`lib/defaults.nix`). Set 
 }
 ```
 
-It grows with you: any other file of `modules/users/<you>`, such as `git.nix` or `neovim.nix`, may hold a part of that config once `home-manager.users.<you>.imports` names it (`./git.nix`), and the parts merge. Settings you want on several people, or on a host's users, belong in an app instead.
+It grows with you: any other file of `users/<you>`, such as `git.nix` or `neovim.nix`, may hold a part of that config once `home-manager.users.<you>.imports` names it (`./git.nix`), and the parts merge. Settings you want on several people, or on a host's users, belong in an app instead.
 
 ## The shell
 

@@ -209,7 +209,7 @@ enum Command {
     },
     #[command(about = "Name the test scripts that start a VM without machine_command")]
     CheckVmLaunchers {
-        #[arg(help = "The folder of the flake, whose lib and modules are read")]
+        #[arg(help = "The folder of the flake, whose hosts, lib, modules and tooling are read")]
         flake_dir: PathBuf,
         #[arg(
             value_name = "RUN_SCRIPT",

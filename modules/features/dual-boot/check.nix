@@ -112,15 +112,9 @@ in
     { system, pkgs, ... }:
     {
       checks = lib.optionalAttrs (system == "x86_64-linux") {
-        feature-dual-boot =
-          diskTest 2500
-            (dualBootMachine system "separate-disk" true).config.system.build.installTest;
-        feature-dual-boot-same-disk =
-          diskTest 2200
-            (dualBootMachine system "same-disk" true).config.system.build.installTest;
-        feature-dual-boot-systemd-boot =
-          diskTest 1500
-            (dualBootMachine system "separate-disk" false).config.system.build.installTest;
+        feature-dual-boot = diskTest 2500 (dualBootMachine system "separate-disk" true);
+        feature-dual-boot-same-disk = diskTest 2200 (dualBootMachine system "same-disk" true);
+        feature-dual-boot-systemd-boot = diskTest 1500 (dualBootMachine system "separate-disk" false);
         feature-dual-boot-hook-failure = failingHook system pkgs;
       };
     };

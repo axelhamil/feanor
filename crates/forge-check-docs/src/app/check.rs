@@ -7,7 +7,7 @@ use crate::domain::{index, names, sections};
 use crate::error::Error;
 use crate::infra::tree::read_pending;
 
-pub(crate) const PENDING_FILE: &str = "modules/flake/docs/pending.txt";
+pub(crate) const PENDING_FILE: &str = "tooling/docs/pending.txt";
 
 #[derive(Debug)]
 pub struct Outcome {

@@ -31,10 +31,7 @@ let
   };
 in
 {
-  imports = [
-    inputs.lanzaboote.nixosModules.lanzaboote
-    ./install-test.nix
-  ];
+  imports = [ inputs.lanzaboote.nixosModules.lanzaboote ];
 
   config = lib.mkMerge [
     {
@@ -56,6 +53,14 @@ in
 
       environment.persistence."/persist".directories = [ "/var/lib/sbctl" ];
     }
+
+    (lib.optionalAttrs (options ? disko) {
+      disko.tests.extraChecks = lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 (
+        lib.mkAfter ''
+          ${builtins.readFile ./secure-boot-test.py}
+        ''
+      );
+    })
 
     (lib.optionalAttrs (options ? disko) (
       lib.mkIf config.disko.enableConfig {

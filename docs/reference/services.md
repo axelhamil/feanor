@@ -6,7 +6,7 @@ Nothing here depends on a third-party cloud service: DNS comes from your network
 
 ## DNS: systemd-resolved
 
-Every host runs systemd-resolved (`modules/features/base/resolved`). It uses the DNS servers your network announces. Two defaults differ from systemd's, and a host sets either one to change it:
+Every host runs systemd-resolved (`modules/base/resolved`). It uses the DNS servers your network announces. Two defaults differ from systemd's, and a host sets either one to change it:
 
 - **No fallback DNS.** systemd ships with Cloudflare, Google and Quad9 compiled in as a fallback; `FallbackDNS=` is empty, so queries never leave for a provider you did not choose.
 - **LLMNR off.** It answers name lookups from anyone on the local network, the classic target of poisoning attacks.
@@ -35,7 +35,7 @@ Add `ssh` to the features of a host you log into remotely.
 - Key exchange is limited to the post-quantum `mlkem768x25519-sha256` and `sntrup761x25519-sha512`, and to `curve25519-sha256`. The finite-field Diffie-Hellman that OpenSSH 10 stopped offering by default is refused.
 - OpenSSH's own `PerSourcePenalties` already slows down clients that keep failing, so fail2ban is not needed.
 
-Add your public key to your person, in `modules/users/<you>/default.nix`, before the first remote login; it then opens every machine that gives you an account:
+Add your public key to your person, in `users/<you>/default.nix`, before the first remote login; it then opens every machine that gives you an account:
 
 ```nix
 users.users.<you>.openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAA... you@laptop" ];

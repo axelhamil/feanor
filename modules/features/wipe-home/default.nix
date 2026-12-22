@@ -8,7 +8,6 @@
 
 let
   inherit (import ../../../lib { inherit lib; }) persistInEveryHome;
-  inherit (import ../../../lib/testing { inherit lib; }) testStateVersion;
 
   homeDevice = config.fileSystems."/home".device;
   homeDeviceUnit = "${utils.escapeSystemdPath homeDevice}.device";
@@ -52,10 +51,7 @@ in
       disko.tests = {
         extraConfig = {
           users.users.${tester}.isNormalUser = true;
-          home-manager.users.${tester}.home = {
-            stateVersion = testStateVersion;
-            persistence."/persist".directories = [ "kept" ];
-          };
+          home-manager.users.${tester}.home.persistence."/persist".directories = [ "kept" ];
         };
 
         extraChecks = lib.mkMerge [

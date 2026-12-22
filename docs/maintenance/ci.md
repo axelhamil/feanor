@@ -22,7 +22,7 @@ On copies of a short fixture checkout, the Rust tests of `forge init` (`rust-tes
 - rewrites the README's links to the examples to the host and person it wrote.
 - points the `flake = "github:` line of the hosts it keeps at the fork read from the `origin` remote, or comments it out with their `"auto-upgrade"` line when there is no `origin` or it is upstream.
 
-On a copy of the flake, the `init` check runs `nix run .#init -- --yes` and proves the result parses and is formatted, its deploy key matches the signers of the host, and the `toplevel.drvPath` of every host left evaluates with the flake's locked inputs (`modules/flake/init/_call-fork.nix`: no fetch, no import from derivation), with docs that pass `forge check-docs`, as the `docs` check does. A mistyped import, an account option of the wrong type and an unknown home-manager option in the person make it fail.
+On a copy of the flake, the `init` check runs `nix run .#init -- --yes` and proves the result parses and is formatted, its deploy key matches the signers of the host, and the `toplevel.drvPath` of every host left evaluates with the flake's locked inputs (`tooling/init/_call-fork.nix`: no fetch, no import from derivation), with docs that pass `forge check-docs`, as the `docs` check does. A mistyped import, an account option of the wrong type and an unknown home-manager option in the person make it fail.
 
 ## Upgrades from the previous release
 
@@ -30,7 +30,7 @@ Every change is also tried as an upgrade. `feature-migration` installs the `exam
 
 ## Releases that edit the examples
 
-A release editing `modules/hosts/example*` or `modules/users/alice` gives every fork that removed them a modify/delete conflict on `nix run .#upstream`, which it settles by keeping them deleted. Keep those edits to what a new field or module needs, so the diff a fork reads shows what the new field looks like.
+A release editing `hosts/example*` or `users/alice` gives every fork that removed them a modify/delete conflict on `nix run .#upstream`, which it settles by keeping them deleted. Keep those edits to what a new field or module needs, so the diff a fork reads shows what the new field looks like.
 
 ## Triaged issues and PRs
 

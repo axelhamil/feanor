@@ -77,12 +77,13 @@ Every VM test has a time budget, its `globalTimeout`, about 3 times its longest 
 | `apps-once` | always, on `x86_64-linux` | an app imported by the host, a profile and a person counts once |
 | `fork-overrides` | always, on `x86_64-linux` | plain definitions in a host override the default policy values of the shipped modules without `mkForce`, `nvidia` with a nixos-hardware profile keeps that profile's NVIDIA choice, and a Raspberry Pi with `firmware` and `plymouth` evaluates |
 | `hyprland-alone` | always, on `x86_64-linux` | `hyprland` alone evaluates and binds no key to an app or to audio the host lacks; with `kitty`, `fuzzel`, `lock` and the `audio` hardware module it binds them all |
-| `imports` | always, on `x86_64-linux` | every `.nix` file of `modules/features` and `modules/apps` is named by `modules/default.nix`, by `modules/checks.nix` or by the `default.nix` beside it, every other file and folder of `modules/` by its folder's `default.nix`, or `flake.nix` at the top, and every `.nix` file of `lib/` in the `default.nix` of its folder, so no feature or check vanishes silently; it names each one that is not. Files and folders starting with `_` are skipped |
-| `vm-launchers` | on `x86_64-linux` | every test script under `lib/` and `modules/` that starts its own QEMU machine goes through `machine_command` of `testMachineScript` (`lib/testing`), which turns off QEMU's default network card so the firmware never boots over PXE: a call of a `create_*machine` launcher defined in neither (disko's `create_test_machine` included) must pass `start_command=machine_command(...)`; the check names each file and line that does not (`forge-ci check-vm-launchers`), and `rust-tests` proves it on fixtures |
+| `imports` | always, on `x86_64-linux` | every `.nix` file is imported by hand, so no feature or check vanishes silently: a file of `modules/` by `modules/default.nix`, `modules/checks.nix` or the `default.nix` beside it, a file of `hosts/`, `users/`, `tooling/` and `lib/` by the `default.nix` of its folder; it names each one that is not. Files and folders starting with `_` are skipped |
+| `boundaries` | always, on `x86_64-linux` | imports go one way ([the five roots](../explanation/architecture.md#the-five-roots)): it reads the relative paths, and the paths built on `self`, that each `.nix` file of `modules/`, `lib/`, `hosts/` and `users/` names, and prints `<file> imports <path>: <rule>` for each one that breaks a rule. A path computed from a variable is not seen |
+| `vm-launchers` | on `x86_64-linux` | every test script under `hosts/`, `lib/`, `modules/` and `tooling/` that starts its own QEMU machine goes through `machine_command` of `testMachineScript` (`lib/testing`), which turns off QEMU's default network card so the firmware never boots over PXE: a call of a `create_*machine` launcher defined in neither (disko's `create_test_machine` included) must pass `start_command=machine_command(...)`; the check names each file and line that does not (`forge-ci check-vm-launchers`), and `rust-tests` proves it on fixtures |
 | `sync-develop` | always, on `x86_64-linux` | over local git repositories, `sync-develop` merges `main` through a [bridge commit](../how-to/ci.md#ship-a-hotfix) dated after the last release of `develop` and the previous bridge, and before every pending commit, so no pending commit sits behind the release of a hotfix; without a `v*` tag it merges `main` itself; it does nothing when `develop` holds `main`, leaves `develop` as it was on a conflict, and `main` still fast-forwards to `develop` after each sync |
 | `facter` | always, on `x86_64-linux` | a host with `hardware.facter.reportPath` set to a sample report turns on nixpkgs' facter module |
 | `options-doc` | always | `docs/reference/options.md` matches the options the modules declare, read from their evaluation, and each has a description |
-| `docs` | always, on `x86_64-linux` | every relative link and `#anchor` of `README.md` and `docs/` resolves (`forge check-docs`, offline); every page of `docs/` is in `docs/README.md`; no page outside `docs/maintenance/` names upstream's examples or repository, unless the line says `<!-- docs-check: allow <name> -->`; every app, feature, hardware module and profile has a heading or first table cell naming it. Violations listed in `modules/flake/docs/pending.txt` pass, and a listed one that no longer fails stops the check |
+| `docs` | always, on `x86_64-linux` | every relative link and `#anchor` of `README.md` and `docs/` resolves (`forge check-docs`, offline); every page of `docs/` is in `docs/README.md`; no page outside `docs/maintenance/` names upstream's examples or repository, unless the line says `<!-- docs-check: allow <name> -->`; every app, feature, hardware module and profile has a heading or first table cell naming it. Violations listed in `tooling/docs/pending.txt` pass, and a listed one that no longer fails stops the check |
 
 ### Checks of the Rust code
 
@@ -130,7 +131,7 @@ VM tests run on `x86_64-linux` only: they need KVM, and GitHub's arm64 Linux run
 
 ## How the VM tests are built
 
-Checks are generated from the hosts and from the `check.nix` files `modules/checks.nix` lists. `flake.ci.matrix` (`modules/flake/ci/`) lists them; `ci-plan` (`forge-ci plan`, `crates/forge-ci/src/plan.rs`) drops what the binary cache holds and, in a PR, any check that builds a host kernel. `perf-regression` comes from `modules/flake/hosts/perf-check.nix`.
+Checks are generated from the hosts and from the `check.nix` files `modules/checks.nix` lists. `flake.ci.matrix` (`tooling/ci/`) lists them; `ci-plan` (`forge-ci plan`, `crates/forge-ci/src/plan.rs`) drops what the binary cache holds and, in a PR, any check that builds a host kernel. `perf-regression` comes from `tooling/host-checks/perf-check.nix`.
 
 ### Revision and helpers
 
@@ -140,22 +141,22 @@ The helpers below live in `lib/testing/`. A check imports them by path: `inherit
 - Every test machine sets its state version to `testStateVersion`.
 - A module test is named after its namespace and goes through `baseCheck` (`base-<tool>`), `featureCheck` (`feature-<name>`), `profileCheck` (`profile-<name>`), `appCheck` (`app-<name>`, with the app's two parts for a `tester` user) or `vmCheck`, all on `x86_64-linux` only. The first four are `moduleCheck "<layer>"`, which builds the node of each layer (`lib/testing/module-check.nix`).
 - A test system is never a hand-built `nixosSystem`. `hostMachine <name> <module>` evaluates a host module through `mkHost`, as `nixosConfigurations` does, with a `tester` user and a file system to boot from (`apps-once`, `fork-overrides`, `facter`, `specialisations`); `layerMachine <system> [ <modules> ]` builds `base` plus the listed layers, for the install tests that need a minimal closure (`feature-rollback`, `feature-hibernate`, `feature-dual-boot`, `feature-migration-without-disk`).
-- A check decided at evaluation is an `evalChecks.<name>` entry (`modules/flake/eval-checks/default.nix`): a `text` and an `expect` set mapping each failure message to a condition that must hold. It builds `<name>` as that text on `x86_64-linux`, and stops the evaluation with every failing message, each prefixed by `<name>: `.
+- A check decided at evaluation is an `evalChecks.<name>` entry (`tooling/eval-checks/default.nix`): a `text` and an `expect` set mapping each failure message to a condition that must hold. It builds `<name>` as that text on `x86_64-linux`, and stops the evaluation with every failing message, each prefixed by `<name>: `.
 - Time budget: `vmCheck` and its wrappers take a `globalTimeout` (400 seconds by default), a direct `runNixOSTest` sets its own, and a disko `installTest` goes through `diskTest`. The derivation timeout and the CI job limit sit above it, so the test fails first and names the wait that hung.
 
 ### Test machines
 
 No test machine has a network card, so OVMF never tries PXE. The script generators live in `lib/testing/test-machine.nix`, their Python and shell in `lib/testing/test-machine/`.
 
-- `diskTest` runs every disko `installTest` with `testMachineScript` before its script, and rewrites the line of disko's `create_test_machine` that starts the installed machine so it goes through `machine_command`, which adds `-nic none`. It stops the evaluation when disko changes that line.
+- `diskTest <seconds> <system>` runs the disko `installTest` of a system with `testMachineScript` before its script, and `secureMachineScript` before the `secure-boot` test of a host that imports it, and rewrites the line of disko's `create_test_machine` that starts the installed machine so it goes through `machine_command`, which adds `-nic none`. It stops the evaluation when disko changes that line.
 - A test that starts its own machine calls `create_uefi_machine` (plain OVMF, its variables copied once into the state directory) or `create_secure_machine` (OVMF with Secure Boot and a TPM, from `secureMachineScript`), both built on `machine_command`. It takes the installed disk from disko's `disks(installer, n)` or `disk_drive`.
 - `disks()` sets no `bootindex`: with one, OVMF rewrites its boot order at every boot and deletes the entries of devices without one, such as the dual boot Windows entry. Only the installer test sets `disk_drive(..., boot_first=True)`: without a network card or a `bootindex`, OVMF in the build sandbox fails to load the CD-ROM.
 - `create_secure_machine` adds a `-netdev user` attached to no device. With no network backend at all, QEMU often leaves a swtpm reply waiting for an unrelated event; OVMF then stalls about 2 minutes and boots with its TPM measurements failed, so a TPM2 token enrolled on that boot never unlocks the next one.
-- The `vm-launchers` check fails on any other hand-built QEMU command. A NixOS run script, which boots its kernel directly, is allowed by name in `modules/flake/ci/vm-launchers-check.nix`.
+- The `vm-launchers` check fails on any other hand-built QEMU command. A NixOS run script, which boots its kernel directly, is allowed by name in `tooling/ci/vm-launchers-check.nix`.
 
 ### Install, hibernate and rollback tests
 
-- `<host>-disk` is disko's install test: format, install, reboot, then `modules/features/disk/wipe-test.py`, `modules/features/disk/snapshots/snapshot-test.py`, `modules/features/base/doctor/disk-test.py`, `modules/features/base/update/disk-test.py` when the checkout of `update.flake` is persisted, and the `wipe-home` scripts on a host with `wipe-home`. It runs Secure Boot and TPM2 under OVMF when the host also imports `secure-boot`. The `home-manager-<user>` services fail there, since disko's harness shares the host store over 9p; `<host>-boots` covers them.
+- `<host>-disk` is disko's install test: format, install, reboot, then `modules/features/disk/wipe-test.py`, `modules/features/disk/snapshots/snapshot-test.py`, `modules/base/doctor/disk-test.py`, `modules/base/update/disk-test.py` when the checkout of `update.flake` is persisted, and the `wipe-home` scripts on a host with `wipe-home`. It runs Secure Boot and TPM2 under OVMF when the host also imports `secure-boot`. The `home-manager-<user>` services fail there, since disko's harness shares the host store over 9p; `<host>-boots` covers them.
 - A host with `hibernate` runs `<host>-disk` with a 1G swap file, since the test disk has 4 GiB. `feature-hibernate` installs a minimal `disk` and `hibernate` machine and copies its store onto the disk with `storeOnDiskTest`: like nixpkgs' own hibernate test, it does not resume on a store shared with the host.
 - `feature-rollback` (`modules/features/auto-upgrade/rollback-check.nix`) installs a minimal `disk` and `auto-upgrade` machine, `feature-rollback-secure-boot` the same with `secure-boot` after the TPM2 enrollment. Both copy the store onto the disk (nix cannot open the store shared over 9p) and install a second generation whose service required by `boot-complete.target` fails, so `systemd-bless-boot` never blesses it. That generation drops `systemd-boot-check-no-failures` from `boot-complete.target`, and the test checks it never ran, so the health check alone blocks the blessing. The test boots it 3 times (`+2-1`, `+1-2`, `+0-3`) and checks the next boot starts generation 1 again. `feature-rollback-failed-unit` uses a service failing after `multi-user.target`, caught by `systemd-boot-check-no-failures`.
 
@@ -167,11 +168,11 @@ No test machine has a network card, so OVMF never tries PXE. The script generato
 
 ### Checks with a base input
 
-A check that installs the base revision names its flake input in `baseInput` (`modules/flake/hosts/migration-check.nix` uses `migration-base`). `flake.ci.matrix` carries it to `ci-build --base-input`, which overrides it with the PR's base or the commit before a push, and `ci-plan` never skips such a check as cached ([maintenance/ci.md](../maintenance/ci.md)).
+A check that installs the base revision names its flake input in `baseInput` (`tooling/host-checks/migration-check.nix` uses `migration-base`). `flake.ci.matrix` carries it to `ci-build --base-input`, which overrides it with the PR's base or the commit before a push, and `ci-plan` never skips such a check as cached ([maintenance/ci.md](../maintenance/ci.md)).
 
 ### The docs check
 
-`forge check-docs` lives in `crates/forge-check-docs/`. It resolves links and anchors offline with pulldown-cmark, with GitHub's heading anchors and the `id` and `name` attributes. It fails on any violation missing from `modules/flake/docs/pending.txt` and on any listed one that no longer fails, so that list only shrinks. The FIDO2 PAM origin is never counted as a name a fork lacks, since a fork keeps it ([fido2.md](../how-to/fido2.md)).
+`forge check-docs` lives in `crates/forge-check-docs/`. It resolves links and anchors offline with pulldown-cmark, with GitHub's heading anchors and the `id` and `name` attributes. It fails on any violation missing from `tooling/docs/pending.txt` and on any listed one that no longer fails, so that list only shrinks. The FIDO2 PAM origin is never counted as a name a fork lacks, since a fork keeps it ([fido2.md](../how-to/fido2.md)).
 
 ## Reproducibility
 
@@ -197,7 +198,7 @@ A night with no change costs one plan job of about 2 minutes. A night after a lo
 
 ## Running the CI scripts locally
 
-The matrix lives in Nix (`modules/flake/ci/`) and the scripts in the `forge-ci` binary (`crates/forge-ci`), wrapped by the packages of `modules/flake/ci/`, apart from `sync-develop` and `close-release-pr`, shell scripts of the same folder, so they run the same on your machine.
+The matrix lives in Nix (`tooling/ci/`) and the scripts in the `forge-ci` binary (`crates/forge-ci`), wrapped by the packages of `tooling/ci/`, apart from `sync-develop` and `close-release-pr`, shell scripts of the same folder, so they run the same on your machine.
 
 | Command | What it does |
 |---|---|

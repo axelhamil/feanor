@@ -38,13 +38,13 @@ impl Fixture {
             "docs/reference/apps.md",
             "# Apps\n\n| App | What |\n|---|---|\n| `hello` | says hello |\n",
         );
-        fixture.write("modules/flake/docs/pending.txt", "");
+        fixture.write("tooling/docs/pending.txt", "");
         for dir in [
             "modules/apps/hello",
             "modules/features/world",
-            "modules/features/base/nix",
-            "modules/features/profiles",
-            "modules/features/hardware",
+            "modules/base/nix",
+            "modules/profiles",
+            "modules/hardware",
         ] {
             fs::create_dir_all(fixture.path(dir)).unwrap();
         }
@@ -181,8 +181,8 @@ fn module_without_a_section_is_reported() {
     let fixture = Fixture::clean();
     fixture.module("modules/apps/quiet");
     fixture.module("modules/features/hidden");
-    fixture.module("modules/features/hardware/board");
-    fixture.module("modules/features/profiles/kiosk");
+    fixture.module("modules/hardware/board");
+    fixture.module("modules/profiles/kiosk");
 
     assert_snapshot!(fixture.report());
 }
@@ -190,8 +190,8 @@ fn module_without_a_section_is_reported() {
 #[test]
 fn heading_or_first_table_cell_covers_a_module() {
     let fixture = Fixture::clean();
-    fixture.module("modules/features/hardware/board");
-    fixture.module("modules/features/profiles/kiosk");
+    fixture.module("modules/hardware/board");
+    fixture.module("modules/profiles/kiosk");
     fixture.module("modules/apps/later");
     fixture.append(
         "docs/reference/apps.md",
@@ -205,10 +205,7 @@ fn heading_or_first_table_cell_covers_a_module() {
 fn pending_entry_hides_its_violation() {
     let fixture = Fixture::clean();
     fixture.write("docs/how-to/orphan.md", "# Orphan\n");
-    fixture.write(
-        "modules/flake/docs/pending.txt",
-        "orphan docs/how-to/orphan.md\n",
-    );
+    fixture.write("tooling/docs/pending.txt", "orphan docs/how-to/orphan.md\n");
 
     let outcome = check_docs::run(fixture.dir.path()).unwrap();
 
@@ -219,10 +216,7 @@ fn pending_entry_hides_its_violation() {
 #[test]
 fn stale_pending_entry_fails() {
     let fixture = Fixture::clean();
-    fixture.write(
-        "modules/flake/docs/pending.txt",
-        "orphan docs/how-to/fixed.md\n",
-    );
+    fixture.write("tooling/docs/pending.txt", "orphan docs/how-to/fixed.md\n");
 
     assert_snapshot!(fixture.report());
 }

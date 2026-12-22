@@ -32,11 +32,11 @@ The `linked-issue` check of the PR lists what is missing and runs again on its o
 | `nix run nixpkgs#actionlint` | after touching `.github/workflows/` |
 | `nix run .#drv-unchanged -- develop` | before a `refactor` PR: it must change no host derivation, or a commit carries a `Drv-change: <reason>` trailer ([how-to/ci.md](docs/how-to/ci.md#declare-a-derivation-change)) |
 
-New files must be `git add`ed before any `nix` command, or the flake does not see them. A new feature or app gets a line in `modules/default.nix`, its `check.nix` one in `modules/checks.nix`, and any other file under `modules/` one in the `default.nix` of its folder: the `imports` check names a missing one. A new file of `lib/` goes in the `default.nix` next to it.
+New files must be `git add`ed before any `nix` command, or the flake does not see them. A new feature or app gets a line in `modules/default.nix`, its `check.nix` one in `modules/checks.nix`, and any other file one in the `default.nix` of its folder: the `imports` check names a missing one. The `boundaries` check names an import that crosses two roots or two modules ([the rules](docs/explanation/architecture.md#the-five-roots)).
 
-A new or renamed profile, feature, hardware module or app needs a line, enabled or commented out, in each of the three example hosts under `modules/hosts/`. The `example-hosts` check fails on a missing line and names it.
+A new or renamed profile, feature, hardware module or app needs a line, enabled or commented out, in each of the three example hosts under `hosts/`. The `example-hosts` check fails on a missing line and names it.
 
-`modules/flake/docs/pending.txt` lists known docs violations waiting for a fix. It may only shrink: fix a violation rather than adding it, and delete the line of one you fixed.
+`tooling/docs/pending.txt` lists known docs violations waiting for a fix. It may only shrink: fix a violation rather than adding it, and delete the line of one you fixed.
 
 ## Commit messages
 

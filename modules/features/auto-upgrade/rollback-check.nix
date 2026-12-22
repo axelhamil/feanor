@@ -109,16 +109,11 @@ in
     { system, ... }:
     {
       checks = lib.optionalAttrs (system == "x86_64-linux") {
-        feature-rollback =
-          diskTest 2400
-            (upgradingMachine system failures.boot-check [ ]).config.system.build.installTest;
-        feature-rollback-secure-boot =
-          diskTest 3000
-            (upgradingMachine system failures.boot-check [ features.secure-boot ])
-            .config.system.build.installTest;
-        feature-rollback-failed-unit =
-          diskTest 2400
-            (upgradingMachine system failures.failed-unit [ ]).config.system.build.installTest;
+        feature-rollback = diskTest 2400 (upgradingMachine system failures.boot-check [ ]);
+        feature-rollback-secure-boot = diskTest 3000 (
+          upgradingMachine system failures.boot-check [ features.secure-boot ]
+        );
+        feature-rollback-failed-unit = diskTest 2400 (upgradingMachine system failures.failed-unit [ ]);
       };
     };
 }

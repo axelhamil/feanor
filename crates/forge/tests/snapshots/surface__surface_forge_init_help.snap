@@ -6,14 +6,14 @@ exit: 0
 --- stdout
 Usage: nix run .#init -- [options]
 
-Copies an example host to modules/hosts/<host>/default.nix and the example person to
-modules/users/<login>/default.nix, writes your values in them, removes the examples and
+Copies an example host to hosts/<host>/default.nix and the example person to
+users/<login>/default.nix, writes your values in them, removes the examples and
 stages the result. Asks for every answer not given as an option.
 
   --host NAME            host name: 1 to 63 letters, digits, - and _, starting and ending with a letter or digit
   --example EXAMPLE      the host to copy: example, a desktop (default), example-server or example-pi (default for aarch64-linux)
   --system SYSTEM        x86_64-linux or aarch64-linux (default: the one of the example)
-  --login LOGIN          your login name, and the name of your person in modules/users
+  --login LOGIN          your login name, and the name of your person in users
   --full-name NAME       your full name
   --email EMAIL          your email, used by git; empty for none
   --time-zone ZONE       such as Europe/Paris (default: this machine's)

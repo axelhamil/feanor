@@ -85,14 +85,11 @@ One line per lot; [CHANGELOG.md](CHANGELOG.md) has the details of each release.
 | **74. Hosts and users as modules**: a host and a person are plain NixOS modules whose `imports` name what they use from `forge`; `flake.nix` builds each host of `modules/hosts/default.nix` with `mkHost`, and host checks, installers and CI read `nixosConfigurations` | `drv-unchanged` (Nix part alone: every example host unchanged), every `<host>-*` check, `example-hosts` |
 | **75. Fork tooling on the new format**: `forge init` copies an example host and person, writes your values and leaves `wipe-home` off; `example-hosts` and `check-docs` read the `forge.<ns>.<name> # description` lines | `init`, `example-hosts`, `docs` |
 | **76. Registry removed**: the code that turned names into modules is gone, with its options and its second evaluation; `options-doc` documents the options the modules themselves declare, home-manager included | `options-doc` (a stale page or an option without a description fails), `drv-unchanged` (every example host unchanged) |
+| **77. Layout and boundaries**: five roots with one role each, `hosts/`, `users/`, `modules/`, `lib/` and `tooling/`, whose imports go one way; one `AGENTS.md` per root; `docs/explanation/architecture.md` follows a machine from `flake.nix` to its checks. Rows above name the paths of their time | `boundaries` (names each import that breaks a rule), `imports`, `vm-launchers`, `docs`; `drv-unchanged` (Nix part alone) |
 
 ## Planned
 
-In order, each with its guardrail. Every lot starts with a state of the art review (current tools and practices, with sources) and ships to that standard, not the first thing that works. Each Rust lot keeps the NixOS tests unchanged as proof of the same behavior, replaces the tool's shell tests with Rust tests and deletes the `.sh` in the same lot; scripts under about 20 lines stay shell.
-
-| Lot | Guardrail |
-|---|---|
-| **77. Layout and boundaries**: final move to `hosts/`, `users/`, `modules/`, `lib/`, `tooling/`; one `AGENTS.md` per root; `docs/explanation/architecture.md` rewritten | `boundaries`, `drv-unchanged`, `docs` |
+Nothing is planned: every lot above is shipped. A new lot goes here with its guardrail, starts with a state of the art review (current tools and practices, with sources) and ships to that standard.
 
 ## Later
 

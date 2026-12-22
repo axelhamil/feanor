@@ -58,7 +58,7 @@ keys:
   - &me age1pq1...
   - &laptop age1pq1...
 creation_rules:
-  - path_regex: ^modules/hosts/laptop/secrets\.yaml$
+  - path_regex: ^hosts/laptop/secrets\.yaml$
     key_groups:
       - age: [*me, *laptop]
 ```
@@ -68,7 +68,7 @@ Keep one file per host, next to its host file, so a machine can only decrypt its
 ## Create and edit an encrypted file
 
 ```sh
-sops modules/hosts/laptop/secrets.yaml
+sops hosts/laptop/secrets.yaml
 ```
 
 sops opens your `$EDITOR` on the decrypted content and encrypts it again when you save and quit. Write one key per secret:
@@ -82,7 +82,7 @@ The same command edits the file later. The values are encrypted, the key names s
 
 ## Use a secret from a module
 
-Declare the file and each secret in the host (`modules/hosts/laptop/default.nix`):
+Declare the file and each secret in the host (`hosts/laptop/default.nix`):
 
 ```nix
 sops.defaultSopsFile = ./secrets.yaml;
@@ -111,7 +111,7 @@ users.users.<you>.hashedPasswordFile = config.sops.secrets.<you>-password.path;
 To give a new machine a file it should read, add its public key to the anchors and to the file's rule in `.sops.yaml`, then encrypt the file again for the new list:
 
 ```sh
-sops updatekeys modules/hosts/laptop/secrets.yaml
+sops updatekeys hosts/laptop/secrets.yaml
 ```
 
 It shows the recipients it adds or removes and asks before writing. Removing a key from the rule and running it again stops future versions of the file from opening with that key. A key that leaked could still open the old versions in the git history. So also change the secrets themselves, and run `sops rotate -i <file>` to change the file's data key. Snapshots of `/persist` keep the old machine key and passwords for up to 4 weeks ([services.md](../reference/services.md#snapshots-btrbk)).
@@ -120,7 +120,7 @@ Commit, push, and let the machine take the new version (`forge update`, `auto-up
 
 ## Check it worked
 
-On your workstation, `sops decrypt modules/hosts/laptop/secrets.yaml` prints the file with your key. On the machine, after a switch or a reboot:
+On your workstation, `sops decrypt hosts/laptop/secrets.yaml` prints the file with your key. On the machine, after a switch or a reboot:
 
 ```sh
 sudo ls -l /run/secrets/

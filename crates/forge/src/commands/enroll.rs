@@ -34,7 +34,7 @@ fn run(method: Method) -> Result<Exit, Error> {
             config.luks_device.as_deref(),
             &machine,
             &mut io::stdout().lock(),
-            &mut io::stderr().lock(),
+            &mut io::stderr(),
         )),
     }
 }
@@ -53,6 +53,6 @@ fn enroll_tpm2(config: &Config, machine: &Machine) -> Result<Exit, Error> {
         &settings,
         &ports,
         &mut io::stdout().lock(),
-        &mut io::stderr().lock(),
+        &mut io::stderr(),
     )
 }

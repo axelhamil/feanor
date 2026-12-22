@@ -1,7 +1,7 @@
-{ config, ... }:
+{ lib, ... }:
 
 let
-  inherit (config.helpers) persistInEveryHome;
+  inherit (import ../../../lib { inherit lib; }) persistInEveryHome;
 in
 {
   imports = [ ./check.nix ];

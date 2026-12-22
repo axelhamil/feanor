@@ -1,11 +1,14 @@
 {
   lib,
+  inputs,
   config,
+  options,
   ...
 }:
 
 let
-  inherit (config.helpers) registryHost registryMachine;
+  inherit (import ../../../lib { inherit lib; }) registryMachine;
+  inherit (import ../../../lib/testing { inherit lib options; }) registryHost testRevision;
   person = lib.head (lib.attrNames config.users);
 
   variants =
@@ -33,7 +36,7 @@ let
   };
 
   steamVariant =
-    (registryMachine (variants { apps = [ "steam" ]; }) [
+    (registryMachine inputs (variants { apps = [ "steam" ]; }) [
       {
         fileSystems."/" = {
           device = "/dev/null";
@@ -63,7 +66,7 @@ in
           nodes.machine = {
             imports = [
               host.module
-              config.helpers.testRevision
+              testRevision
             ];
             virtualisation.memorySize = 2048;
           };

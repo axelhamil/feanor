@@ -204,8 +204,8 @@ enum Command {
     },
     #[command(about = "Name the test scripts that start a VM without machine_command")]
     CheckVmLaunchers {
-        #[arg(help = "The modules folder of the flake")]
-        modules_dir: PathBuf,
+        #[arg(help = "The folder of the flake, whose lib and modules are read")]
+        flake_dir: PathBuf,
         #[arg(
             value_name = "RUN_SCRIPT",
             help = "A script, relative to that folder, that may start a NixOS run script"
@@ -308,9 +308,9 @@ fn main() -> ExitCode {
             finish(commands::try_install::run(&request, &machine, stop, out))
         }
         Command::CheckVmLaunchers {
-            modules_dir,
+            flake_dir,
             run_scripts,
-        } => finish(vm_launchers::run(&modules_dir, &run_scripts, err)),
+        } => finish(vm_launchers::run(&flake_dir, &run_scripts, err)),
     }
 }
 

@@ -1,7 +1,7 @@
-{ lib, ... }:
+{ lib }:
 
 {
-  helpers.forgeCommand =
+  forgeCommand =
     pkgs: package: name:
     {
       command,
@@ -14,7 +14,7 @@
       text = ''exec ${package.meta.mainProgram} ${command} "$@"'';
     };
 
-  helpers.wrapForge =
+  wrapForge =
     pkgs: forge:
     {
       commands ? [ ],

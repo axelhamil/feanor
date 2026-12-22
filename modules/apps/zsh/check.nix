@@ -1,14 +1,17 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../lib/testing { inherit lib config; }) appCheck;
+in
 {
-  perSystem = config.helpers.appCheck "zsh" {
+  perSystem = appCheck "zsh" {
     machine =
       { pkgs, ... }:
       {
         users.users.tester.shell = pkgs.zsh;
       };
     testScripts = [
-      ../../flake/helpers/as-tester.py
+      ../../../lib/testing/as-tester.py
       ./test.py
     ];
   };

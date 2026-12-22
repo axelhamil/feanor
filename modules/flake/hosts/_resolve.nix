@@ -5,7 +5,7 @@
 }:
 
 let
-  inherit (config.helpers) appPart;
+  inherit (import ../../../lib { inherit lib; }) appPart;
   inherit (config) apps features hardware;
 
   fail =
@@ -27,7 +27,7 @@ let
   configuredApps = lib.filter (name: apps ? ${name});
   packagedApps = lib.filter (name: !(apps ? ${name}));
 
-  appModules = part: names: map (name: appPart name part) (configuredApps names);
+  appModules = part: names: map (name: appPart apps name part) (configuredApps names);
 
   package =
     where: pkgs: name:

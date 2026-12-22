@@ -1,11 +1,12 @@
 {
+  lib,
   inputs,
-  config,
+  self,
   ...
 }:
 
 let
-  inherit (config.helpers) flakePackage wrapForge;
+  inherit (import ../../../../lib { inherit lib; }) wrapForge;
 in
 {
   features.disk =
@@ -33,7 +34,7 @@ in
         };
       } pkgs;
 
-      forge = flakePackage pkgs "forge";
+      forge = self.packages.${pkgs.stdenv.hostPlatform.system}.forge;
     in
     {
       system.build.installBesideWindows = wrapForge pkgs forge {

@@ -1,7 +1,7 @@
-{ config, ... }:
+{ lib, self, ... }:
 
 let
-  inherit (config.helpers) flakePackage relativeToHome;
+  inherit (import ../../../lib { inherit lib; }) relativeToHome;
 in
 {
   imports = [ ./check.nix ];
@@ -14,7 +14,7 @@ in
       ...
     }:
     let
-      forge-apps = flakePackage pkgs "forge-apps";
+      forge-apps = self.packages.${pkgs.stdenv.hostPlatform.system}.forge-apps;
 
       upgrade-notify = pkgs.writeShellApplication {
         name = "upgrade-notify";

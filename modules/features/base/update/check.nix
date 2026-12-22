@@ -1,6 +1,8 @@
-{ config, ... }:
+{ lib, config, ... }:
 
 let
+  inherit (import ../../../../lib/testing { inherit lib; }) vmCheck;
+
   inherit (config) base;
 
   flake =
@@ -33,7 +35,7 @@ let
     '';
 in
 {
-  perSystem = config.helpers.vmCheck "base-update" {
+  perSystem = vmCheck "base-update" {
     nodes.desktop =
       { lib, pkgs, ... }:
       {

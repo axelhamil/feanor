@@ -1,7 +1,7 @@
-{ config, ... }:
+{ lib, self, ... }:
 
 let
-  inherit (config.helpers) flakePackage wrapForge;
+  inherit (import ../../../../lib { inherit lib; }) wrapForge;
 in
 {
   imports = [ ./check.nix ];
@@ -22,7 +22,7 @@ in
         }
       );
 
-      forge = flakePackage pkgs "forge";
+      forge = self.packages.${pkgs.stdenv.hostPlatform.system}.forge;
     in
     {
       options.forge.commands = lib.mkOption {

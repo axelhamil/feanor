@@ -1,12 +1,8 @@
 { lib, config, ... }:
 
 let
-  inherit (config.helpers)
-    hostsOn
-    hasDisk
-    testRevision
-    diskTest
-    ;
+  inherit (import ../../../lib/testing { inherit lib; }) testRevision diskTest;
+  inherit (import ./_queries.nix { inherit lib config; }) hostsOn hasDisk;
 in
 {
   perSystem =

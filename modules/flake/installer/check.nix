@@ -1,13 +1,22 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  self,
+  config,
+  ...
+}:
 
 let
-  inherit (config.helpers)
-    installerSystem
-    installerHostsOn
-    hasDisk
-    testRevision
-    testMachineScript
-    ;
+  inherit (import ../../../lib/testing { inherit lib; }) testRevision testMachineScript;
+  inherit (import ../hosts/_queries.nix { inherit lib config; }) installerHostsOn hasDisk;
+  installerSystem = import ./_system.nix {
+    inherit
+      lib
+      inputs
+      self
+      config
+      ;
+  };
   inherit (config.installer) testedHosts;
 
   untestable = lib.filter (

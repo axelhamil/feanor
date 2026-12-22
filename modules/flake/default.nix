@@ -7,7 +7,6 @@
     ./flake-parts
     ./formatter
     ./git-hooks
-    ./helpers
     ./hosts
     ./init
     ./installer

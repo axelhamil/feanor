@@ -1,7 +1,10 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../../lib/testing { inherit lib config; }) profileCheck;
+in
 {
-  perSystem = config.helpers.profileCheck "pi" {
+  perSystem = profileCheck "pi" {
     machine.nix.buildMachines = [
       {
         hostName = "builder.example";

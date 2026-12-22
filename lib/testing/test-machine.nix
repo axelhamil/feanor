@@ -1,7 +1,17 @@
-{ lib, config, ... }:
+{ lib }:
 
 let
-  inherit (config.helpers) testMachineScript;
+  qemuBinary =
+    pkgs:
+    (import (pkgs.path + "/nixos/lib/qemu-common.nix") { inherit (pkgs) lib stdenv; }).qemuBinary
+      pkgs.qemu_test;
+
+  testMachineScript = pkgs: ''
+    qemu = "${qemuBinary pkgs}"
+    firmware = "${pkgs.OVMF.firmware}"
+    firmware_vars = "${pkgs.OVMF.variables}"
+    ${builtins.readFile ./test-machine/test-machine.py}
+  '';
 
   diskoLauncher = ''machine = create_machine(start_command=" ".join(start_command), **kwargs)'';
   launcherWithoutNetworkCard = "machine = create_machine(start_command=machine_command(*start_command), **kwargs)";
@@ -9,7 +19,7 @@ let
   withoutNetworkCard =
     script:
     lib.throwIfNot (lib.hasInfix diskoLauncher script)
-      "helpers.diskTest: disko no longer starts its booted machine with `${diskoLauncher}`, so it may get QEMU's default network card; update the launcher in modules/flake/helpers/test-machine.nix"
+      "lib/testing diskTest: disko no longer starts its booted machine with `${diskoLauncher}`, so it may get QEMU's default network card; update the launcher in lib/testing/test-machine.nix"
       (builtins.replaceStrings [ diskoLauncher ] [ launcherWithoutNetworkCard ] script);
 
   diskTestModule =
@@ -24,19 +34,9 @@ let
     };
 in
 {
-  helpers.qemuBinary =
-    pkgs:
-    (import (pkgs.path + "/nixos/lib/qemu-common.nix") { inherit (pkgs) lib stdenv; }).qemuBinary
-      pkgs.qemu_test;
+  inherit qemuBinary testMachineScript;
 
-  helpers.testMachineScript = pkgs: ''
-    qemu = "${config.helpers.qemuBinary pkgs}"
-    firmware = "${pkgs.OVMF.firmware}"
-    firmware_vars = "${pkgs.OVMF.variables}"
-    ${builtins.readFile ./test-machine/test-machine.py}
-  '';
-
-  helpers.secureMachineScript =
+  secureMachineScript =
     pkgs:
     let
       firmware = pkgs.OVMFFull;
@@ -49,7 +49,7 @@ in
       };
 
       secureMachine = lib.concatStringsSep " " [
-        (config.helpers.qemuBinary pkgs)
+        (qemuBinary pkgs)
         "-m 1024"
         "-machine q35,smm=on"
         "-global driver=cfi.pflash01,property=secure,value=on"
@@ -65,7 +65,7 @@ in
       ${builtins.readFile ./test-machine/secure-machine.py}
     '';
 
-  helpers.storeOnDiskTest =
+  storeOnDiskTest =
     { lib, pkgs, ... }:
     {
       disko.tests.extraConfig = {
@@ -94,5 +94,5 @@ in
       '';
     };
 
-  helpers.diskTest = seconds: test: test.extend { modules = [ (diskTestModule seconds test) ]; };
+  diskTest = seconds: test: test.extend { modules = [ (diskTestModule seconds test) ]; };
 }

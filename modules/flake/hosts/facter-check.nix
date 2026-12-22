@@ -1,18 +1,19 @@
 {
   lib,
   inputs,
-  config,
+  options,
   ...
 }:
 
 let
-  inherit (config.helpers) registryHost registryMachine;
+  inherit (import ../../../lib { inherit lib; }) registryMachine;
+  inherit (import ../../../lib/testing { inherit lib options; }) registryHost;
 
   host = registryHost "facter-fixture" [
     { facter = "${inputs.nixpkgs}/nixos/tests/facter/facter.json"; }
   ];
 
-  nixos = (registryMachine host [ ]).config;
+  nixos = (registryMachine inputs host [ ]).config;
 in
 {
   evalChecks.facter = {

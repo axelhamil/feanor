@@ -1,7 +1,7 @@
-{ self, config, ... }:
+{ lib, self, ... }:
 
 let
-  inherit (config.helpers) updateOptions;
+  inherit (import ../../../../lib { inherit lib; }) updateOptions;
 in
 {
   imports = [ ./check.nix ];

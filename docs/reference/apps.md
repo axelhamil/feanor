@@ -64,11 +64,24 @@ Create `modules/apps/<name>/default.nix`, add `./<name>` to the `imports` of `mo
 }
 ```
 
-A `check.nix` with `config.helpers.appCheck "<name>" { testScripts = [ ./test.py ]; }`, imported by the app's `default.nix` (`imports = [ ./check.nix ];`), boots it in a VM test, `app-<name>`. [`modules/apps/firefox`](../../modules/apps/firefox/default.nix) is the model.
+A `check.nix`, imported by the app's `default.nix` (`imports = [ ./check.nix ];`), boots it in a VM test, `app-<name>`:
+
+```nix
+{ lib, config, ... }:
+
+let
+  inherit (import ../../../lib/testing { inherit lib config; }) appCheck;
+in
+{
+  perSystem = appCheck "<name>" { testScripts = [ ./test.py ]; };
+}
+```
+
+[`modules/apps/firefox`](../../modules/apps/firefox/default.nix) is the model.
 
 ## Change a default
 
-Every setting an app writes goes through `helpers.mkDefaults`. Set the same option yourself and yours wins, with no `mkForce`. Its `enable` flags are not defaults: to drop an app, remove it from `apps`. Your own settings go in your person's `module`, the home-manager config that follows you on every machine that gives you an account:
+Every setting an app writes goes through `mkDefaults` (`lib/defaults.nix`). Set the same option yourself and yours wins, with no `mkForce`. Its `enable` flags are not defaults: to drop an app, remove it from `apps`. Your own settings go in your person's `module`, the home-manager config that follows you on every machine that gives you an account:
 
 ```nix
 {

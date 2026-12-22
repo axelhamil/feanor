@@ -6,7 +6,8 @@ let
     aarch64-linux = "ubuntu-24.04-arm";
   };
 
-  inherit (config.helpers) hostsOn;
+  inherit (import ../../../lib { inherit lib; }) forgeCommand;
+  inherit (import ../hosts/_queries.nix { inherit lib config; }) hostsOn;
 
   outsideBuild = [
     "treefmt"
@@ -67,6 +68,8 @@ let
   )) (checks.describe hostChecks);
 in
 {
+  imports = [ ./vm-launchers-check.nix ];
+
   flake.ci = {
     inherit
       matrix
@@ -92,7 +95,7 @@ in
     { pkgs, self', ... }:
     {
       packages =
-        lib.mapAttrs (config.helpers.forgeCommand pkgs self'.packages.forge-ci) {
+        lib.mapAttrs (forgeCommand pkgs self'.packages.forge-ci) {
           ci-plan = {
             command = "plan";
             runtimeInputs = [

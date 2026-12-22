@@ -6,8 +6,8 @@ exit: 2
 --- stdout
 --- stderr
 error: the following required arguments were not provided:
-  <MODULES_DIR>
+  <FLAKE_DIR>
 
-Usage: forge-ci check-vm-launchers <MODULES_DIR> [RUN_SCRIPT]...
+Usage: forge-ci check-vm-launchers <FLAKE_DIR> [RUN_SCRIPT]...
 
 For more information, try '--help'.

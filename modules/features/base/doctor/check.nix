@@ -1,6 +1,8 @@
-{ config, ... }:
+{ lib, config, ... }:
 
 let
+  inherit (import ../../../../lib/testing { inherit lib config; }) baseCheck;
+
   inherit (config) features;
 
   forkCheck =
@@ -20,7 +22,7 @@ let
     };
 in
 {
-  perSystem = config.helpers.baseCheck "doctor" {
+  perSystem = baseCheck "doctor" {
     machine =
       { pkgs, ... }:
       {

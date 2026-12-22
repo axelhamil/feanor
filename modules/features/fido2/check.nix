@@ -1,7 +1,10 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../lib/testing { inherit lib config; }) featureCheck;
+in
 {
-  perSystem = config.helpers.featureCheck "fido2" {
+  perSystem = featureCheck "fido2" {
     qemu = pkgs: pkgs.qemu_test.override { canokeySupport = true; };
     machine =
       { lib, pkgs, ... }:

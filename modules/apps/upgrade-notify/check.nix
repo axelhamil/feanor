@@ -1,7 +1,10 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../lib/testing { inherit lib config; }) appCheck;
+in
 {
-  perSystem = config.helpers.appCheck "upgrade-notify" {
+  perSystem = appCheck "upgrade-notify" {
     machine =
       { pkgs, ... }:
       {

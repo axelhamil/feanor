@@ -1,14 +1,18 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  config,
+  ...
+}:
 
 let
-  inherit (config.helpers)
-    hostsOn
-    hasDisk
+  inherit (import ../../../lib/testing { inherit lib inputs config; })
     testRevision
     storeOnDiskTest
     diskTest
     layerMachine
     ;
+  inherit (import ../../flake/hosts/_queries.nix { inherit lib config; }) hostsOn hasDisk;
   inherit (config) features;
 
   hostConfig = name: config.flake.nixosConfigurations.${name};

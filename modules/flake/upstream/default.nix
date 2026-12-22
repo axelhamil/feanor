@@ -1,10 +1,13 @@
-{ config, ... }:
+{ lib, ... }:
 
+let
+  inherit (import ../../../lib { inherit lib; }) forgeCommand;
+in
 {
   perSystem =
     { pkgs, self', ... }:
     {
-      packages.upstream = config.helpers.forgeCommand pkgs self'.packages.forge "upstream" {
+      packages.upstream = forgeCommand pkgs self'.packages.forge "upstream" {
         command = "upstream";
         runtimeInputs = [ pkgs.git ];
       };

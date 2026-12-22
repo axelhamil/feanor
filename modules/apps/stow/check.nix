@@ -1,10 +1,11 @@
-{ config, ... }:
+{ lib, config, ... }:
 
 let
-  inherit (config.helpers) appPart testStateVersion;
+  inherit (import ../../../lib { inherit lib; }) appPart;
+  inherit (import ../../../lib/testing { inherit lib config; }) testStateVersion appCheck;
 in
 {
-  perSystem = config.helpers.appCheck "stow" {
+  perSystem = appCheck "stow" {
     machine =
       { lib, pkgs, ... }:
       let
@@ -14,13 +15,13 @@ in
         ];
       in
       {
-        imports = [ (appPart "zsh" "nixos") ];
+        imports = [ (appPart config.apps "zsh" "nixos") ];
         users.users = lib.genAttrs users (_: {
           isNormalUser = true;
           shell = pkgs.zsh;
         });
         home-manager.users = lib.genAttrs users (_: {
-          imports = map (app: appPart app "homeManager") [
+          imports = map (app: appPart config.apps app "homeManager") [
             "zsh"
             "git"
             "neovim"

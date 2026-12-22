@@ -5,6 +5,8 @@
 }:
 
 let
+  inherit (import ../../../lib { inherit lib; }) updateOptions;
+
   inherit (lib) mkOption types;
   inherit (config) systems;
 
@@ -108,7 +110,7 @@ in
     description = "Hardware report of the machine from nixos-facter, which the installer ISO saves in `/persist/facter.json`. Copy it next to the host file: nixpkgs' facter module then turns on the kernel modules, graphics, network and virtualisation support that machine needs.";
   };
 
-  inherit (config.helpers.updateOptions) flake mirrors signers;
+  inherit (updateOptions) flake mirrors signers;
 
   timeZone = mkOption {
     type = types.str;

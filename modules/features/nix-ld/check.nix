@@ -1,5 +1,8 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../lib/testing { inherit lib config; }) featureCheck;
+in
 {
-  perSystem = config.helpers.featureCheck "nix-ld" { testScripts = [ ./test.py ]; };
+  perSystem = featureCheck "nix-ld" { testScripts = [ ./test.py ]; };
 }

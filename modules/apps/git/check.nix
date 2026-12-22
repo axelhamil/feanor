@@ -1,9 +1,12 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../lib/testing { inherit lib config; }) appCheck;
+in
 {
-  perSystem = config.helpers.appCheck "git" {
+  perSystem = appCheck "git" {
     testScripts = [
-      ../../flake/helpers/as-tester.py
+      ../../../lib/testing/as-tester.py
       ./test.py
     ];
   };

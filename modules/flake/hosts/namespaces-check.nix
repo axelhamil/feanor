@@ -6,6 +6,8 @@
 }:
 
 let
+  inherit (import ../../../lib/testing { inherit lib; }) testStateVersion;
+
   names = namespace: lib.attrNames config.${namespace};
 
   known = namespace: lib.concatStringsSep ", " (names namespace);
@@ -43,12 +45,16 @@ let
   };
 
   registrySource = lib.fileset.toSource {
-    root = ./.;
+    root = ../../..;
     fileset = lib.fileset.unions [
+      ../../../lib
+      ./namespaces.nix
       ./options.nix
-      ./_resolve.nix
+      ./users.nix
       ./_account.nix
       ./_fields.nix
+      ./_registry.nix
+      ./_resolve.nix
     ];
   };
 
@@ -58,7 +64,7 @@ let
     pkgs:
     pkgs.writeText "registry.nix" ''
       hostName:
-      (import ${./_registry.nix} {
+      (import ${registrySource}/modules/flake/hosts/_registry.nix {
         lib = import ${inputs.nixpkgs}/lib;
         names = ${
           json (
@@ -72,21 +78,12 @@ let
           )
         };
         modules = [
-          ${registrySource}/options.nix
-          ${./namespaces.nix}
-          ${./users.nix}
-          ${../helpers/options.nix}
-          ${../helpers/apps.nix}
-          ${../helpers/update-options.nix}
-          ${../helpers/registry-host.nix}
-          ${../helpers/test-state-version.nix}
+          ${registrySource}/modules/flake/hosts/options.nix
+          ${registrySource}/modules/flake/hosts/namespaces.nix
+          ${registrySource}/modules/flake/hosts/users.nix
           {
             configurations.nixos = ${
-              json (
-                lib.mapAttrs (
-                  _: wrong: wrong.host // { stateVersion = config.helpers.testStateVersion; }
-                ) wrongHosts
-              )
+              json (lib.mapAttrs (_: wrong: wrong.host // { stateVersion = testStateVersion; }) wrongHosts)
             };
           }
         ];

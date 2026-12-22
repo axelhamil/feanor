@@ -1,13 +1,14 @@
-{ config, ... }:
+{ lib, config, ... }:
 
 let
-  inherit (config.helpers) appPart;
+  inherit (import ../../../lib { inherit lib; }) appPart;
+  inherit (import ../../../lib/testing { inherit lib config; }) appCheck;
 in
 {
-  perSystem = config.helpers.appCheck "delta" {
-    machine.home-manager.users.tester.imports = [ (appPart "git" "homeManager") ];
+  perSystem = appCheck "delta" {
+    machine.home-manager.users.tester.imports = [ (appPart config.apps "git" "homeManager") ];
     testScripts = [
-      ../../flake/helpers/as-tester.py
+      ../../../lib/testing/as-tester.py
       ./test.py
     ];
   };

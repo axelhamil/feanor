@@ -41,7 +41,7 @@ let
     facter = "a hardware report from the installer configures the machine";
     options-doc = "docs/reference/options.md matches the host options";
     docs = "every link and anchor of the docs resolves, every page is in the docs index, and no new page names an example of the starter or leaves a module without a section";
-    imports = "every file and folder under modules/ is imported by the default.nix of its folder";
+    imports = "every file of lib/, and every file and folder under modules/, is imported by the default.nix of its folder";
     init = "`nix run .#init` writes a first host and person whose system evaluates";
     feature-auto-upgrade-signed = "a machine with signers applies only a deploy commit they signed for it, never an older one";
     feature-auto-upgrade-sources = "a mirror that is not https, ssh or a local path stops the build, and one over ssh warns that it needs a root key and known host";

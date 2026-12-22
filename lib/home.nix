@@ -1,9 +1,12 @@
-{ lib, config, ... }:
+{ lib }:
 
+let
+  relativeToHome = home: path: lib.removePrefix "${home.home.homeDirectory}/" path;
+in
 {
-  helpers.relativeToHome = home: path: lib.removePrefix "${home.home.homeDirectory}/" path;
+  inherit relativeToHome;
 
-  helpers.persistInEveryHome =
+  persistInEveryHome =
     pathIn:
     { options, ... }:
     {
@@ -11,7 +14,7 @@
         home-manager.sharedModules = [
           (home: {
             home.persistence."/persist".directories = [
-              (config.helpers.relativeToHome home.config (pathIn home.config))
+              (relativeToHome home.config (pathIn home.config))
             ];
           })
         ];

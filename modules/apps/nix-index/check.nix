@@ -1,5 +1,8 @@
-{ config, ... }:
+{ lib, config, ... }:
 
+let
+  inherit (import ../../../lib/testing { inherit lib config; }) appCheck;
+in
 {
-  perSystem = config.helpers.appCheck "nix-index" { testScripts = [ ./test.py ]; };
+  perSystem = appCheck "nix-index" { testScripts = [ ./test.py ]; };
 }

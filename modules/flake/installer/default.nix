@@ -1,12 +1,25 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  self,
+  config,
+  ...
+}:
 
 let
-  inherit (config.helpers) installerSystem installerHostsOn;
+  inherit (import ../hosts/_queries.nix { inherit lib config; }) installerHostsOn;
+  installerSystem = import ./_system.nix {
+    inherit
+      lib
+      inputs
+      self
+      config
+      ;
+  };
 in
 {
   imports = [
     ./check.nix
-    ./system.nix
     ./try-install.nix
   ];
 

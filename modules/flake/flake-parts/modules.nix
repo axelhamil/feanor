@@ -1,36 +1,21 @@
-{
-  lib,
-  config,
-  forge,
-  ...
-}:
+{ lib, forge, ... }:
 
 let
+  prefixed = namespace: lib.mapAttrs' (name: lib.nameValuePair "${namespace}-${name}");
+
   appParts =
     part: lib.mapAttrs (_: app: app.${part}) (lib.filterAttrs (_: app: app ? ${part}) forge.apps);
-
-  namespaces = {
-    base = { inherit (forge) base; };
-    inherit (forge) profiles features hardware;
-    apps = appParts "system";
-  };
-
-  owners = name: lib.attrNames (lib.filterAttrs (_: namespace: namespace ? ${name}) namespaces);
-
-  shared = lib.filter (name: lib.length (owners name) > 1) (
-    lib.concatMap lib.attrNames (lib.attrValues namespaces)
-  );
 in
 {
   flake.modules = {
-    nixos = lib.throwIf (shared != [ ]) "flake.modules.nixos: ${
-      lib.concatMapStringsSep ", " (
-        name: "\"${name}\" is in ${lib.concatStringsSep " and " (owners name)}"
-      ) (lib.unique shared)
-    }; a name is published by one namespace only." (lib.mergeAttrsList (lib.attrValues namespaces));
+    nixos = {
+      inherit (forge) base;
+    }
+    // prefixed "profiles" forge.profiles
+    // prefixed "features" forge.features
+    // prefixed "hardware" forge.hardware
+    // prefixed "apps" (appParts "system");
 
-    homeManager = appParts "home";
+    homeManager = prefixed "apps" (appParts "home");
   };
-
-  evalChecks.flake-modules.text = lib.concatLines (lib.attrNames config.flake.modules.nixos);
 }

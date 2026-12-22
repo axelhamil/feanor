@@ -24,7 +24,7 @@ Fëanor is not a distro: it is the forge where you build your own NixOS distro. 
 | Build the VM, boot it headless | `nix build .#nixosConfigurations.<host>.config.system.build.vm`, then `QEMU_KERNEL_PARAMS=console=ttyS0 ./result/bin/run-<host>-vm -nographic` |
 | Build the installer ISO of a host with `disk` | `nix build .#installer-<host>` |
 | Full install in a local VM (Secure Boot setup mode, TPM2; `--reset`) | `nix run .#try-install -- <host>` |
-| Regenerate `docs/reference/options.md` (fields of the old registry) | `nix run .#options-doc` |
+| Regenerate `docs/reference/options.md` after adding or changing an option | `nix run .#options-doc` |
 | Check the docs (links, anchors, index, names a fork lacks, a section per module) | `nix run .#forge -- check-docs` |
 | Lint and test Rust, from `nix develop` in `crates/` (`INSTA_UPDATE=always` rewrites snapshots: review the `.snap` diff) | `cargo clippy --all-targets && cargo nextest run` |
 | Package diff against a revision | `nix run .#closure-diff -- <rev>` |
@@ -45,9 +45,9 @@ Everything is imported by hand, and two kinds of module live side by side:
 A file starting with `_` is a value its neighbour imports. The `imports` check names a file nothing imports, in `lib/` too. Details: `docs/explanation/architecture.md`.
 
 - **A module of the system is plain.** It takes `inputs` and `self` as arguments (`moduleArgs` of `lib/`, given as `specialArgs` and `home-manager.extraSpecialArgs`) and never reads the flake-parts `config`. A folder's `default.nix` imports its own parts (`disk/rollback.nix`) and nothing of another folder, except a profile built on another (`laptop` on `desktop`, `pi` on `server`). An app has no `default.nix`: `system.nix` is its NixOS part, `home.nix` its home-manager part, each optional.
-- **`forge` is the index as modules** (`lib/forge-modules.nix`): `forge.{base,profiles,features,hardware,apps,users}.<name>`, each with a `key` (imported once however many times it is named) and a `_class` (a home-manager module in `system.nix` throws). `forge.apps.<name>` serves a host, `.system` and `.home` a person. Only hosts, people and checks receive it: a module of `features/` or `apps/` never takes `forge`, and its test fails if it does. `flake.modules.*` are outputs for other flakes only, mapped from `forge`; a name in two namespaces throws (`flake-modules`).
+- **`forge` is the index as modules** (`lib/forge-modules.nix`): `forge.{base,profiles,features,hardware,apps,users}.<name>`, each with a `key` (imported once however many times it is named) and a `_class` (a home-manager module in `system.nix` throws). `forge.apps.<name>` serves a host, `.system` and `.home` a person. Only hosts, people and checks receive it: a module of `features/` or `apps/` never takes `forge`, and its test fails if it does. `flake.modules.*` are outputs for other flakes only, mapped from `forge` as `<namespace>-<name>` (`features-disk`), so no two names collide.
 - **A host is a plain NixOS module** built by `mkHost` (`lib/hosts.nix`): `forge.base`, the host name from its line in the index, the host. It takes `inputs`, `self` and `forge`, imports what it uses and sets NixOS options. No resolver, no field of ours between the file and the system: a new need is a NixOS option of the module that owns it, never a new layer.
-- **The registry is dead code** (`configurations.nixos` and `users` in `modules/flake/hosts/{options,users,namespaces}.nix` and the `_*.nix` they import, `_queries.nix` aside): only `wrong-namespace` and `options-doc` read it, until a later lot deletes it. Add nothing to it, read nothing from it.
+- **An option of ours has a description**, and a `defaultText` when its default reads `config`: `options-doc` reads the evaluated modules (`modules/flake/options-doc/`), so a new option enters `docs/reference/options.md` by itself. The `options-doc` check names one without a description and fails on a stale page.
 - **No app imports another app or a feature.** An app keeps only what it cannot start without; every choice (terminal, launcher, bar, prompt, editor...) is an app or feature the host or person imports. An app fits its neighbours by reading their home-manager options. Tools with nothing to configure are nixpkgs packages, not apps.
 - **Only a host sets `nixpkgs.hostPlatform`**, never a feature, an app or a person. **No example names a device**: the disk is chosen at install, the system mounts by partlabel.
 - **A person is defined once** in `modules/users/<user>`: account and home-manager config. What differs on one machine is an option in that host. `base/accounts` completes every normal user (password file, `networkmanager`, VM password, `u2fKeys`).
@@ -67,7 +67,7 @@ Modules shipped by Fëanor stay generic: no user name, host name, path or person
 
 ## Pitfalls already hit
 
-- **`let` shadows `with`.** In `with config.profiles; [ desktop ]`, a `let desktop = ...` in scope silently wins. Never bind a name that matches a module name.
+- **`let` shadows `with`.** In `with forge.profiles; [ desktop ]`, a `let desktop = ...` in scope silently wins. Never bind a name that matches a module name.
 - **`nix flake check` builds the boot test**; a passing `nix eval` does not mean the system boots.
 - **`/` is wiped at every boot.** State outside `/nix`, `/home`, `/persist` and `/.snapshots` goes in `environment.persistence."/persist"`, declared by the module that owns it, never in a central list; state meant to vanish in `doctor.ephemeralPaths`.
 - **Home state** goes through `home.persistence."/persist".directories` (relative to the home, `relativeToHome`), or `persistInEveryHome` from a NixOS module; it only applies on hosts with `wipe-home`.

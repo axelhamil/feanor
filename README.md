@@ -253,7 +253,7 @@ Fork it, run `nix run .#init`, [turn CI on](docs/how-to/ci.md#turn-ci-on-in-your
 A person (`modules/users/<name>`) sets their account in `users.users.<name>`, and in `home-manager.users.<name>` their apps (`forge.apps.<name>.home`), packages and own config, on every machine that imports them.
 
 > [!NOTE]
-> A mistyped name stops the evaluation (`attribute 'dsk' missing`), so a typo never builds a machine without what you asked for. An unfree package you add yourself needs its name in `nixpkgs.config.allowUnfreePackages`.
+> A mistyped name stops the evaluation (Nix says `attribute 'dsk' missing` and often suggests the right one), so a typo never builds a machine without what you asked for. An unfree package you add yourself needs its name in `nixpkgs.config.allowUnfreePackages`.
 
 **Add a feature.** Write a plain NixOS module in `modules/features/<name>/default.nix`, add its line to `features` in [`modules/default.nix`](modules/default.nix) and import `forge.features.<name>` in your host. Another desktop, Plasma or GNOME, plugs in as an app, a sibling of `hyprland`.
 
@@ -326,7 +326,7 @@ modules/
 | [performance](docs/reference/performance.md) | what each profile tunes |
 | [raspberry-pi](docs/how-to/raspberry-pi.md) | flash and update a Pi |
 | [doctor](docs/how-to/doctor.md) | ask a machine how it is doing |
-| [options](docs/reference/options.md) | the fields hosts and people had before they became plain modules |
+| [options](docs/reference/options.md) | every option Fëanor adds to NixOS and home-manager, generated from the code |
 
 ## Releases
 

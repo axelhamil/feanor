@@ -28,7 +28,7 @@ The `linked-issue` check of the PR lists what is missing and runs again on its o
 | `nix flake check -L` | always: lint, host builds, boot tests |
 | `nix run .#forge -- check-docs` | after touching `README.md` or `docs/`: links, anchors, the `docs/README.md` index, a section per module; the `docs` check runs the same |
 | `cargo clippy --all-targets`, `cargo nextest run`, in `crates/` from `nix develop` | after touching `crates/`; a changed report rewrites its snapshot with `INSTA_UPDATE=always cargo nextest run`: review the `.snap` diff. The `rust-*` checks run the same |
-| `nix run .#options-doc` | after touching the registry files of `modules/flake/hosts/`, to regenerate `docs/reference/options.md` |
+| `nix run .#options-doc` | after adding or changing an option of a module, to regenerate `docs/reference/options.md` |
 | `nix run nixpkgs#actionlint` | after touching `.github/workflows/` |
 | `nix run .#drv-unchanged -- develop` | before a `refactor` PR: it must change no host derivation, or a commit carries a `Drv-change: <reason>` trailer ([how-to/ci.md](docs/how-to/ci.md#declare-a-derivation-change)) |
 

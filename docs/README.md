@@ -4,7 +4,7 @@ Every page of `docs/`, linked from here; the `docs` check fails on a page this i
 
 Not a distro: the forge where you build your own NixOS distro. Fork it, customize everything, and CI tests every machine before it reaches you: build, VM boot, install on a blank disk.
 
-New here? Read [the README](../README.md) first, then [Install on a machine](tutorials/install.md). Words such as registry, generation, closure and impermanence are defined in [Architecture](explanation/architecture.md#words-used-here). Come back to the how-to guides when you want one thing, and to the reference when you look something up.
+New here? Read [the README](../README.md) first, then [Install on a machine](tutorials/install.md). Words such as index, generation, closure and impermanence are defined in [Architecture](explanation/architecture.md#words-used-here). Come back to the how-to guides when you want one thing, and to the reference when you look something up.
 
 ## Tutorials
 
@@ -25,7 +25,7 @@ New here? Read [the README](../README.md) first, then [Install on a machine](tut
 
 ## Reference
 
-- [Host options](reference/options.md): the fields a host and a person had before they became plain modules.
+- [Options](reference/options.md): every option this flake adds to NixOS and home-manager.
 - [Features](reference/features.md): the disk layout, Secure Boot and unattended upgrades.
 - [Hardware](reference/hardware.md): what each hardware module turns on.
 - [Apps](reference/apps.md): everything a user runs, with its config in Nix.
@@ -38,7 +38,7 @@ New here? Read [the README](../README.md) first, then [Install on a machine](tut
 
 ## Explanation
 
-- [Architecture](explanation/architecture.md): the forge rule and how a host entry becomes a system.
+- [Architecture](explanation/architecture.md): the forge rule and how a host becomes a system.
 - [Updates](explanation/updates.md): how a change reaches your machines without skipping CI.
 
 ## Maintaining upstream
@@ -47,5 +47,5 @@ Pages for the maintainer of the upstream repository. A fork needs none of them.
 
 - [Releases](maintenance/releases.md): branches, release-please and where forks find upstream.
 - [CI of the examples](maintenance/ci.md): the checks of the examples and of the upgrade path.
-- [Explicit composition design](maintenance/explicit-composition-design.md): the migration off the registry, lot by lot.
+- [Explicit composition design](maintenance/explicit-composition-design.md): the move to plain modules, lot by lot.
 - [drv-unchanged plan](maintenance/plans/2026-12-12-drv-unchanged.md): the plan of its lot 1.

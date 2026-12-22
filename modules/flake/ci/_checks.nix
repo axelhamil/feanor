@@ -39,7 +39,7 @@ let
   otherChecks = {
     treefmt = "the code is formatted";
     facter = "a hardware report from the installer configures the machine";
-    options-doc = "docs/reference/options.md matches the host options";
+    options-doc = "docs/reference/options.md matches the options the modules declare, and each has a description";
     docs = "every link and anchor of the docs resolves, every page is in the docs index, and no new page names an example of the starter or leaves a module without a section";
     sync-develop = "merging main back into develop hides no pending commit from the next release, and main still fast-forwards to develop";
     imports = "every file of lib/ and modules/ is imported by hand: a module is named by modules/default.nix, its check by modules/checks.nix, any other file by the default.nix of its folder";
@@ -47,7 +47,6 @@ let
     feature-auto-upgrade-signed = "a machine with signers applies only a deploy commit they signed for it, never an older one";
     feature-auto-upgrade-sources = "a mirror that is not https, ssh or a local path stops the build, and one over ssh warns that it needs a root key and known host";
     example-hosts = "every example host has a line for every profile, feature, hardware module and app the starter ships";
-    wrong-namespace = "a name of another registry field, or an unknown person, stops the build with the field's own names";
     apps-once = "an app imported by the host, a profile and a person counts once";
     fork-overrides = "a fork overrides the shipped policy values with plain definitions, a nixos-hardware profile keeps its NVIDIA choice, and firmware and plymouth evaluate on a Raspberry Pi";
     hyprland-alone = "hyprland alone evaluates, warns that no terminal is registered, and binds no key to an app or to audio the host lacks";
@@ -59,7 +58,6 @@ let
     perf-regression = "the base revision and this one boot in turn in one VM, measured for boot time, idle RAM, closure size, running services and CPU, memory and disk benchmarks";
     feature-migration-without-disk = "an `example` host without `disk`, here or on the base, gets no migration check and still evaluates";
     feature-rollback-failed-unit = "a generation whose service fails after boot is not blessed and is rolled back";
-    flake-modules = "no name is published by two namespaces";
     rust-clippy = "clippy, pedantic lints included, finds nothing in the Rust code";
     rust-fmt = "the Rust code is formatted";
     rust-deny = "every Rust dependency has an allowed license and comes from crates.io";

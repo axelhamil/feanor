@@ -17,7 +17,7 @@ Your fork is not bound by that rule. Once `nix run .#init` made it yours, it set
 |---|---|
 | module | a Nix file that adds settings; NixOS merges all modules into one system |
 | index | a file that lists others by hand: `modules/default.nix` lists every feature, profile, hardware module and app, `modules/hosts/default.nix` the machines, `modules/users/default.nix` the people |
-| `forge` | the argument every host and person receives: the modules of the repository by name, `forge.features.<name>`, `forge.apps.<name>`, `forge.hardware.<name>`, `forge.profiles.<name>`, `forge.users.<name>` |
+| `forge` | the argument every host and person receives: the modules of the repository by name, `forge.features.<name>`, `forge.apps.<name>`, `forge.hardware.<name>`, `forge.profiles.<name>`, `forge.users.<name>`; each of these groups is a namespace |
 | generation | one built version of a system; the boot menu lists the recent ones |
 | closure | a system and everything it needs from the Nix store |
 | impermanence | `/` wiped at every boot, with the state you declare kept in `/persist` ([doctor](../how-to/doctor.md#what-the-next-boot-erases)) |
@@ -91,7 +91,6 @@ flowchart LR
 - **An app has up to three faces.** `forge.apps.<name>`, imported by a host, brings the system part and gives the home part to every user. `forge.apps.<name>.system` and `forge.apps.<name>.home` are the two parts alone, for a person's file. An app without one of the parts has no such attribute.
 - **A person** sets their account and their home-manager config; what differs on one machine is a plain option in that host.
 - **A variant** is NixOS' own `specialisation.<name>.configuration`, with its own `imports` ([specialisations.md](../how-to/specialisations.md)).
-- **A mistyped name** stops the evaluation: Nix says `attribute 'dsk' missing` and shows the line.
 
 ### An example
 
@@ -133,9 +132,7 @@ inherit (import ../../../lib { inherit lib; }) mkDefaults relativeToHome;
 
 `flake.nix` hands `forge` to the checks as a flake-parts argument, and `mkHost` to the hosts as a `specialArgs`. Module tests do not pass it, so a feature that takes `forge` fails its own test.
 
-`flake.modules.nixos.<name>` and `flake.modules.homeManager.<name>` are outputs only, for other flakes to import. `modules/flake/flake-parts/modules.nix` maps them from `forge` (an app with no `system.nix` is absent from `flake.modules.nixos`), and a name in two namespaces stops the evaluation (the `flake-modules` check). Nothing in the flake reads them. A flake that imports one passes the arguments of this flake, not its own: `specialArgs = { inherit (inputs.<fork>) inputs; self = inputs.<fork>; }`, or `extraSpecialArgs` for a home-manager module outside NixOS.
-
-The registry that resolved names before (`configurations.nixos.<name>`, in `modules/flake/hosts/options.nix` and the files beside it) builds nothing any more. Only its own checks and `docs/reference/options.md` still read it, until it is removed.
+`flake.modules.nixos.<name>` and `flake.modules.homeManager.<name>` are outputs only, for other flakes to import. `modules/flake/flake-parts/modules.nix` maps them from `forge`. Each name carries its namespace, `features-disk` for `forge.features.disk`, so no two collide; `base` has none, and an app with no `system.nix` is absent from `flake.modules.nixos`. Nothing in the flake reads them. A flake that imports one passes the arguments of this flake, not its own: `specialArgs = { inherit (inputs.<fork>) inputs; self = inputs.<fork>; }`, or `extraSpecialArgs` for a home-manager module outside NixOS.
 
 ## Apps stand alone
 

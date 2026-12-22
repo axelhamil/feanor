@@ -1,0 +1,20 @@
+[package]
+name = "forge-check-docs"
+description = "forge check-docs: links and anchors, the docs index, names a fork lacks, a section per module"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fancy-regex = "0.19"
+pulldown-cmark = { version = "0.13", default-features = false }
+thiserror = "2"
+walkdir = "2"
+
+[dev-dependencies]
+insta = "1"
+tempfile = "3"
+
+[lints]
+workspace = true

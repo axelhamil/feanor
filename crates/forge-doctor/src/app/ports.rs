@@ -1,0 +1,37 @@
+use std::io;
+use std::path::{Path, PathBuf};
+
+use forge_contracts::plugin::DoctorLine;
+use forge_kit::{Clock, Commands, Files, Space};
+
+use crate::domain::mountinfo::Mount;
+
+pub trait DoctorHost {
+    fn uid(&self) -> u32;
+    fn sudo_user(&self) -> Option<String>;
+    fn space(&self, path: &Path) -> io::Result<Space>;
+    fn mounts(&self) -> io::Result<Vec<Mount>>;
+}
+
+pub struct ForkReport {
+    pub name: String,
+    pub lines: Vec<DoctorLine>,
+    pub problem: Option<String>,
+}
+
+pub trait ForkDoctors {
+    fn doctor_lines(
+        &self,
+        root: bool,
+        report: &mut dyn FnMut(ForkReport) -> io::Result<()>,
+    ) -> io::Result<()>;
+}
+
+pub struct System<'a> {
+    pub commands: &'a dyn Commands,
+    pub files: &'a dyn Files,
+    pub host: &'a dyn DoctorHost,
+    pub clock: &'a dyn Clock,
+    pub root: PathBuf,
+    pub forks: &'a dyn ForkDoctors,
+}

@@ -1,16 +1,24 @@
+mod commands;
+
 use std::env;
 use std::ffi::OsString;
-use std::io::{self, IsTerminal};
-use std::os::unix::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
-use forge::auto_upgrade::{self, Outcome, Overrides, Paths, Ports};
-use forge::doctor::{self, Config, Forks, HostProbe, Options, System};
-use forge::enroll;
-use forge::{check_docs, dual_boot, init, install, plugins, update, upstream};
-use forge_kit::{Git, Machine, load_settings};
+use forge_plugins as plugins;
+use forge_update as update;
+
+use commands::auto_upgrade::auto_upgrade_command;
+use commands::check_docs::check_docs_command;
+use commands::doctor::doctor_command;
+use commands::dual_boot::dual_boot_command;
+use commands::enroll::enroll_command;
+use commands::init::init_command;
+use commands::install::install_command;
+use commands::plugins::external_command;
+use commands::update::update_command;
+use commands::upstream::upstream_command;
 
 #[derive(Parser)]
 #[command(
@@ -176,190 +184,4 @@ fn wants_overview() -> bool {
         [only] => ["help", "--help", "-h"].iter().any(|flag| only == *flag),
         _ => false,
     }
-}
-
-fn check_docs_command(root: &Path) -> ExitCode {
-    let outcome = match check_docs::run(root) {
-        Ok(outcome) => outcome,
-        Err(error) => {
-            eprintln!("check-docs: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
-
-    if outcome.passed() {
-        println!("{}", outcome.summary());
-        return ExitCode::SUCCESS;
-    }
-    for problem in &outcome.problems {
-        eprintln!("{problem}");
-    }
-    eprintln!("{}", outcome.summary());
-    ExitCode::FAILURE
-}
-
-fn doctor_command(dirs: &[PathBuf], all: bool, history: bool) -> ExitCode {
-    let path = env::var_os(doctor::CONFIG_VARIABLE)
-        .map_or_else(|| PathBuf::from(doctor::CONFIG_FILE), PathBuf::from);
-    let config = match Config::load(&path) {
-        Ok(config) => config,
-        Err(error) => {
-            eprintln!("forge doctor: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
-
-    let machine = Machine;
-    let system = System {
-        commands: &machine,
-        files: &machine,
-        host: &HostProbe,
-        clock: &machine,
-        root: PathBuf::from("/"),
-        forks: Forks {
-            dirs: dirs.to_vec(),
-            builtins: builtins(),
-            timeout: doctor::FORK_TIMEOUT,
-        },
-    };
-    let mut out = io::stdout().lock();
-
-    if history {
-        return match doctor::history(&config, &system, &mut out) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("forge doctor: cannot write the history: {error}");
-                ExitCode::FAILURE
-            }
-        };
-    }
-
-    let options = Options {
-        all,
-        colors: io::stdout().is_terminal(),
-    };
-    match doctor::run(&config, &system, options, &mut out) {
-        Ok(totals) if totals.failures > 0 => ExitCode::FAILURE,
-        Ok(_) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("forge doctor: cannot write the report: {error}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
-fn auto_upgrade_command() -> ExitCode {
-    let path = env::var_os(auto_upgrade::CONFIG_VARIABLE).map(PathBuf::from);
-    let config: auto_upgrade::Config = match load_settings(path.as_deref()) {
-        Ok(config) => config,
-        Err(error) => {
-            eprintln!("forge auto-upgrade: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
-
-    let machine = Machine;
-    let ports = Ports {
-        commands: &machine,
-        streams: &machine,
-        clock: &machine,
-        accounts: &machine,
-        files: &machine,
-    };
-    match auto_upgrade::run(
-        &config,
-        &ports,
-        &Paths::default(),
-        &overrides_from_env(),
-        &mut io::stdout().lock(),
-    ) {
-        Ok(Some(Outcome::Failed)) => ExitCode::FAILURE,
-        Ok(_) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("forge auto-upgrade: {error}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
-fn overrides_from_env() -> Overrides {
-    let variable = |name| env::var(name).ok().filter(|value| !value.is_empty());
-    Overrides {
-        current_rev: variable("CURRENT_REV"),
-        next_rev: variable("NEXT_REV"),
-        next_did_not_start: variable("NEXT_DID_NOT_START"),
-    }
-}
-
-fn update_command(args: &[OsString]) -> ExitCode {
-    let Some(flake) = env::var_os(update::FLAKE_VARIABLE) else {
-        eprintln!(
-            "forge update: {} is not set: give this host a `flake` field to update from",
-            update::FLAKE_VARIABLE
-        );
-        return ExitCode::FAILURE;
-    };
-    let plan = update::plan(&flake, Path::is_dir, args);
-
-    if let Some(checkout) = &plan.pull {
-        let machine = Machine;
-        let pulled =
-            Git::new(&machine, &checkout.display().to_string()).attached(&["pull", "--ff-only"]);
-        if !pulled.success {
-            if !pulled.stderr.is_empty() {
-                eprintln!("forge update: {}", pulled.stderr);
-            }
-            return ExitCode::from(pulled.exit_code());
-        }
-    }
-
-    let error = update::switch(&plan).exec();
-    eprintln!("forge update: cannot run nh: {error}");
-    ExitCode::FAILURE
-}
-
-fn enroll_command(method: &Enrollment) -> ExitCode {
-    let method = match method {
-        Enrollment::Tpm2 => enroll::Method::Tpm2,
-        Enrollment::Fido2 { device } => enroll::Method::Fido2 {
-            device: device.as_deref(),
-        },
-    };
-    let path = env::var_os(enroll::CONFIG_VARIABLE).map(PathBuf::from);
-    ExitCode::from(enroll::run(method, path.as_deref()))
-}
-
-fn install_command() -> ExitCode {
-    let args = update::arguments_after(install::SUBCOMMAND, env::args_os());
-    let path = env::var_os(install::CONFIG_VARIABLE).map(PathBuf::from);
-    ExitCode::from(install::run(&args, path.as_deref()))
-}
-
-fn dual_boot_command() -> ExitCode {
-    let args = update::arguments_after(dual_boot::SUBCOMMAND, env::args_os());
-    let config_path = |variable: &str| env::var_os(variable).map(PathBuf::from);
-    ExitCode::from(dual_boot::run(&args, &config_path))
-}
-
-fn upstream_command() -> ExitCode {
-    let args = update::arguments_after(upstream::SUBCOMMAND, env::args_os());
-    ExitCode::from(upstream::run(&args))
-}
-
-fn init_command() -> ExitCode {
-    let args = update::arguments_after(init::SUBCOMMAND, env::args_os());
-    ExitCode::from(init::run(&args))
-}
-
-fn external_command(dirs: &[PathBuf], args: &[OsString]) -> ExitCode {
-    let Some((name, rest)) = args.split_first() else {
-        return ExitCode::FAILURE;
-    };
-    let name = name.to_string_lossy();
-    let error = match plugins::find(&name, dirs) {
-        Ok(plugin) => plugins::exec(&plugin, rest),
-        Err(error) => error,
-    };
-    eprintln!("forge: {error}");
-    ExitCode::FAILURE
 }

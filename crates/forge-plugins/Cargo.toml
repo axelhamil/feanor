@@ -1,0 +1,19 @@
+[package]
+name = "forge-plugins"
+description = "The forge-<name> commands a fork adds: discovery, description, exec and their doctor checks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+forge-contracts = { path = "../forge-contracts" }
+forge-kit = { path = "../forge-kit" }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

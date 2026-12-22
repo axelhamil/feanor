@@ -1,0 +1,18 @@
+[package]
+name = "forge-init"
+description = "forge init: make a fresh fork yours from the example host and person"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+forge-kit = { path = "../forge-kit" }
+thiserror = "2"
+
+[dev-dependencies]
+forge-kit = { path = "../forge-kit", features = ["testing"] }
+insta = "1"
+
+[lints]
+workspace = true

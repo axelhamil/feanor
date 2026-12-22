@@ -19,7 +19,10 @@ use common::{find_program, sandboxed};
 use fancy_regex::Regex;
 use tempfile::TempDir;
 
-const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/init");
+const FIXTURES: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../forge-init/tests/fixtures/init"
+);
 
 struct Fork {
     dir: TempDir,

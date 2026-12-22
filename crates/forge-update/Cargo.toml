@@ -1,0 +1,10 @@
+[package]
+name = "forge-update"
+description = "forge update: pull the host's flake checkout, then switch with nh"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

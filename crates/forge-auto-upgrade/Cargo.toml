@@ -1,0 +1,24 @@
+[package]
+name = "forge-auto-upgrade"
+description = "forge auto-upgrade: pull the version CI validated for this machine and apply it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+forge-contracts = { path = "../forge-contracts" }
+forge-kit = { path = "../forge-kit" }
+jiff = "0.2"
+rustix = { version = "1", features = ["fs", "process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+forge-kit = { path = "../forge-kit", features = ["testing"] }
+insta = "1"
+tempfile = "3"
+
+[lints]
+workspace = true

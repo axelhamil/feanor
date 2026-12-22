@@ -103,7 +103,7 @@ in
 ## Registry field: `modules/flake/hosts/_fields.nix` or `users.nix`
 
 - Plain values only, names as lists, never `enable` booleans; turn them into imports at the flake-parts level, never inside a NixOS module.
-- Add a line for the field in all three example hosts (or in `modules/users/alice`), run `nix run .#options-doc`, and keep `forge init` (`crates/forge/src/init/`) able to rewrite the host by its lines.
+- Add a line for the field in all three example hosts (or in `modules/users/alice`), run `nix run .#options-doc`, and keep `forge init` (`crates/forge-init/src/`) able to rewrite the host by its lines.
 - A field relayed to a forge NixOS option reuses that option's declaration from `helpers`, as `flake`, `mirrors` and `signers` take `helpers.updateOptions`.
 - A field that names modules resolves inside `selection` in `_resolve.nix`, so a host's `specialisations` take it too; its unknown-name message names the field path (`specialisations.<variant>.<field>` for a variant) and gets a case in `modules/flake/hosts/namespaces-check.nix`.
 
@@ -113,10 +113,10 @@ in
 - A check that needs a whole system reuses `registryHost` and `registryMachine` (from registry fields) or `layerMachine` (`base` plus layers), and `testStateVersion`; never a hand-built `nixosSystem`.
 - A check decided at evaluation is `evalChecks.<name> = { text = "..."; expect."<failure message>" = <condition>; };`, never a `perSystem` with `assert` and `writeText`.
 
-## `forge` command: `crates/forge/`
+## `forge` command: `crates/forge/` and `crates/forge-<capability>/`
 
-- A built-in subcommand is a variant of `Command` in `crates/forge/src/main.rs` and a module under `crates/forge/src/`, with typed errors (`thiserror`), no `unwrap` or `expect` outside tests, and no comments.
-- Tests under `crates/forge/tests/`, one per rule, with `tempfile` and `insta` snapshots: write them with `INSTA_UPDATE=always cargo nextest run` in `crates/`, review and `git add` the `.snap` files.
+- A built-in subcommand is a variant of `Command` in `crates/forge/src/main.rs`, its `crates/forge/src/commands/<name>.rs` and a capability crate `crates/forge-<name>/` (`domain/`, `app/`, `infra/`) that depends on `forge-kit` and `forge-contracts` only, with typed errors (`thiserror`), no `unwrap` or `expect` outside tests, and no comments.
+- Tests under the capability's `tests/` (under `crates/forge/tests/` when they run the binary), one per rule, with `tempfile` and `insta` snapshots: write them with `INSTA_UPDATE=always cargo nextest run` in `crates/`, review and `git add` the `.snap` files.
 - A command a fork adds needs no Rust: a package with a `bin/forge-<name>` that answers `--forge-describe` ([docs/reference/forge.md](../../../docs/reference/forge.md)), listed in `forge.commands`.
 - Checks: `rust-clippy`, `rust-fmt`, `rust-deny`, `rust-audit`, `rust-tests`; a new dependency has a license of `crates/deny.toml`.
 

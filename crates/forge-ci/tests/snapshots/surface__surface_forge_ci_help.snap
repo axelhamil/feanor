@@ -23,6 +23,7 @@ Commands:
   closure-diff        Compare the packages of every host with a base revision
   mirror              Push main and the deploy branches to a mirror
   pin-kernels         Pin the host kernels a Cachix cache holds, so it never evicts them
+  pr-policy           Require a triaged issue behind every pull request
   try-install         Install a host from its installer ISO in a local QEMU window
   check-vm-launchers  Name the test scripts that start a VM without machine_command
   help                Print this message or the help of the given subcommand(s)

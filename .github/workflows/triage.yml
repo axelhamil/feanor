@@ -1,0 +1,79 @@
+name: triage
+
+on:
+  issues:
+    types: [labeled, unlabeled, assigned, unassigned, closed, reopened]
+  push:
+    branches: [develop]
+
+permissions: {}
+
+jobs:
+  drop-needs-triage:
+    if: >-
+      github.repository == 'axelhamil/feanor'
+      && github.event.action == 'labeled'
+      && github.event.label.name == 'accepted'
+      && contains(github.event.issue.labels.*.name, 'needs-triage')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: gh issue edit "$ISSUE_NUMBER" --remove-label needs-triage
+
+  rerun-pr-policy:
+    if: github.repository == 'axelhamil/feanor' && github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: rerun-pr-policy-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        if: vars.CACHIX_CACHE != ''
+        continue-on-error: true
+        with:
+          name: ${{ vars.CACHIX_CACHE }}
+          skipPush: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: nix run .#ci-pr-policy -- rerun "$ISSUE_NUMBER"
+
+  close-issues:
+    if: github.repository == 'axelhamil/feanor' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
+        if: vars.CACHIX_CACHE != ''
+        continue-on-error: true
+        with:
+          name: ${{ vars.CACHIX_CACHE }}
+          skipPush: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: nix run .#ci-pr-policy -- close "$GITHUB_SHA"

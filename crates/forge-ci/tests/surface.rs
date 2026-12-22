@@ -170,6 +170,16 @@ fn surface_forge_ci_pin_kernels_with_an_extra_argument() {
 }
 
 #[test]
+fn surface_forge_ci_pr_policy_without_arguments() {
+    insta::assert_snapshot!(forge_ci(&["pr-policy"]));
+}
+
+#[test]
+fn surface_forge_ci_pr_policy_with_a_name_for_a_number() {
+    insta::assert_snapshot!(forge_ci(&["pr-policy", "check", "develop"]));
+}
+
+#[test]
 fn surface_forge_ci_try_install_help() {
     insta::assert_snapshot!(forge_ci(&["try-install", "--help"]));
 }

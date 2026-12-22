@@ -1,0 +1,10 @@
+---
+source: forge-ci/tests/surface.rs
+expression: "forge_ci(&[\"pr-policy\", \"check\", \"develop\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+error: invalid value 'develop' for '<PULL_REQUEST>': invalid digit found in string
+
+For more information, try '--help'.

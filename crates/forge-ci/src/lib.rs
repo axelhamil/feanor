@@ -14,6 +14,7 @@ pub mod model;
 mod patterns;
 pub mod pin_kernels;
 pub mod plan;
+pub mod pr_policy;
 pub mod promote;
 pub mod report;
 pub mod reproducibility;

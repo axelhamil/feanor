@@ -34,7 +34,7 @@ The release PR footer (`release-please-config.json`) points forks at `nix run .#
 
 ## Repository settings
 
-On top of what a fork sets ([ci.md](../how-to/ci.md#turn-ci-on-in-your-fork)), the ruleset on `main` lists the bot App in its bypass list, so `release` can move `main` to a release.
+On top of what a fork sets ([ci.md](../how-to/ci.md#turn-ci-on-in-your-fork)), the ruleset on `main` lists the bot App in its bypass list, so `release` can move `main` to a release. The rulesets on `develop` and `main` also require `linked-issue`, with their own bypasses ([ci.md](ci.md#triaged-issues-and-prs)).
 
 ## Where forks find upstream
 

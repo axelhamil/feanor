@@ -140,7 +140,7 @@ The weekly lock PR (`chore/update-flake-lock`) targets `main`, and `flake-checke
 A hotfix reaches the machines without shipping what waits on `develop`.
 
 1. Branch from `main`: `git fetch origin && git switch -c hotfix/<slug> origin/main`.
-2. Commit the fix as `fix: <what changes>` and open a PR into `main` with that same title: a squash merge of a single commit keeps the commit's subject. A `chore`, `ci` or `refactor` title publishes no release.
+2. Upstream only: the PR closes a triaged issue, like any other ([maintenance/ci.md](../maintenance/ci.md#triaged-issues-and-prs)). Commit the fix as `fix: <what changes>` and open a PR into `main` with that same title: a squash merge of a single commit keeps the commit's subject. A `chore`, `ci` or `refactor` title publishes no release.
 3. Merge it once `ci-ok` is green. `promote` then moves the deploy branches, and `sync-develop` brings the fix into `develop`. In a fork, you are done.
 4. Upstream only: `sync-develop` also opens a release PR into `main`. Merge it once its `ci-ok` is green, before any release PR of `develop`. The patch release is published, the open release PR of `develop` is closed, and a new one opens when commits are waiting there.
 

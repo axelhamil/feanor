@@ -3,9 +3,16 @@ use std::path::Path;
 use forge_kit::Pattern;
 use forge_testkit::statics_declared_under;
 
+use crate::pr_policy::rule::CLOSING_KEYWORD;
 use crate::vm_launchers::scan::{DEFINED_LAUNCHER, HAND_BUILT, LAUNCHER, THROUGH_HELPER};
 
-const ALL: &[&Pattern] = &[&LAUNCHER, &DEFINED_LAUNCHER, &THROUGH_HELPER, &HAND_BUILT];
+const ALL: &[&Pattern] = &[
+    &LAUNCHER,
+    &DEFINED_LAUNCHER,
+    &THROUGH_HELPER,
+    &HAND_BUILT,
+    &CLOSING_KEYWORD,
+];
 
 #[test]
 fn every_constant_pattern_compiles() {

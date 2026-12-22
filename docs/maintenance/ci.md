@@ -32,6 +32,17 @@ Every change is also tried as an upgrade. `feature-migration` installs the `exam
 
 A release editing `modules/hosts/example*` or `modules/users/alice` gives every fork that removed them a modify/delete conflict on `nix run .#upstream`, which it settles by keeping them deleted. Keep those edits to what a new field or module needs, so the diff a fork reads shows what the new field looks like.
 
+## Triaged issues and PRs
+
+Every PR, from a person or an agent, closes an open issue that carries a type label (`bug`, `enhancement`, `documentation`, `maintenance`), `accepted` and an assignee, and carries a type label and an assignee itself. When it closes several, each open one must be triaged. The `linked-issue` job of `PR policy` checks it and lists what is missing. `nix run .#ci-pr-policy -- check <pr>` gives the same answer locally.
+
+- **Exempt**: PRs opened by the release App (release PRs, `update-flake-lock`) and by Dependabot, whose PRs merge on their own. The check reads the App that opened the PR, never the branch name: a person who opens a PR from `chore/update-flake-lock` follows the rule, and so does any other bot.
+- **The link**: `Closes #N`, or another [closing keyword](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) of GitHub, in the PR body. GitHub reads them only on a PR into the default branch, `main`, so the policy reads the body itself, and `triage` closes the issue once the PR lands on `develop`. On a hotfix into `main`, GitHub closes it. An issue linked from the sidebar only does not count.
+- **When the issue changes**, `triage` reruns the last `PR policy` run of each open PR that closes it. GitHub refuses to rerun a run older than 30 days, or more than 50 times: `triage` then fails and names the PR, and any edit of the PR starts a new run.
+- **From which branch**: `PR policy` runs from the PR's merge commit, so it applies as soon as it is on the PR's base branch. The issue events of `triage` always run from `main`, so a change to them waits for the next release. A PR in conflict with its base gets no run until the conflict is solved.
+
+`linked-issue` is required on both branches: by the `main` ruleset, and on `develop` by a ruleset of its own, `develop linked-issue`, so that its bypass never lifts the ban on force pushes and deletion. Both let the bot App through, since `sync-develop` pushes to `develop` and `release` to `main`. The one on `develop` also lets the repository admin through, to push the resolution of a [sync conflict](../how-to/ci.md#when-the-sync-conflicts); that is its only normal use.
+
 ## Badges and boot time of upstream
 
 `ci-badges` reads the boot time of `BADGE_HOST`, `example` by default, and falls back to the first host with a boot test. The boot time badge of the README shows the last value measured on `main`, measured in a CI VM.

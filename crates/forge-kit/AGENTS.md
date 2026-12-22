@@ -1,0 +1,8 @@
+# AGENTS.md
+
+- `Machine` is the only production adapter of the kit ports. A kit port is technical (a command, a file, the clock); a port that speaks of one command's subject belongs to that capability.
+- A child whose output is captured or discarded goes through `process/`: it runs in its own process group so that a timeout or a signal reaches its descendants too (TERM, 5 s, then KILL). The group is killed even after a normal exit, so a command cannot leave a daemon behind.
+- `Output::Attached` and `Streams` have neither timeout nor group: the first gives the child the terminal, the second runs builds of any length.
+- `die_if_stopping` re-raises the signal instead of returning an error, so the parent sees a death by signal and not an exit code. It only acts in a binary that called `stop_children_on_signals`.
+- `Invocation::run_as` resets the environment (`setpriv --reset-env`): only `PATH` and the invocation's own variables reach the child.
+- The `testing` feature is for `[dev-dependencies]` only.

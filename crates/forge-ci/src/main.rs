@@ -1,3 +1,5 @@
+#![expect(clippy::print_stderr)]
+
 use std::ffi::OsString;
 use std::process::ExitCode;
 

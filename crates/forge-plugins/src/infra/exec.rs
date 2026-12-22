@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::ffi::OsString;
 use std::os::unix::process::CommandExt;
 use std::process::Command;

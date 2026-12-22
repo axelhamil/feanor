@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, clippy::print_stderr, clippy::print_stdout)]
+
 use std::env;
 use std::ffi::OsString;
 use std::fmt::Write as _;

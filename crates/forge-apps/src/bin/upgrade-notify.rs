@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::env;
 use std::io;
 use std::process::ExitCode;

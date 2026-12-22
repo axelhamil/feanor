@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;

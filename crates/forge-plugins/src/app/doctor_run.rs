@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::io;
 use std::path::PathBuf;
 use std::process::Command;

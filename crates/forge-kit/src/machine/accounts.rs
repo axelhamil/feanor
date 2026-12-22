@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::fs;
 
 use super::Machine;

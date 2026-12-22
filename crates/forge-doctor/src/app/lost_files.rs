@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::collections::HashSet;
 use std::fs::{self, DirEntry, ReadDir};
 use std::io;

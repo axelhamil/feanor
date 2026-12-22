@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, clippy::print_stderr, clippy::print_stdout)]
+
 mod signing;
 
 use std::env;

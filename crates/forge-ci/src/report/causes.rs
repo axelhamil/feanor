@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use fancy_regex::Regex;
 
 const TABLE: &str = include_str!("causes.tsv");

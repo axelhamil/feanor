@@ -1,3 +1,5 @@
+#![expect(clippy::print_stderr, clippy::print_stdout)]
+
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};

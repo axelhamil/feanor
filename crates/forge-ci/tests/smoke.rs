@@ -1,3 +1,5 @@
+#![allow(clippy::disallowed_methods)]
+
 #[path = "../../forge/tests/common/mod.rs"]
 mod common;
 

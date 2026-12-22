@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::io::{self, Read, Write};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};

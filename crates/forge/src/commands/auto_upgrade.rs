@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, clippy::print_stderr)]
+
 use std::env;
 use std::io;
 use std::path::PathBuf;

@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods)]
+
 use std::sync::OnceLock;
 
 use regex::{Captures, Regex};

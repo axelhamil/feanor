@@ -10,6 +10,7 @@ use crate::app::{
 };
 use crate::domain::report::{self, Totals};
 use crate::domain::{format, history};
+use crate::error::Error;
 use crate::settings::Config;
 
 pub const ROOT_HINT: &str = "run sudo forge doctor";
@@ -48,8 +49,8 @@ impl<'a> Context<'a> {
     }
 }
 
-pub fn history(config: &Config, system: &System, out: &mut dyn Write) -> io::Result<()> {
-    history::show(&Context::new(config, system, false), out)
+pub fn history(config: &Config, system: &System, out: &mut dyn Write) -> Result<(), Error> {
+    history::show(&Context::new(config, system, false), out).map_err(Error::History)
 }
 
 pub fn run(
@@ -57,9 +58,12 @@ pub fn run(
     system: &System,
     options: Options,
     out: &mut dyn Write,
-) -> io::Result<Totals> {
+) -> Result<Totals, Error> {
     let context = Context::new(config, system, options.all);
+    checked(&context, options.colors, out).map_err(Error::Report)
+}
 
+fn checked(context: &Context, colors: bool, out: &mut dyn Write) -> io::Result<Totals> {
     if !context.root {
         writeln!(
             out,
@@ -68,17 +72,17 @@ pub fn run(
         writeln!(out)?;
     }
 
-    let mut report = report::Report::new(out, options.colors);
-    secure_boot::check(&context, &mut report)?;
-    luks::check(&context, &mut report)?;
-    snapshots::check(&context, &mut report)?;
-    space::check(&context, &mut report)?;
-    units::check(&context, &mut report)?;
-    updates::check(&context, &mut report)?;
-    upgrades::check(&context, &mut report)?;
-    signers::check(&context, &mut report)?;
-    boot::check(&context, &mut report)?;
-    impermanence::check(&context, &mut report)?;
-    forks::check(&context, &mut report)?;
+    let mut report = report::Report::new(out, colors);
+    secure_boot::check(context, &mut report)?;
+    luks::check(context, &mut report)?;
+    snapshots::check(context, &mut report)?;
+    space::check(context, &mut report)?;
+    units::check(context, &mut report)?;
+    updates::check(context, &mut report)?;
+    upgrades::check(context, &mut report)?;
+    signers::check(context, &mut report)?;
+    boot::check(context, &mut report)?;
+    impermanence::check(context, &mut report)?;
+    forks::check(context, &mut report)?;
     report.finish()
 }

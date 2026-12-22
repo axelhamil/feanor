@@ -4,7 +4,7 @@ use fancy_regex::Regex;
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 
 use crate::domain::model::compile;
-use crate::error::CheckDocsError;
+use crate::error::Error;
 
 pub struct Link {
     pub target: String,
@@ -17,7 +17,7 @@ pub struct Markdown {
 }
 
 impl Markdown {
-    pub fn new() -> Result<Self, CheckDocsError> {
+    pub fn new() -> Result<Self, Error> {
         Ok(Self {
             html_url: compile(r#"(?i)(?:^|\s)(href|src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)')"#)?,
             html_anchor: compile(r#"(?i)(?:^|\s)(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)')"#)?,

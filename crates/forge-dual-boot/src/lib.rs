@@ -6,4 +6,4 @@ mod error;
 mod settings;
 
 pub use app::run::{SUBCOMMAND, run};
-pub use error::Error;
+pub use error::{BesideWindowsError, Error, SyncError};

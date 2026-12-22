@@ -3,6 +3,7 @@ use serde::Deserialize;
 use forge_kit::Settings;
 
 pub const CONFIG_VARIABLE: &str = "FORGE_ENROLL_CONFIG";
+pub const RUNTIME_DIRECTORY_VARIABLE: &str = "RUNTIME_DIRECTORY";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

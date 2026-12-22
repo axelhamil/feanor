@@ -9,7 +9,7 @@ use forge_kit::os::mount::TempMounts;
 use forge_kit::{Exit, Machine, load_settings};
 
 use crate::app::{beside_windows, sync};
-use crate::error::Error;
+use crate::error::{BesideWindowsError, Error, SyncError};
 use crate::settings::{
     BESIDE_WINDOWS_VARIABLE, BesideWindowsSettings, SYNC_VARIABLE, SyncSettings,
 };
@@ -64,7 +64,7 @@ pub fn run(args: &[OsString], config_paths: ConfigPaths, machine: &Machine) -> R
 }
 
 fn sync_command(config_path: Option<&Path>, machine: &Machine) -> Result<Exit, Error> {
-    let settings: SyncSettings = load_settings(config_path).map_err(Error::Sync)?;
+    let settings: SyncSettings = load_settings(config_path).map_err(SyncError::from)?;
     let mounts = TempMounts::new(machine);
     let mut stderr = io::stderr();
     let mut ports = sync::Ports {
@@ -74,7 +74,7 @@ fn sync_command(config_path: Option<&Path>, machine: &Machine) -> Result<Exit, E
         mounts: &mounts,
         out: &mut stderr,
     };
-    sync::sync(&settings, &mut ports);
+    sync::sync(&settings, &mut ports)?;
     Ok(Exit::Success)
 }
 
@@ -85,8 +85,8 @@ fn beside_windows_command(
     machine: &Machine,
 ) -> Result<Exit, Error> {
     let settings: BesideWindowsSettings =
-        load_settings(config_path).map_err(Error::BesideWindows)?;
-    let interrupt = Flag::register().map_err(Error::Signals)?;
+        load_settings(config_path).map_err(BesideWindowsError::from)?;
+    let interrupt = Flag::register().map_err(BesideWindowsError::Signals)?;
     let mounts = TempMounts::new(machine);
     let mut stderr = io::stderr();
     let mut ports = beside_windows::Ports {
@@ -98,7 +98,9 @@ fn beside_windows_command(
         interrupt: &interrupt,
         out: &mut stderr,
     };
-    Ok(beside_windows::install(&settings, disk, system, &mut ports))
+    Ok(beside_windows::install(
+        &settings, disk, system, &mut ports,
+    )?)
 }
 
 #[cfg(test)]

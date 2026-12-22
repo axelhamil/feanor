@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::domain::markdown::{Link, Markdown};
 use crate::domain::model::{Findings, Page, Tree};
 use crate::domain::paths::{join, normalize, parent, percent_decode, percent_encode};
-use crate::error::CheckDocsError;
+use crate::error::Error;
 use crate::infra::tree::read;
 
 const MISSING_FILE: &str = "File not found. Check if file exists and path is correct";
@@ -55,7 +55,7 @@ struct Resolver<'a> {
 }
 
 impl Resolver<'_> {
-    fn problem(&mut self, target: &Target) -> Result<Option<&'static str>, CheckDocsError> {
+    fn problem(&mut self, target: &Target) -> Result<Option<&'static str>, Error> {
         let file = self.root.join(&target.path);
         if !file.exists() {
             return Ok(Some(MISSING_FILE));
@@ -88,7 +88,7 @@ impl Resolver<'_> {
         Ok((!found).then_some(MISSING_FRAGMENT))
     }
 
-    fn anchors_of(&mut self, path: &str) -> Result<&BTreeSet<String>, CheckDocsError> {
+    fn anchors_of(&mut self, path: &str) -> Result<&BTreeSet<String>, Error> {
         let anchors = match self.anchors.entry(path.to_owned()) {
             Entry::Occupied(entry) => entry.into_mut(),
             Entry::Vacant(entry) => {
@@ -100,7 +100,7 @@ impl Resolver<'_> {
     }
 }
 
-pub fn check(tree: &Tree, findings: &mut Findings) -> Result<(), CheckDocsError> {
+pub fn check(tree: &Tree, findings: &mut Findings) -> Result<(), Error> {
     let mut resolver = Resolver {
         root: &tree.root,
         markdown: Markdown::new()?,

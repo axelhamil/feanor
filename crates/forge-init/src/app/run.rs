@@ -8,8 +8,8 @@ use std::process;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use forge_kit::git::remote::UPSTREAM_REPOSITORY;
-use forge_kit::interrupt::{Flag, Interrupted};
-use forge_kit::{Coded, Console, Exit, Machine, PatternInvalid, find_in_path};
+use forge_kit::interrupt::Flag;
+use forge_kit::{Console, Exit, Machine, find_in_path};
 
 use crate::app::ports::Ports;
 use crate::app::steps;
@@ -52,36 +52,6 @@ impl Environment {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum Stop {
-    #[error("{0}")]
-    Refused(String),
-    #[error(transparent)]
-    Interrupted(#[from] Interrupted),
-}
-
-impl Coded for Stop {
-    fn code(&self) -> &'static str {
-        match self {
-            Self::Refused(_) => "INIT_REFUSED",
-            Self::Interrupted(interrupted) => interrupted.code(),
-        }
-    }
-
-    fn exit(&self) -> Exit {
-        match self {
-            Self::Refused(_) => Exit::of_code(self.code()),
-            Self::Interrupted(interrupted) => interrupted.exit(),
-        }
-    }
-}
-
-impl From<PatternInvalid> for Stop {
-    fn from(error: PatternInvalid) -> Self {
-        Self::Refused(error.to_string())
-    }
-}
-
 pub fn run(args: &[OsString], machine: &Machine) -> Result<Exit, Error> {
     let flags = match parse(args)? {
         Parsed::Run(flags) => flags,
@@ -109,5 +79,5 @@ pub fn run(args: &[OsString], machine: &Machine) -> Result<Exit, Error> {
         out: &mut stdout,
         err: &mut stderr,
     };
-    Ok(steps::init(&flags, &Environment::current(), &mut ports))
+    steps::init(&flags, &Environment::current(), &mut ports)
 }

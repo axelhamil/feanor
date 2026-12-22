@@ -6,6 +6,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use super::Machine;
+use crate::os::executable::is_executable;
 use crate::ports::accounts::{Accounts, Owner};
 use crate::ports::files::Files;
 
@@ -20,6 +21,10 @@ impl Files for Machine {
 
     fn is_dir(&self, path: &Path) -> bool {
         path.is_dir()
+    }
+
+    fn is_executable(&self, path: &Path) -> bool {
+        is_executable(path)
     }
 
     fn list(&self, dir: &Path) -> Vec<String> {

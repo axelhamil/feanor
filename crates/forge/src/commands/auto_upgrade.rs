@@ -25,6 +25,7 @@ fn run() -> Result<Exit, Error> {
         clock: &machine,
         accounts: &machine,
         files: &machine,
+        storage: &machine,
     };
     let outcome = auto_upgrade::run(
         &config,
@@ -32,6 +33,7 @@ fn run() -> Result<Exit, Error> {
         &Paths::default(),
         &overrides_from_env(),
         &mut io::stdout().lock(),
+        &mut io::stderr(),
     )?;
     if outcome == Some(Outcome::Failed) {
         return Ok(Exit::Failure);

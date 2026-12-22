@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use forge_doctor::{
     self as doctor, Config, Error, ForkDoctors, ForkReport, HostProbe, Options, System,
 };
-use forge_kit::{Exit, Machine};
+use forge_kit::{Exit, Machine, load_settings};
 use forge_plugins::{DoctorForks, DoctorRun, FORK_TIMEOUT};
 
 use super::finish;
@@ -26,7 +26,7 @@ impl ForkDoctors for PluginDoctors {
             report(ForkReport {
                 name: run.name,
                 lines: run.lines,
-                problem: run.problem,
+                problem: run.problem.map(|problem| problem.to_string()),
             })
         })
     }
@@ -39,7 +39,7 @@ pub fn doctor_command(dirs: &[PathBuf], all: bool, history: bool) -> ExitCode {
 fn run(dirs: &[PathBuf], all: bool, history: bool) -> Result<Exit, Error> {
     let path = env::var_os(doctor::CONFIG_VARIABLE)
         .map_or_else(|| PathBuf::from(doctor::CONFIG_FILE), PathBuf::from);
-    let config = Config::load(&path)?;
+    let config: Config = load_settings(Some(&path))?;
 
     let machine = Machine::new(None);
     let forks = PluginDoctors(DoctorForks {
@@ -58,7 +58,7 @@ fn run(dirs: &[PathBuf], all: bool, history: bool) -> Result<Exit, Error> {
     let mut out = io::stdout().lock();
 
     if history {
-        doctor::history(&config, &system, &mut out).map_err(Error::History)?;
+        doctor::history(&config, &system, &mut out)?;
         return Ok(Exit::Success);
     }
 
@@ -66,7 +66,7 @@ fn run(dirs: &[PathBuf], all: bool, history: bool) -> Result<Exit, Error> {
         all,
         colors: io::stdout().is_terminal(),
     };
-    let totals = doctor::run(&config, &system, options, &mut out).map_err(Error::Report)?;
+    let totals = doctor::run(&config, &system, options, &mut out)?;
     if totals.failures > 0 {
         return Ok(Exit::Failure);
     }

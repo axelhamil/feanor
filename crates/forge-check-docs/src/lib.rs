@@ -4,4 +4,4 @@ mod error;
 mod infra;
 
 pub use app::check::{Outcome, run};
-pub use error::CheckDocsError;
+pub use error::Error;

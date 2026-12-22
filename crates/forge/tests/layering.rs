@@ -17,7 +17,6 @@ const PENDING: &[&str] = &[
     "forge-apps/src/stow.rs",
     "forge-apps/src/upgrade_notify.rs",
     "forge-auto-upgrade/src/app/state_store.rs",
-    "forge-auto-upgrade/src/app/upgrade.rs",
     "forge-check-docs/src/domain/model.rs",
     "forge-check-docs/src/domain/sections.rs",
     "forge-ci/src/badges.rs",
@@ -36,9 +35,7 @@ const PENDING: &[&str] = &[
     "forge-ci/src/reproducibility.rs",
     "forge-ci/src/results.rs",
     "forge-doctor/src/app/lost_files.rs",
-    "forge-doctor/src/settings.rs",
     "forge-dual-boot/src/app/run.rs",
-    "forge-enroll/src/app/tpm2.rs",
     "forge-init/src/app/run.rs",
     "forge-install/src/app/run.rs",
     "forge-kit/src/config.rs",
@@ -60,10 +57,6 @@ const PENDING_DOMAIN: &[&str] = &[
     "forge-check-docs/src/domain/links.rs -> crate::infra",
     "forge-check-docs/src/domain/sections.rs -> std::fs",
     "forge-doctor/src/domain/history.rs -> crate::app",
-    "forge-init/src/domain/answers.rs -> crate::app",
-    "forge-init/src/domain/answers.rs -> forge_kit::interrupt",
-    "forge-install/src/domain/disks.rs -> crate::app",
-    "forge-install/src/domain/disks.rs -> forge_kit::os",
 ];
 
 const PENDING_CI: &[&str] = &[
@@ -133,6 +126,7 @@ const DOMAIN_KIT_VALUES: &[&str] = &[
     "forge_kit::Pattern",
     "forge_kit::PatternInvalid",
     "forge_kit::git::remote",
+    "forge_kit::os::partitions::Partition",
 ];
 
 const NOT_PORTS: &[&str] = &["Coded", "Settings"];

@@ -3,7 +3,7 @@ use std::path::Path;
 
 use crate::domain::model::{Findings, Tree};
 use crate::domain::{index, links, names, sections};
-use crate::error::CheckDocsError;
+use crate::error::Error;
 use crate::infra::tree::read_pending;
 
 pub const PENDING_FILE: &str = "modules/flake/docs/pending.txt";
@@ -42,7 +42,7 @@ impl Outcome {
     }
 }
 
-pub fn run(root: &Path) -> Result<Outcome, CheckDocsError> {
+pub fn run(root: &Path) -> Result<Outcome, Error> {
     let tree = Tree::load(root)?;
     let mut findings = Findings::default();
 

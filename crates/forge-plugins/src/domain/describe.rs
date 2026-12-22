@@ -2,15 +2,15 @@ use std::path::Path;
 
 use forge_contracts::plugin::{Description, DescriptionError};
 
-use crate::error::PluginError;
+use crate::error::Error;
 
-pub(crate) fn parse_description(path: &Path, stdout: &[u8]) -> Result<Description, PluginError> {
+pub(crate) fn parse_description(path: &Path, stdout: &[u8]) -> Result<Description, Error> {
     Description::parse(stdout).map_err(|error| match error {
-        DescriptionError::Invalid(source) => PluginError::InvalidDescription {
+        DescriptionError::Invalid(source) => Error::InvalidDescription {
             path: path.to_path_buf(),
             source,
         },
-        DescriptionError::Contract { found } => PluginError::Contract {
+        DescriptionError::Contract { found } => Error::Contract {
             path: path.to_path_buf(),
             found,
         },
@@ -34,6 +34,6 @@ mod tests {
     fn a_description_without_summary_is_invalid() {
         let error =
             parse_description(Path::new("forge-x"), br#"{"contract":1,"name":"x"}"#).unwrap_err();
-        assert!(matches!(error, PluginError::InvalidDescription { .. }));
+        assert!(matches!(error, Error::InvalidDescription { .. }));
     }
 }

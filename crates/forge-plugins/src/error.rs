@@ -3,13 +3,14 @@ use std::path::PathBuf;
 use std::process::ExitStatus;
 use std::time::Duration;
 
-use forge_contracts::plugin::CONTRACT;
+use forge_contracts::plugin::{CONTRACT, LineError};
 use forge_kit::{Coded, process};
 
 use crate::app::describe::DESCRIBE_FLAG;
+use crate::app::doctor_run::DOCTOR_FLAG;
 
 #[derive(Debug, thiserror::Error)]
-pub enum PluginError {
+pub enum Error {
     #[error(
         "unknown command `{0}`: it is no built-in, and no forge-{0} is in FORGE_COMMANDS_PATH or PATH"
     )]
@@ -45,7 +46,7 @@ pub enum PluginError {
     Contract { path: PathBuf, found: u64 },
 }
 
-impl Coded for PluginError {
+impl Coded for Error {
     fn code(&self) -> &'static str {
         match self {
             Self::Unknown(_) => "PLUGIN_NOT_FOUND",
@@ -59,5 +60,77 @@ impl Coded for PluginError {
             }
             Self::Contract { .. } => "PLUGIN_CONTRACT_REFUSED",
         }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ForkProblem {
+    #[error("`{name} {DOCTOR_FLAG}` did not answer within {}s and was stopped", timeout.as_secs_f32())]
+    TimedOut { name: String, timeout: Duration },
+    #[error("cannot run {name}: {source}")]
+    Spawn {
+        name: String,
+        #[source]
+        source: io::Error,
+    },
+    #[error(
+        "`{name} {DOCTOR_FLAG}` printed more than {} bytes, its output was cut",
+        process::OUTPUT_LIMIT
+    )]
+    TooLong { name: String },
+    #[error("printed an invalid line: {0}")]
+    InvalidLine(#[source] LineError),
+    #[error("`{name} {DOCTOR_FLAG}` failed ({status})")]
+    Failed { name: String, status: ExitStatus },
+    #[error("`{name} {DOCTOR_FLAG}` printed no check")]
+    NoCheck { name: String },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_code_maps_to_its_exit() {
+        let path = || PathBuf::from("/bin/forge-x");
+        let errors = [
+            Error::Unknown("x".to_owned()),
+            Error::InvalidName("-x".to_owned()),
+            Error::DescribeTimedOut {
+                path: path(),
+                timeout: Duration::from_secs(2),
+            },
+            Error::Spawn {
+                path: path(),
+                source: io::ErrorKind::Other.into(),
+            },
+            Error::DescribeTooLong { path: path() },
+            Error::DescribeFailed {
+                path: path(),
+                status: ExitStatus::default(),
+            },
+            Error::InvalidDescription {
+                path: path(),
+                source: serde_json::from_str::<u8>("").unwrap_err(),
+            },
+            Error::Contract {
+                path: path(),
+                found: 2,
+            },
+        ];
+
+        assert_eq!(
+            errors.map(|error| (error.code(), error.exit().code())),
+            [
+                ("PLUGIN_NOT_FOUND", 1),
+                ("PLUGIN_NAME_INVALID", 1),
+                ("PLUGIN_DESCRIBE_UNAVAILABLE", 1),
+                ("PLUGIN_SPAWN_PROVIDER_FAILURE", 1),
+                ("PLUGIN_DESCRIPTION_INVALID", 1),
+                ("PLUGIN_DESCRIBE_UNAVAILABLE", 1),
+                ("PLUGIN_DESCRIPTION_INVALID", 1),
+                ("PLUGIN_CONTRACT_REFUSED", 1),
+            ]
+        );
     }
 }

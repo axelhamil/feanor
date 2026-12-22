@@ -260,6 +260,10 @@ impl Files for FakeMachine {
         self.has_dir(path)
     }
 
+    fn is_executable(&self, path: &Path) -> bool {
+        self.tree.borrow().files.contains_key(path)
+    }
+
     fn list(&self, dir: &Path) -> Vec<String> {
         self.tree
             .borrow()
@@ -351,6 +355,15 @@ impl Storage for FakeMachine {
         if !tree.dirs.remove(path) {
             return Err(io::ErrorKind::NotFound.into());
         }
+        self.record(Change::Removed(path.to_path_buf()));
+        Ok(())
+    }
+
+    fn remove_dir_all(&self, path: &Path) -> io::Result<()> {
+        if !self.has_dir(path) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        self.tree.borrow_mut().forget_under(path);
         self.record(Change::Removed(path.to_path_buf()));
         Ok(())
     }
@@ -501,6 +514,20 @@ mod tests {
         machine.remove_dir(Path::new("/boot/EFI")).unwrap();
         assert!(!machine.has_dir("/boot/EFI"));
         assert!(machine.has_dir("/boot"));
+    }
+
+    #[test]
+    fn a_removed_tree_takes_what_it_holds_and_nothing_beside_it() {
+        let machine = FakeMachine::new()
+            .file("/state/repo.new/HEAD", "")
+            .file("/state/repo.newer", "");
+        let tree = Path::new("/state/repo.new");
+
+        machine.remove_dir_all(tree).unwrap();
+
+        assert_eq!(machine.list(Path::new("/state")), ["repo.newer"]);
+        let gone = machine.remove_dir_all(tree).unwrap_err();
+        assert_eq!(gone.kind(), io::ErrorKind::NotFound);
     }
 
     #[test]

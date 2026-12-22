@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use forge_kit::Coded;
 
 #[derive(Debug, thiserror::Error)]
-pub enum CheckDocsError {
+pub enum Error {
     #[error("cannot open the root {path}: {source}")]
     Root {
         path: PathBuf,
@@ -31,7 +31,7 @@ pub enum CheckDocsError {
     },
 }
 
-impl Coded for CheckDocsError {
+impl Coded for Error {
     fn code(&self) -> &'static str {
         match self {
             Self::Root { .. } => "CHECK_DOCS_ROOT_PROVIDER_FAILURE",
@@ -39,5 +39,44 @@ impl Coded for CheckDocsError {
             Self::Walk { .. } => "CHECK_DOCS_LIST_PROVIDER_FAILURE",
             Self::Pattern { .. } => "CHECK_DOCS_PATTERN_INVALID",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use walkdir::WalkDir;
+
+    use super::*;
+    use crate::domain::model::compile;
+
+    #[test]
+    fn every_code_maps_to_its_exit() {
+        let path = PathBuf::from("/nonexistent");
+        let unlisted = WalkDir::new(&path).into_iter().find_map(Result::err);
+        let errors = [
+            Error::Root {
+                path: path.clone(),
+                source: io::ErrorKind::NotFound.into(),
+            },
+            Error::Read {
+                path: path.clone(),
+                source: io::ErrorKind::NotFound.into(),
+            },
+            Error::Walk {
+                path,
+                source: unlisted.unwrap(),
+            },
+            compile("(").unwrap_err(),
+        ];
+
+        assert_eq!(
+            errors.map(|error| (error.code(), error.exit().code())),
+            [
+                ("CHECK_DOCS_ROOT_PROVIDER_FAILURE", 1),
+                ("CHECK_DOCS_READ_PROVIDER_FAILURE", 1),
+                ("CHECK_DOCS_LIST_PROVIDER_FAILURE", 1),
+                ("CHECK_DOCS_PATTERN_INVALID", 1),
+            ]
+        );
     }
 }

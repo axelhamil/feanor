@@ -47,6 +47,7 @@ impl MergedPullRequest {
 pub(super) struct PolicyRun {
     #[serde(rename = "databaseId")]
     id: u64,
+    number: u64,
     status: String,
     conclusion: String,
 }
@@ -93,11 +94,11 @@ impl GitHub<'_> {
             "--commit",
             head,
             "--limit",
-            "1",
+            LISTED,
             "--json",
-            "conclusion,databaseId,status",
+            "conclusion,databaseId,number,status",
         ])?;
-        Ok(runs.into_iter().next())
+        Ok(runs.into_iter().max_by_key(|run| run.number))
     }
 
     pub(super) fn rerun(&self, run: &PolicyRun) -> Result<(), Error> {

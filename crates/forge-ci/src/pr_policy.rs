@@ -164,7 +164,7 @@ mod tests {
 
     fn run(status: &str, conclusion: &str) -> Answer {
         Answer::ok(&format!(
-            r#"[{{"databaseId":7,"status":"{status}","conclusion":"{conclusion}"}}]"#
+            r#"[{{"databaseId":7,"number":3,"status":"{status}","conclusion":"{conclusion}"}}]"#
         ))
     }
 
@@ -245,6 +245,25 @@ mod tests {
         assert_eq!(machine.ran_starting("gh run list").len(), 1);
         assert!(machine.ran_starting("gh run list")[0].contains("--commit abc"));
         assert_eq!(machine.ran_starting("gh run rerun"), ["gh run rerun 7"]);
+    }
+
+    #[test]
+    fn runs_created_in_the_same_second_rerun_the_last_one() {
+        let machine = open_pull_request()
+            .answer(
+                gh("run list"),
+                Answer::ok(
+                    r#"[{"databaseId":71,"number":29,"status":"completed","conclusion":"cancelled"},
+                        {"databaseId":72,"number":30,"status":"completed","conclusion":"failure"},
+                        {"databaseId":70,"number":28,"status":"completed","conclusion":"cancelled"}]"#,
+                ),
+            )
+            .answer(gh("run rerun"), Answer::ok(""));
+
+        rerun(12, &machine, &mut Vec::new(), &mut Vec::new()).unwrap();
+
+        assert!(!machine.ran_starting("gh run list")[0].contains("--limit 1 "));
+        assert_eq!(machine.ran_starting("gh run rerun"), ["gh run rerun 72"]);
     }
 
     #[test]

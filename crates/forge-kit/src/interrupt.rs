@@ -32,7 +32,7 @@ impl Flag {
         self.raised().map_or(Ok(()), Err)
     }
 
-    #[cfg(any(test, feature = "testing"))]
+    #[cfg(test)]
     #[must_use]
     pub fn raised_by(signal: i32) -> Self {
         let number = usize::try_from(signal).unwrap_or_default();
@@ -41,7 +41,6 @@ impl Flag {
         }
     }
 
-    #[cfg(any(test, feature = "testing"))]
     pub fn raise(&self, signal: i32) {
         let number = usize::try_from(signal).unwrap_or_default();
         self.signal.store(number, Ordering::SeqCst);

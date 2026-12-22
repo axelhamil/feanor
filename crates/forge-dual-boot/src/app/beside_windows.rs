@@ -370,16 +370,12 @@ fn succeed(ports: &Ports, invocation: &Invocation) -> Result<Answer, Stop> {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
-    use std::collections::{HashMap, HashSet, VecDeque};
-    use std::io;
-    use std::path::{Path, PathBuf};
-
+    use std::path::PathBuf;
     use std::time::Duration;
 
     use forge_kit::interrupt::Flag;
-    use forge_kit::os::mount::ReadOnlyMount;
-    use forge_kit::{Answer, Output, Owner};
+    use forge_kit::{Answer, Output};
+    use forge_testkit::FakeMachine;
 
     use super::*;
 
@@ -388,6 +384,7 @@ mod tests {
     const ESP_TYPE: &str = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B";
     const LUKS_TYPE: &str = "ca7d7ccb-63ed-4c53-861c-1742536059cc";
     const BASIC_DATA: &str = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7";
+    const ESP_MOUNT: &str = "/run/esp";
     const BOOT_MANAGER: &str = "/run/esp/EFI/Microsoft/Boot/bootmgfw.efi";
     const LUKS: &str = "/dev/disk/by-partlabel/disk-main-luks";
     const ESP: &str = "/dev/disk/by-partlabel/disk-main-ESP";
@@ -423,246 +420,68 @@ mod tests {
         ]
     }
 
-    struct Windows {
-        answers: RefCell<HashMap<String, VecDeque<Answer>>>,
-        log: RefCell<Vec<String>>,
-        paths: RefCell<HashSet<PathBuf>>,
-        links: RefCell<HashMap<PathBuf, PathBuf>>,
-        sizes: HashMap<PathBuf, u64>,
-        available: u64,
-        interrupt: Flag,
-        raise_on: RefCell<Option<(String, i32)>>,
-    }
-
-    impl Windows {
-        fn new() -> Self {
-            let windows = Self {
-                answers: RefCell::new(HashMap::new()),
-                log: RefCell::new(Vec::new()),
-                paths: RefCell::new(HashSet::new()),
-                links: RefCell::new(HashMap::from([
-                    (
-                        PathBuf::from("/dev/disk/by-id/windows"),
-                        PathBuf::from("/dev/vdb"),
-                    ),
-                    (PathBuf::from(LUKS), PathBuf::from("/dev/vdb4")),
-                    (PathBuf::from(ESP), PathBuf::from("/dev/vdb1")),
-                ])),
-                sizes: HashMap::from([
-                    (PathBuf::from("/nix/store/system/kernel"), 20 * MIB),
-                    (PathBuf::from("/nix/store/system/initrd"), 30 * MIB),
-                ]),
-                available: 400 * MIB,
-                interrupt: Flag::default(),
-                raise_on: RefCell::new(None),
-            };
-            for path in [
-                "/dev/vdb",
-                "/nix/store/system/kernel",
-                "/nix/store/system/initrd",
-                BOOT_MANAGER,
-                LUKS,
-                ESP,
-            ] {
-                windows.paths.borrow_mut().insert(PathBuf::from(path));
-            }
-            windows.answer(LSBLK, Answer::ok(&lsblk(&windows_rows())));
-            let mut created = windows_rows();
-            created.push(row(4, LUKS_TYPE, "disk-main-luks"));
-            windows.then(LSBLK, Answer::ok(&lsblk(&created)));
-            windows.answer(
+    fn windows() -> FakeMachine {
+        let mut created = windows_rows();
+        created.push(row(4, LUKS_TYPE, "disk-main-luks"));
+        FakeMachine::new()
+            .otherwise(Answer::ok(""))
+            .block_device("/dev/vdb")
+            .block_device("/dev/vdb1")
+            .symlink("/dev/disk/by-id/windows", "/dev/vdb")
+            .symlink(LUKS, "/dev/vdb4")
+            .symlink(ESP, "/dev/vdb1")
+            .file("/nix/store/system/kernel", "")
+            .file("/nix/store/system/initrd", "")
+            .sized("/nix/store/system/kernel", 20 * MIB)
+            .sized("/nix/store/system/initrd", 30 * MIB)
+            .mountable("/dev/vdb1", ESP_MOUNT)
+            .file(BOOT_MANAGER, "")
+            .free_space(ESP_MOUNT, 400 * MIB)
+            .answers(
+                LSBLK,
+                [windows_rows(), created].map(|rows| Answer::ok(&lsblk(&rows))),
+            )
+            .answer(
                 "nix-store --query --requisites /nix/store/system",
                 Answer::ok("/nix/store/a\n/nix/store/b\n"),
-            );
-            windows.answer(
+            )
+            .answer(
                 "nix-store --query --size /nix/store/a /nix/store/b",
                 Answer::ok("1048576\n2097152\n"),
-            );
-            windows.answer(
+            )
+            .answer(
                 "sgdisk --first-aligned-in-largest /dev/vdb",
                 Answer::ok("Warning: a note\n1050624\n"),
-            );
-            windows.answer("sgdisk --end-of-largest /dev/vdb", Answer::ok("25163742\n"));
-            windows.answer("blockdev --getss /dev/vdb", Answer::ok("512\n"));
-            windows.answer(
+            )
+            .answer("sgdisk --end-of-largest /dev/vdb", Answer::ok("25163742\n"))
+            .answer("blockdev --getss /dev/vdb", Answer::ok("512\n"))
+            .answer(
                 "sgdisk --print /dev/vdb",
                 Answer::ok(
                     "Disk /dev/vdb: 25165824 sectors, 12.0 GiB\nNumber  Start (sector)    End (sector)  Size       Code  Name\n   1            2048          206847   100.0 MiB   EF00  EFI system partition\n   2          206848          239615   16.0 MiB    0C01  Microsoft reserved partition\n   3          239616         1050623   396.0 MiB   0700  Basic data partition\n",
                 ),
-            );
-            windows
-        }
+            )
+    }
 
-        fn answer(&self, command: &str, answer: Answer) {
-            self.answers
-                .borrow_mut()
-                .insert(command.to_owned(), VecDeque::from([answer]));
-        }
+    fn raising(flag: &Flag, command: &str, signal: i32) -> FakeMachine {
+        let flag = flag.clone();
+        windows().on(command, move |_, _| flag.raise(signal))
+    }
 
-        fn then(&self, command: &str, answer: Answer) {
-            self.answers
-                .borrow_mut()
-                .entry(command.to_owned())
-                .or_default()
-                .push_back(answer);
-        }
+    trait Wrote {
+        fn wrote(&self) -> bool;
+    }
 
-        fn link(&self, link: &str, device: &str) {
-            self.links
-                .borrow_mut()
-                .insert(PathBuf::from(link), PathBuf::from(device));
-        }
-
-        fn raise_on(&self, line: &str, signal: i32) {
-            *self.raise_on.borrow_mut() = Some((line.to_owned(), signal));
-        }
-
-        fn logged(&self, line: String) {
-            if let Some((watched, signal)) = self.raise_on.borrow().as_ref()
-                && *watched == line
-            {
-                self.interrupt.raise(*signal);
-            }
-            self.log.borrow_mut().push(line);
-        }
-
-        fn without(&self, path: &str) {
-            self.paths.borrow_mut().remove(Path::new(path));
-        }
-
-        fn ran(&self) -> Vec<String> {
-            self.log.borrow().clone()
-        }
-
+    impl Wrote for FakeMachine {
         fn wrote(&self) -> bool {
-            self.ran().iter().any(|line| {
-                line.starts_with("sgdisk --new")
-                    || line.starts_with("sgdisk --change-name")
-                    || line.starts_with("wipefs")
-                    || line.starts_with("/nix/store/disko")
-            })
-        }
-    }
-
-    impl Commands for Windows {
-        fn run(&self, invocation: &Invocation) -> Answer {
-            let line = invocation.command_line();
-            if invocation.program == "/nix/store/disko" {
-                assert_eq!(invocation.output, Output::Attached);
-            }
-            if invocation.program == "udevadm" {
-                assert_eq!(invocation.timeout, Some(Duration::from_secs(150)));
-            }
-            self.logged(line.clone());
-            let mut answers = self.answers.borrow_mut();
-            let Some(queue) = answers.get_mut(&line) else {
-                return Answer::ok("");
-            };
-            if queue.len() > 1 {
-                return queue.pop_front().unwrap_or_default();
-            }
-            queue.front().cloned().unwrap_or_default()
-        }
-    }
-
-    impl Files for Windows {
-        fn read(&self, _: &Path) -> io::Result<Vec<u8>> {
-            Err(io::ErrorKind::NotFound.into())
-        }
-
-        fn read_link(&self, _: &Path) -> Option<PathBuf> {
-            None
-        }
-
-        fn is_dir(&self, _: &Path) -> bool {
-            false
-        }
-
-        fn list(&self, _: &Path) -> Vec<String> {
-            Vec::new()
-        }
-
-        fn canonicalize(&self, path: &Path) -> PathBuf {
-            self.links
-                .borrow()
-                .get(path)
-                .cloned()
-                .unwrap_or_else(|| path.to_path_buf())
-        }
-
-        fn owner(&self, _: &Path) -> Option<Owner> {
-            None
-        }
-    }
-
-    impl Storage for Windows {
-        fn is_block_device(&self, path: &Path) -> bool {
-            path == Path::new("/dev/vdb") || path == Path::new("/dev/vdb1")
-        }
-
-        fn exists(&self, path: &Path) -> bool {
-            self.paths.borrow().contains(path)
-        }
-
-        fn link(&self, _: &Path, _: &Path) -> io::Result<()> {
-            Ok(())
-        }
-
-        fn create_new_dir(&self, path: &Path, mode: u32) -> io::Result<()> {
-            self.install_dir(path, mode)
-        }
-
-        fn install_dir(&self, _: &Path, _: u32) -> io::Result<()> {
-            Ok(())
-        }
-
-        fn install_file(&self, _: &Path, _: &[u8], _: u32) -> io::Result<()> {
-            Ok(())
-        }
-
-        fn create_dirs(&self, _: &Path) -> io::Result<()> {
-            Ok(())
-        }
-
-        fn write(&self, _: &Path, _: &[u8]) -> io::Result<()> {
-            Ok(())
-        }
-
-        fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {
-            Ok(())
-        }
-
-        fn remove(&self, _: &Path) {}
-
-        fn remove_dir(&self, _: &Path) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    impl Mounts for Windows {
-        fn mount_read_only(&self, device: &str, options: &str) -> io::Result<ReadOnlyMount<'_>> {
-            self.logged(format!("mount -o {options} {device}"));
-            Ok(ReadOnlyMount::new(PathBuf::from("/run/esp"), |_| {
-                self.log.borrow_mut().push("umount /run/esp".to_owned());
-            }))
-        }
-    }
-
-    impl Sizes for Windows {
-        fn available(&self, path: &Path) -> io::Result<u64> {
-            assert_eq!(path, Path::new("/run/esp"));
-            Ok(self.available)
-        }
-
-        fn file_size(&self, path: &Path) -> io::Result<u64> {
-            self.sizes
-                .get(path)
-                .copied()
-                .ok_or_else(|| io::ErrorKind::NotFound.into())
-        }
-
-        fn tree_size(&self, path: &Path) -> u64 {
-            self.sizes.get(path).copied().unwrap_or_default()
+            [
+                "sgdisk --new",
+                "sgdisk --change-name",
+                "wipefs",
+                "/nix/store/disko",
+            ]
+            .iter()
+            .any(|command| !self.ran_starting(command).is_empty())
         }
     }
 
@@ -674,7 +493,11 @@ mod tests {
         }
     }
 
-    fn installed(windows: &Windows, disk: &str) -> (u8, String) {
+    fn installed(windows: &FakeMachine, disk: &str) -> (u8, String) {
+        installed_until(windows, disk, &Flag::default())
+    }
+
+    fn installed_until(windows: &FakeMachine, disk: &str, interrupt: &Flag) -> (u8, String) {
         let mut out = Vec::new();
         let mut ports = Ports {
             commands: windows,
@@ -682,14 +505,22 @@ mod tests {
             storage: windows,
             mounts: windows,
             sizes: windows,
-            interrupt: &windows.interrupt,
+            interrupt,
             out: &mut out,
         };
         let code = install(&settings(), disk, "/nix/store/system", &mut ports);
+        for invocation in windows.calls.borrow().iter() {
+            if invocation.program == "/nix/store/disko" {
+                assert_eq!(invocation.output, Output::Attached);
+            }
+            if invocation.program == "udevadm" {
+                assert_eq!(invocation.timeout, Some(Duration::from_secs(150)));
+            }
+        }
         (code, String::from_utf8(out).unwrap())
     }
 
-    fn refused(windows: &Windows) -> String {
+    fn refused(windows: &FakeMachine) -> String {
         let (code, out) = installed(windows, "/dev/vdb");
         assert_eq!(code, 1, "{out}");
         assert!(!windows.wrote(), "{:?}", windows.ran());
@@ -711,8 +542,7 @@ mod tests {
 
     #[test]
     fn a_partition_given_as_the_disk_is_refused() {
-        let windows = Windows::new();
-        windows.answer(
+        let windows = windows().answer(
             "lsblk -J -l -p -o NAME,TYPE,PKNAME,PARTN,PARTTYPE,PARTLABEL /dev/vdb1",
             Answer::ok(&format!(
                 r#"{{"blockdevices": [{}]}}"#,
@@ -733,8 +563,7 @@ mod tests {
 
     #[test]
     fn a_label_that_points_to_another_disk_stops_before_the_wipe() {
-        let windows = Windows::new();
-        windows.link(ESP, "/dev/vdc1");
+        let windows = windows().symlink(ESP, "/dev/vdc1");
 
         let (code, out) = installed(&windows, "/dev/vdb");
 
@@ -753,10 +582,10 @@ mod tests {
 
     #[test]
     fn an_interrupt_during_the_esp_inspection_unmounts_it_and_exits_130() {
-        let windows = Windows::new();
-        windows.raise_on("mount -o ro /dev/vdb1", SIGINT);
+        let flag = Flag::default();
+        let windows = raising(&flag, "mount -o ro /dev/vdb1", SIGINT);
 
-        let (code, _) = installed(&windows, "/dev/vdb");
+        let (code, _) = installed_until(&windows, "/dev/vdb", &flag);
 
         assert_eq!(code, 130);
         assert_eq!(
@@ -767,10 +596,10 @@ mod tests {
 
     #[test]
     fn a_stop_request_before_the_wipe_exits_143_without_wiping() {
-        let windows = Windows::new();
-        windows.raise_on("partprobe /dev/vdb", SIGTERM);
+        let flag = Flag::default();
+        let windows = raising(&flag, "partprobe /dev/vdb", SIGTERM);
 
-        let (code, _) = installed(&windows, "/dev/vdb");
+        let (code, _) = installed_until(&windows, "/dev/vdb", &flag);
 
         assert_eq!(code, 143);
         assert_eq!(
@@ -781,12 +610,12 @@ mod tests {
 
     #[test]
     fn a_disk_that_is_not_a_block_device_or_a_system_that_is_not_nixos_is_refused() {
-        let windows = Windows::new();
+        let windows = windows();
         let (code, out) = installed(&windows, "/dev/vdz");
         assert_eq!(code, 1);
         assert_eq!(out, "\nforge dual-boot: /dev/vdz is not a block device.\n");
 
-        windows.without("/nix/store/system/initrd");
+        let windows = windows.without("/nix/store/system/initrd");
         assert_eq!(
             refused(&windows),
             "\nforge dual-boot: /nix/store/system is not a NixOS system.\n"
@@ -795,8 +624,7 @@ mod tests {
 
     #[test]
     fn a_disk_without_an_esp_is_refused() {
-        let windows = Windows::new();
-        windows.answer(LSBLK, Answer::ok(&lsblk(&[row(1, BASIC_DATA, "data")])));
+        let windows = windows().answer(LSBLK, Answer::ok(&lsblk(&[row(1, BASIC_DATA, "data")])));
 
         assert_eq!(
             refused(&windows),
@@ -806,10 +634,9 @@ mod tests {
 
     #[test]
     fn a_disk_with_two_esps_is_refused() {
-        let windows = Windows::new();
         let mut rows = windows_rows();
         rows.push(row(4, &ESP_TYPE.to_lowercase(), "second"));
-        windows.answer(LSBLK, Answer::ok(&lsblk(&rows)));
+        let windows = windows().answer(LSBLK, Answer::ok(&lsblk(&rows)));
 
         assert_eq!(
             refused(&windows),
@@ -819,8 +646,7 @@ mod tests {
 
     #[test]
     fn an_esp_without_the_windows_boot_manager_is_refused_and_unmounted() {
-        let windows = Windows::new();
-        windows.without(BOOT_MANAGER);
+        let windows = windows().without(BOOT_MANAGER);
 
         assert_eq!(
             refused(&windows),
@@ -834,10 +660,7 @@ mod tests {
 
     #[test]
     fn an_esp_too_small_for_three_generations_is_refused() {
-        let windows = Windows {
-            available: 100 * MIB,
-            ..Windows::new()
-        };
+        let windows = windows().free_space(ESP_MOUNT, 100 * MIB);
 
         assert_eq!(
             refused(&windows),
@@ -849,8 +672,7 @@ Otherwise install NixOS on its own disk, which gets its own ESP.\n"
 
     #[test]
     fn a_disk_with_too_little_free_space_is_refused() {
-        let windows = Windows::new();
-        windows.answer("sgdisk --end-of-largest /dev/vdb", Answer::ok("1060000\n"));
+        let windows = windows().answer("sgdisk --end-of-largest /dev/vdb", Answer::ok("1060000\n"));
 
         assert_eq!(
             refused(&windows),
@@ -861,17 +683,13 @@ Shrink the Windows partition in Windows Disk Management (Shrink Volume), then ru
 
     #[test]
     fn reuses_the_partition_of_a_previous_install() {
-        let mut windows = Windows {
-            available: 150 * MIB,
-            ..Windows::new()
-        };
-        windows
-            .sizes
-            .insert(PathBuf::from("/run/esp/EFI/nixos"), 40 * MIB);
         let mut rows = windows_rows();
         rows[0] = row(1, ESP_TYPE, "disk-main-ESP");
         rows.push(row(4, LUKS_TYPE, "disk-main-luks"));
-        windows.answer(LSBLK, Answer::ok(&lsblk(&rows)));
+        let windows = windows()
+            .free_space(ESP_MOUNT, 150 * MIB)
+            .sized("/run/esp/EFI/nixos", 40 * MIB)
+            .answer(LSBLK, Answer::ok(&lsblk(&rows)));
 
         let (code, out) = installed(&windows, "/dev/vdb");
 
@@ -897,7 +715,7 @@ Shrink the Windows partition in Windows Disk Management (Shrink Volume), then ru
 
     #[test]
     fn creates_a_partition_in_the_largest_free_block_and_names_the_esp() {
-        let windows = Windows::new();
+        let windows = windows();
 
         let (code, out) = installed(&windows, "/dev/disk/by-id/windows");
 
@@ -917,8 +735,7 @@ Shrink the Windows partition in Windows Disk Management (Shrink Volume), then ru
 
     #[test]
     fn labels_the_kernel_does_not_show_yet_stop_before_the_wipe() {
-        let windows = Windows::new();
-        windows.without(LUKS);
+        let windows = windows().without(LUKS);
 
         let (code, out) = installed(&windows, "/dev/vdb");
 
@@ -929,8 +746,7 @@ Shrink the Windows partition in Windows Disk Management (Shrink Volume), then ru
 
     #[test]
     fn the_exit_code_of_the_format_mount_is_returned() {
-        let windows = Windows::new();
-        windows.answer("/nix/store/disko", Answer::exited(3));
+        let windows = windows().answer("/nix/store/disko", Answer::exited(3));
 
         let (code, _) = installed(&windows, "/dev/vdb");
 

@@ -1,9 +1,9 @@
 #![allow(clippy::disallowed_methods)]
 
-mod common;
+use forge_testkit::sandbox::surface;
 
 fn forge(args: &[&str], envs: &[(&str, &str)]) -> String {
-    common::surface(env!("CARGO_BIN_EXE_forge"), args, envs)
+    surface(env!("CARGO_BIN_EXE_forge"), args, envs)
 }
 
 #[test]

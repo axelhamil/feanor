@@ -6,17 +6,15 @@
     clippy::disallowed_methods
 )]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
-
 use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
 use forge_ci::excerpt::excerpt;
+use forge_testkit::FakeBin;
+use forge_testkit::sandbox::sandboxed;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -196,10 +194,9 @@ struct Fake<'a> {
 impl Build {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let bin = dir.path().join("bin");
-        fs::create_dir(&bin).unwrap();
-        common::write_executable(&bin.join("nix"), FAKE_NIX);
-        symlink(common::find_program("cat"), bin.join("cat")).unwrap();
+        FakeBin::under(dir.path())
+            .script("nix", FAKE_NIX)
+            .real("cat");
         Self { dir }
     }
 
@@ -214,7 +211,7 @@ impl Build {
     fn run(&self, args: &[&str], fake: &Fake) -> Built {
         let calls = self.path("nix-calls");
         let _ = fs::remove_file(&calls);
-        let mut command = common::sandboxed(
+        let mut command = sandboxed(
             Path::new(env!("CARGO_BIN_EXE_forge-ci")),
             self.dir.path(),
             &self.path("bin"),

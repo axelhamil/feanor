@@ -528,11 +528,11 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
 
 #[cfg(test)]
 mod tests {
-    use forge_kit::Typed;
     use forge_kit::interrupt::Flag;
+    use forge_testkit::Typed;
 
     use super::*;
-    use crate::app::fake::{Machine, environment, run_init};
+    use crate::app::fake::{environment, fork, run_init};
 
     #[test]
     fn lists_split_on_commas_and_spaces_and_keep_the_first_of_each_name() {
@@ -571,7 +571,7 @@ mod tests {
 
     #[test]
     fn an_empty_required_answer_and_a_wrong_one_are_asked_again() {
-        let machine = Machine::fork();
+        let machine = fork();
         let mut terminal = Typed::new(&[
             "", "box", "", "", "bob", "Bob", "", "", "", "", "", "", "", "", "",
         ]);
@@ -619,7 +619,7 @@ mod tests {
 
     #[test]
     fn the_end_of_input_at_a_yes_no_question_keeps_nothing() {
-        let machine = Machine::fork();
+        let machine = fork();
         let mut terminal = Typed::new(&["box", "", "", "bob", "Bob", "", "", "", "", "", "", ""]);
 
         let outcome = run_init(
@@ -647,7 +647,7 @@ mod tests {
 
     #[test]
     fn an_interrupt_at_a_prompt_exits_130_before_any_key_or_file() {
-        let machine = Machine::fork();
+        let machine = fork();
         let mut terminal = Typed::new(&["box"]).then_fail(io::ErrorKind::Interrupted);
 
         let outcome = run_init(
@@ -668,7 +668,7 @@ mod tests {
 
     #[test]
     fn a_given_value_that_fails_its_check_names_its_option() {
-        let machine = Machine::fork();
+        let machine = fork();
         let mut terminal = Typed::new(&[]);
 
         let outcome = run_init(

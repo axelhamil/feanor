@@ -305,7 +305,7 @@ fn clean_up(
 mod tests {
     use std::cell::RefCell;
 
-    use forge_kit::Owner;
+    use forge_testkit::{Expect, FakeMachine};
 
     use super::*;
 
@@ -322,108 +322,52 @@ mod tests {
         "tokens": {"0": {"type": "systemd-tpm2", "keyslots": ["1"]}}}"#;
 
     struct Shell {
-        headers: RefCell<Vec<&'static str>>,
-        answers: Vec<(String, Answer)>,
-        raise_on: Option<(String, Flag)>,
+        machine: FakeMachine,
         runs: RefCell<Vec<String>>,
     }
 
     impl Shell {
-        fn with_header(header: &'static str) -> Self {
-            Self {
-                headers: RefCell::new(vec![header]),
-                answers: vec![(
+        fn with_header(header: &str) -> Self {
+            Self::with_headers(&[header])
+        }
+
+        fn with_headers(headers: &[&str]) -> Self {
+            let machine = FakeMachine::new()
+                .otherwise(Answer::exited(0))
+                .answers(
+                    Expect::starts_with("cryptsetup luksDump"),
+                    headers.iter().map(|header| Answer::ok(header)),
+                )
+                .answer(
                     format!("keyctl search @u user {DESCRIPTION}"),
                     Answer::ok(&format!("{KEY_ID}\n")),
-                )],
-                raise_on: None,
+                );
+            Self {
+                machine,
                 runs: RefCell::default(),
             }
         }
 
-        fn then_header(self, header: &'static str) -> Self {
-            self.headers.borrow_mut().push(header);
-            self
-        }
-
         fn answer(mut self, command: &str, answer: Answer) -> Self {
-            self.answers.insert(0, (command.to_owned(), answer));
+            self.machine = self.machine.answer(Expect::starts_with(command), answer);
             self
         }
 
         fn raise_during(mut self, command: &str, flag: &Flag) -> Self {
-            self.raise_on = Some((command.to_owned(), flag.clone()));
+            let flag = flag.clone();
+            self.machine = self.machine.on(Expect::starts_with(command), move |_, _| {
+                flag.raise(SIGTERM);
+            });
             self
         }
 
         fn ran(&self, command: &str) -> bool {
-            self.runs
-                .borrow()
-                .iter()
-                .any(|run| run.starts_with(command))
+            !self.machine.ran_starting(command).is_empty()
         }
     }
 
-    impl Commands for Shell {
-        fn run(&self, invocation: &Invocation) -> Answer {
-            let line = invocation.command_line();
-            self.runs.borrow_mut().push(line.clone());
-
-            if let Some((command, flag)) = &self.raise_on
-                && line.starts_with(command.as_str())
-            {
-                flag.raise(SIGTERM);
-            }
-            if line.starts_with("cryptsetup luksDump") {
-                let mut headers = self.headers.borrow_mut();
-                let header = if headers.len() > 1 {
-                    headers.remove(0)
-                } else {
-                    headers[0]
-                };
-                return Answer::ok(header);
-            }
-            self.answers
-                .iter()
-                .find(|(command, _)| line.starts_with(command.as_str()))
-                .map_or_else(|| Answer::exited(0), |(_, answer)| answer.clone())
-        }
-    }
-
-    struct Efivars {
-        secure_boot: u8,
-    }
-
-    impl Files for Efivars {
-        fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-            let name = path.file_name().unwrap().to_string_lossy();
-            let value = if name.starts_with("SecureBoot-") {
-                self.secure_boot
-            } else {
-                0
-            };
-            Ok(vec![7, 0, 0, 0, value])
-        }
-
-        fn read_link(&self, _: &Path) -> Option<PathBuf> {
-            None
-        }
-
-        fn is_dir(&self, path: &Path) -> bool {
-            path == Path::new("/sys/firmware/efi")
-        }
-
-        fn list(&self, _: &Path) -> Vec<String> {
-            Vec::new()
-        }
-
-        fn canonicalize(&self, path: &Path) -> PathBuf {
-            path.to_path_buf()
-        }
-
-        fn owner(&self, _: &Path) -> Option<Owner> {
-            None
-        }
+    fn efivars(secure_boot: u8) -> FakeMachine {
+        FakeMachine::new().efi_variable("SecureBoot", secure_boot)
     }
 
     struct Tpm {
@@ -468,7 +412,7 @@ mod tests {
         out: String,
     }
 
-    fn enroll_with(shell: &Shell, efivars: &Efivars, tpm: &Tpm, interrupt: &Flag) -> Run {
+    fn enroll_with(shell: &Shell, efivars: &FakeMachine, tpm: &Tpm, interrupt: &Flag) -> Run {
         let settings = Settings {
             device: DEVICE,
             volume_key_description: DESCRIPTION,
@@ -476,13 +420,14 @@ mod tests {
             runtime_dir: Path::new(RUNTIME_DIR),
         };
         let ports = Ports {
-            commands: shell,
+            commands: &shell.machine,
             files: efivars,
             host: tpm,
             interrupt,
         };
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let code = run(&settings, &ports, &mut out, &mut err);
+        shell.runs.replace(shell.machine.ran());
         Run {
             code,
             out: String::from_utf8(out).unwrap(),
@@ -490,12 +435,7 @@ mod tests {
     }
 
     fn enroll(shell: &Shell) -> Run {
-        enroll_with(
-            shell,
-            &Efivars { secure_boot: 1 },
-            &Tpm::present(),
-            &Flag::default(),
-        )
+        enroll_with(shell, &efivars(1), &Tpm::present(), &Flag::default())
     }
 
     fn wipe() -> String {
@@ -530,8 +470,7 @@ mod tests {
 
     #[test]
     fn a_leftover_slot_31_is_wiped_at_the_next_start_before_anything_else() {
-        let shell = Shell::with_header(LEFTOVER_SLOT_31)
-            .then_header(PASSPHRASE_ONLY)
+        let shell = Shell::with_headers(&[LEFTOVER_SLOT_31, PASSPHRASE_ONLY])
             .answer("keyctl search", Answer::exited(1));
 
         let run = enroll(&shell);
@@ -615,7 +554,7 @@ mod tests {
             ..Tpm::present()
         };
 
-        let run = enroll_with(&shell, &Efivars { secure_boot: 1 }, &tpm, &Flag::default());
+        let run = enroll_with(&shell, &efivars(1), &tpm, &Flag::default());
 
         assert_eq!(run.code, 0);
         assert_eq!(
@@ -632,12 +571,7 @@ mod tests {
     fn enrollment_waits_for_secure_boot_to_be_enforced() {
         let shell = Shell::with_header(PASSPHRASE_ONLY);
 
-        let run = enroll_with(
-            &shell,
-            &Efivars { secure_boot: 0 },
-            &Tpm::present(),
-            &Flag::default(),
-        );
+        let run = enroll_with(&shell, &efivars(0), &Tpm::present(), &Flag::default());
 
         assert_eq!(run.code, 0);
         assert_eq!(
@@ -654,7 +588,7 @@ mod tests {
         let shell = Shell::with_header(PASSPHRASE_ONLY);
         let tpm = Tpm::present();
 
-        let run = enroll_with(&shell, &Efivars { secure_boot: 1 }, &tpm, &Flag::default());
+        let run = enroll_with(&shell, &efivars(1), &tpm, &Flag::default());
 
         assert_eq!(run.code, 0);
         assert_eq!(
@@ -713,7 +647,7 @@ mod tests {
             Shell::with_header(PASSPHRASE_ONLY).raise_during("cryptsetup luksAddKey", &flag);
         let tpm = Tpm::present();
 
-        let run = enroll_with(&shell, &Efivars { secure_boot: 1 }, &tpm, &flag);
+        let run = enroll_with(&shell, &efivars(1), &tpm, &flag);
 
         assert_eq!(run.code, 143);
         assert!(!shell.ran("systemd-cryptenroll --unlock-key-file"));
@@ -731,7 +665,7 @@ mod tests {
             ..Tpm::present()
         };
 
-        let run = enroll_with(&shell, &Efivars { secure_boot: 1 }, &tpm, &Flag::default());
+        let run = enroll_with(&shell, &efivars(1), &tpm, &Flag::default());
 
         assert_eq!(run.code, 1);
         assert!(

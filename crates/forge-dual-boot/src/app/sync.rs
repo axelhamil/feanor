@@ -245,12 +245,13 @@ fn order_entries(
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
-    use std::collections::{HashMap, HashSet, VecDeque};
+    use std::collections::HashMap;
     use std::io;
     use std::path::PathBuf;
 
+    use forge_kit::Answer;
     use forge_kit::os::mount::ReadOnlyMount;
-    use forge_kit::{Answer, Invocation, Owner};
+    use forge_testkit::FakeMachine;
 
     use super::*;
 
@@ -292,208 +293,20 @@ mod tests {
         format!("BootCurrent: 0001\nTimeout: 0 seconds\nBootOrder: {order}\n{listed}\n")
     }
 
-    struct Machine {
-        answers: RefCell<HashMap<String, VecDeque<Answer>>>,
-        log: RefCell<Vec<String>>,
-    }
-
-    impl Machine {
-        fn new(esps: &[&str]) -> Self {
-            let machine = Self {
-                answers: RefCell::new(HashMap::new()),
-                log: RefCell::new(Vec::new()),
-            };
-            machine.answer(
+    fn machine(esps: &[&str]) -> FakeMachine {
+        FakeMachine::new()
+            .otherwise(Answer::ok(""))
+            .answer(
                 FINDMNT,
                 Answer::ok("/dev/disk/by-partlabel/disk-main-ESP\n"),
-            );
-            machine.answer(LSBLK, Answer::ok(&lsblk(esps)));
-            machine
-        }
-
-        fn answer(&self, command: &str, answer: Answer) {
-            self.answers
-                .borrow_mut()
-                .entry(command.to_owned())
-                .or_default()
-                .push_back(answer);
-        }
-
-        fn replace(&self, command: &str, answer: Answer) {
-            self.answers
-                .borrow_mut()
-                .insert(command.to_owned(), VecDeque::from([answer]));
-        }
-
-        fn ran(&self) -> Vec<String> {
-            self.log.borrow().clone()
-        }
-
-        fn ran_starting(&self, prefix: &str) -> Vec<String> {
-            self.ran()
-                .into_iter()
-                .filter(|line| line.starts_with(prefix))
-                .collect()
-        }
+            )
+            .answer(LSBLK, Answer::ok(&lsblk(esps)))
     }
 
-    impl Commands for Machine {
-        fn run(&self, invocation: &Invocation) -> Answer {
-            let line = invocation.command_line();
-            self.log.borrow_mut().push(line.clone());
-            let mut answers = self.answers.borrow_mut();
-            let Some(queue) = answers.get_mut(&line) else {
-                return Answer::ok("");
-            };
-            if queue.len() > 1 {
-                return queue.pop_front().unwrap();
-            }
-            queue.front().cloned().unwrap()
-        }
-    }
-
-    #[derive(Default)]
-    struct Disk {
-        files: RefCell<HashMap<PathBuf, Vec<u8>>>,
-        dirs: RefCell<HashSet<PathBuf>>,
-        efivars: bool,
-        writes_fail: bool,
-    }
-
-    impl Disk {
-        fn new() -> Self {
-            let disk = Self::default();
-            disk.dir("/boot/EFI/systemd");
-            disk
-        }
-
-        fn dir(&self, path: &str) {
-            let mut dirs = self.dirs.borrow_mut();
-            for ancestor in Path::new(path).ancestors() {
-                dirs.insert(ancestor.to_path_buf());
-            }
-        }
-
-        fn file(&self, path: &str, bytes: &[u8]) {
-            let path = PathBuf::from(path);
-            if let Some(parent) = path.parent() {
-                self.dir(&parent.display().to_string());
-            }
-            self.files.borrow_mut().insert(path, bytes.to_vec());
-        }
-
-        fn content(&self, path: &str) -> Option<Vec<u8>> {
-            self.files.borrow().get(Path::new(path)).cloned()
-        }
-
-        fn has_dir(&self, path: &str) -> bool {
-            self.dirs.borrow().contains(Path::new(path))
-        }
-    }
-
-    impl Files for Disk {
-        fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-            self.files
-                .borrow()
-                .get(path)
-                .cloned()
-                .ok_or_else(|| io::ErrorKind::NotFound.into())
-        }
-
-        fn read_link(&self, _: &Path) -> Option<PathBuf> {
-            None
-        }
-
-        fn is_dir(&self, path: &Path) -> bool {
-            if path == Path::new(EFI) {
-                return self.efivars;
-            }
-            self.dirs.borrow().contains(path)
-        }
-
-        fn list(&self, _: &Path) -> Vec<String> {
-            Vec::new()
-        }
-
-        fn canonicalize(&self, path: &Path) -> PathBuf {
-            if path == Path::new("/dev/disk/by-partlabel/disk-main-ESP") {
-                return PathBuf::from("/dev/vda1");
-            }
-            path.to_path_buf()
-        }
-
-        fn owner(&self, _: &Path) -> Option<Owner> {
-            None
-        }
-    }
-
-    impl Storage for Disk {
-        fn is_block_device(&self, _: &Path) -> bool {
-            false
-        }
-
-        fn exists(&self, path: &Path) -> bool {
-            self.files.borrow().contains_key(path) || self.dirs.borrow().contains(path)
-        }
-
-        fn link(&self, _: &Path, _: &Path) -> io::Result<()> {
-            Ok(())
-        }
-
-        fn create_new_dir(&self, path: &Path, mode: u32) -> io::Result<()> {
-            self.install_dir(path, mode)
-        }
-
-        fn install_dir(&self, _: &Path, _: u32) -> io::Result<()> {
-            Ok(())
-        }
-
-        fn install_file(&self, _: &Path, _: &[u8], _: u32) -> io::Result<()> {
-            Ok(())
-        }
-
-        fn create_dirs(&self, path: &Path) -> io::Result<()> {
-            self.dir(&path.display().to_string());
-            Ok(())
-        }
-
-        fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-            if self.writes_fail {
-                return Err(io::ErrorKind::StorageFull.into());
-            }
-            self.files
-                .borrow_mut()
-                .insert(path.to_path_buf(), bytes.to_vec());
-            Ok(())
-        }
-
-        fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-            let bytes = self
-                .files
-                .borrow_mut()
-                .remove(from)
-                .ok_or(io::ErrorKind::NotFound)?;
-            self.files.borrow_mut().insert(to.to_path_buf(), bytes);
-            Ok(())
-        }
-
-        fn remove(&self, path: &Path) {
-            self.files.borrow_mut().remove(path);
-        }
-
-        fn remove_dir(&self, path: &Path) -> io::Result<()> {
-            let busy = self
-                .files
-                .borrow()
-                .keys()
-                .chain(self.dirs.borrow().iter())
-                .any(|child| child != path && child.starts_with(path));
-            if busy || path == Path::new("/boot") {
-                return Err(io::ErrorKind::DirectoryNotEmpty.into());
-            }
-            self.dirs.borrow_mut().remove(path);
-            Ok(())
-        }
+    fn disk() -> FakeMachine {
+        FakeMachine::new()
+            .dir("/boot/EFI/systemd")
+            .symlink("/dev/disk/by-partlabel/disk-main-ESP", "/dev/vda1")
     }
 
     #[derive(Default)]
@@ -535,7 +348,7 @@ mod tests {
         }
     }
 
-    fn synced(machine: &Machine, disk: &Disk, esps: &Esps) -> String {
+    fn synced(machine: &FakeMachine, disk: &FakeMachine, esps: &Esps) -> String {
         let mut out = Vec::new();
         let mut ports = Ports {
             commands: machine,
@@ -550,9 +363,8 @@ mod tests {
 
     #[test]
     fn sync_does_nothing_without_a_mounted_esp() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        machine.replace(FINDMNT, Answer::exited(1));
-        let disk = Disk::new();
+        let machine = machine(&["/dev/vdb1"]).answer(FINDMNT, Answer::exited(1));
+        let disk = disk();
         let esps = Esps::default().holding("/dev/vdb1", "/mnt/vdb1");
 
         let out = synced(&machine, &disk, &esps);
@@ -567,9 +379,8 @@ mod tests {
 
     #[test]
     fn sync_copies_the_boot_manager_of_another_disk_and_marks_it() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        let disk = Disk::new();
-        disk.file("/mnt/vdb1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows");
+        let machine = machine(&["/dev/vdb1"]);
+        let disk = disk().file("/mnt/vdb1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows");
         let esps = Esps::default().holding("/dev/vdb1", "/mnt/vdb1");
 
         let out = synced(&machine, &disk, &esps);
@@ -587,11 +398,11 @@ mod tests {
 
     #[test]
     fn an_identical_copy_is_left_as_it_is() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        let disk = Disk::new();
-        disk.file("/mnt/vdb1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows");
-        disk.file(COPY, b"windows");
-        disk.file(MARK, b"");
+        let machine = machine(&["/dev/vdb1"]);
+        let disk = disk()
+            .file("/mnt/vdb1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows")
+            .file(COPY, b"windows")
+            .file(MARK, b"");
 
         let out = synced(
             &machine,
@@ -604,9 +415,8 @@ mod tests {
 
     #[test]
     fn sync_skips_an_esp_that_fails_to_mount() {
-        let machine = Machine::new(&["/dev/vdb1", "/dev/vdc1"]);
-        let disk = Disk::new();
-        disk.file("/mnt/vdc1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows");
+        let machine = machine(&["/dev/vdb1", "/dev/vdc1"]);
+        let disk = disk().file("/mnt/vdc1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows");
         let esps = Esps::default().holding("/dev/vdc1", "/mnt/vdc1");
 
         let out = synced(&machine, &disk, &esps);
@@ -624,9 +434,8 @@ mod tests {
 
     #[test]
     fn an_esp_without_windows_is_released_and_the_next_one_is_tried() {
-        let machine = Machine::new(&["/dev/vdb1", "/dev/vdc1"]);
-        let disk = Disk::new();
-        disk.file("/mnt/vdc1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows");
+        let machine = machine(&["/dev/vdb1", "/dev/vdc1"]);
+        let disk = disk().file("/mnt/vdc1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows");
         let esps = Esps::default()
             .holding("/dev/vdb1", "/mnt/vdb1")
             .holding("/dev/vdc1", "/mnt/vdc1");
@@ -646,12 +455,10 @@ mod tests {
 
     #[test]
     fn the_read_only_mount_is_released_when_the_copy_fails() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        let disk = Disk {
-            writes_fail: true,
-            ..Disk::new()
-        };
-        disk.file("/mnt/vdb1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows");
+        let machine = machine(&["/dev/vdb1"]);
+        let disk = disk()
+            .full()
+            .file("/mnt/vdb1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows");
         let esps = Esps::default().holding("/dev/vdb1", "/mnt/vdb1");
 
         let out = synced(&machine, &disk, &esps);
@@ -666,10 +473,8 @@ mod tests {
 
     #[test]
     fn sync_removes_its_copy_when_windows_left() {
-        let machine = Machine::new(&[]);
-        let disk = Disk::new();
-        disk.file(COPY, b"windows");
-        disk.file(MARK, b"");
+        let machine = machine(&[]);
+        let disk = disk().file(COPY, b"windows").file(MARK, b"");
 
         let out = synced(&machine, &disk, &Esps::default());
 
@@ -684,10 +489,8 @@ mod tests {
 
     #[test]
     fn an_esp_that_fails_to_mount_keeps_the_copy() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        let disk = Disk::new();
-        disk.file(COPY, b"windows");
-        disk.file(MARK, b"");
+        let machine = machine(&["/dev/vdb1"]);
+        let disk = disk().file(COPY, b"windows").file(MARK, b"");
 
         let out = synced(&machine, &disk, &Esps::default());
 
@@ -698,10 +501,10 @@ mod tests {
 
     #[test]
     fn sync_never_touches_windows_on_its_own_esp() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        let disk = Disk::new();
-        disk.file(COPY, b"shared");
-        disk.file("/mnt/vdb1/EFI/Microsoft/Boot/bootmgfw.efi", b"other build");
+        let machine = machine(&["/dev/vdb1"]);
+        let disk = disk()
+            .file(COPY, b"shared")
+            .file("/mnt/vdb1/EFI/Microsoft/Boot/bootmgfw.efi", b"other build");
         let esps = Esps::default().holding("/dev/vdb1", "/mnt/vdb1");
 
         let out = synced(&machine, &disk, &esps);
@@ -714,11 +517,8 @@ mod tests {
 
     #[test]
     fn partitions_that_cannot_be_listed_leave_the_copy_alone() {
-        let machine = Machine::new(&[]);
-        machine.replace(LSBLK, Answer::failed("lsblk: boom"));
-        let disk = Disk::new();
-        disk.file(COPY, b"windows");
-        disk.file(MARK, b"");
+        let machine = machine(&[]).answer(LSBLK, Answer::failed("lsblk: boom"));
+        let disk = disk().file(COPY, b"windows").file(MARK, b"");
 
         let out = synced(&machine, &disk, &Esps::default());
 
@@ -731,30 +531,25 @@ mod tests {
 
     #[test]
     fn without_efi_variables_the_firmware_is_left_alone() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        let disk = Disk::new();
-        disk.file(COPY, b"shared");
+        let machine = machine(&["/dev/vdb1"]);
+        let disk = disk().file(COPY, b"shared");
 
         synced(&machine, &disk, &Esps::default());
 
         assert_eq!(machine.ran_starting("efibootmgr"), Vec::<String>::new());
     }
 
-    fn with_efivars() -> Disk {
-        let disk = Disk {
-            efivars: true,
-            ..Disk::new()
-        };
-        disk.file("/mnt/vdb1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows");
-        disk.file(COPY, b"windows");
-        disk.file(MARK, b"");
-        disk
+    fn with_efivars() -> FakeMachine {
+        disk()
+            .dir(EFI)
+            .file("/mnt/vdb1/EFI/Microsoft/Boot/bootmgfw.efi", b"windows")
+            .file(COPY, b"windows")
+            .file(MARK, b"")
     }
 
     #[test]
     fn an_ordered_boot_order_is_left_alone() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        machine.answer(
+        let machine = machine(&["/dev/vdb1"]).answer(
             "efibootmgr",
             Answer::ok(&efibootmgr(
                 &[
@@ -779,8 +574,7 @@ mod tests {
 
     #[test]
     fn an_unordered_boot_order_puts_nixos_then_windows_first() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        machine.answer(
+        let machine = machine(&["/dev/vdb1"]).answer(
             "efibootmgr",
             Answer::ok(&efibootmgr(
                 &[
@@ -811,7 +605,6 @@ mod tests {
 
     #[test]
     fn a_missing_windows_entry_is_created_on_the_esp_partition() {
-        let machine = Machine::new(&["/dev/vdb1"]);
         let without = efibootmgr(
             &[("0001", "Linux Boot Manager"), ("0000", "UEFI Shell")],
             "0001,0000",
@@ -824,9 +617,8 @@ mod tests {
             ],
             "0001,0000",
         );
-        machine.answer("efibootmgr", Answer::ok(&without));
-        machine.answer("efibootmgr", Answer::ok(&without));
-        machine.answer("efibootmgr", Answer::ok(&with));
+        let listings = [&without, &without, &with].map(|entries| Answer::ok(entries));
+        let machine = machine(&["/dev/vdb1"]).answers("efibootmgr", listings);
         let disk = with_efivars();
 
         let out = synced(
@@ -847,7 +639,6 @@ mod tests {
 
     #[test]
     fn windows_on_its_own_esp_gets_its_entry_on_that_esp() {
-        let machine = Machine::new(&[]);
         let without = efibootmgr(&[("0001", "Linux Boot Manager")], "0001");
         let with = efibootmgr(
             &[
@@ -856,14 +647,9 @@ mod tests {
             ],
             "0001,0002",
         );
-        machine.answer("efibootmgr", Answer::ok(&without));
-        machine.answer("efibootmgr", Answer::ok(&without));
-        machine.answer("efibootmgr", Answer::ok(&with));
-        let disk = Disk {
-            efivars: true,
-            ..Disk::new()
-        };
-        disk.file(COPY, b"shared");
+        let listings = [&without, &without, &with].map(|entries| Answer::ok(entries));
+        let machine = machine(&[]).answers("efibootmgr", listings);
+        let disk = disk().dir(EFI).file(COPY, b"shared");
 
         let out = synced(&machine, &disk, &Esps::default());
 
@@ -881,8 +667,7 @@ mod tests {
 
     #[test]
     fn an_inactive_windows_entry_is_reused_not_duplicated() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        machine.answer(
+        let machine = machine(&["/dev/vdb1"]).answer(
             "efibootmgr",
             Answer::ok(
                 "BootCurrent: 0001\nBootOrder: 0001,0003\nBoot0001* Linux Boot Manager\tHD(1,GPT,abc)/File(\\EFI\\x.efi)\nBoot0003  Windows Boot Manager\tHD(1,GPT,def)/File(\\EFI\\y.efi)\n",
@@ -902,12 +687,12 @@ mod tests {
 
     #[test]
     fn a_failed_entry_creation_warns_and_leaves_the_order() {
-        let machine = Machine::new(&["/dev/vdb1"]);
-        machine.answer(
-            "efibootmgr",
-            Answer::ok(&efibootmgr(&[("0001", "Linux Boot Manager")], "0001")),
-        );
-        machine.answer(CREATE_WINDOWS, Answer::exited(5));
+        let machine = machine(&["/dev/vdb1"])
+            .answer(
+                "efibootmgr",
+                Answer::ok(&efibootmgr(&[("0001", "Linux Boot Manager")], "0001")),
+            )
+            .answer(CREATE_WINDOWS, Answer::exited(5));
         let disk = with_efivars();
 
         let out = synced(

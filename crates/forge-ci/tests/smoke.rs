@@ -1,14 +1,13 @@
 #![allow(clippy::disallowed_methods)]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
-
 use std::path::Path;
+
+use forge_testkit::sandbox::sandboxed;
 
 #[test]
 fn help_lists_every_subcommand() {
     let dir = tempfile::tempdir().unwrap();
-    let output = common::sandboxed(
+    let output = sandboxed(
         Path::new(env!("CARGO_BIN_EXE_forge-ci")),
         dir.path(),
         dir.path(),

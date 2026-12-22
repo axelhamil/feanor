@@ -6,17 +6,15 @@
     clippy::disallowed_methods
 )]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
-
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use forge_ci::badges::flaky_history;
 use forge_ci::model::FlakyHistory;
 use forge_kit::Machine;
+use forge_testkit::FakeBin;
+use forge_testkit::sandbox::{find_program, sandboxed};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -42,9 +40,7 @@ struct Sandbox {
 impl Sandbox {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let bin = root.path().join("bin");
-        fs::create_dir_all(&bin).unwrap();
-        symlink(common::find_program("git"), bin.join("git")).unwrap();
+        FakeBin::under(root.path()).real("git");
         fs::create_dir_all(root.path().join("home")).unwrap();
         Self { root }
     }
@@ -54,7 +50,7 @@ impl Sandbox {
     }
 
     fn command(&self, dir: &str) -> Command {
-        common::sandboxed(
+        sandboxed(
             Path::new(env!("CARGO_BIN_EXE_forge-ci")),
             &self.path(dir),
             &self.path("bin"),
@@ -119,7 +115,7 @@ impl Sandbox {
     }
 
     fn git_out(&self, dir: &str, args: &[&str]) -> Output {
-        let mut command = Command::new(common::find_program("git"));
+        let mut command = Command::new(find_program("git"));
         command
             .current_dir(self.path(dir))
             .env("GIT_CONFIG_NOSYSTEM", "1")

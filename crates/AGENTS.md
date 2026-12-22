@@ -4,7 +4,7 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 
 ## Crates
 
-- **A capability is a crate** (`forge-<capability>`, one per built-in command), so that seeing another one is a compile error and a fork can drop it. It depends on `forge-kit` and `forge-contracts` only, dev-dependencies included; what it needs from another capability is a port that `forge` binds (`ForkDoctors` in `forge/src/commands/doctor.rs`).
+- **A capability is a crate** (`forge-<capability>`, one per built-in command), so that seeing another one is a compile error and a fork can drop it. It depends on `forge-kit` and `forge-contracts` only, plus `forge-testkit` for its tests; what it needs from another capability is a port that `forge` binds (`ForkDoctors` in `forge/src/commands/doctor.rs`).
 - `forge-ci` is one crate because its subcommands are one pipeline: they share `model`, not each other.
 - A new crate carries `[lints] workspace = true`, or no rule below reaches it.
 - Any change to a source, manifest or snapshot here, even in `forge-ci`, rebuilds `forge` and changes every host's toplevel: a `refactor` PR needs its `Drv-change:` trailer.
@@ -34,6 +34,8 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 
 ## Tests
 
+- Fakes come from `forge-testkit`, a dev-dependency only: `FakeMachine` (every kit port except `Streams` and `Terminal`), `Typed` (the terminal), `FakeBin` and `sandbox` (a built binary with stand-ins on its `PATH`). A fake stays local only when it behaves like one command's subject (`Tpm`, `Esps`) or when moving it would change an assertion.
+- `FakeMachine`: the last answer given for a command wins, so a test overrides the defaults of its helper; `answers` plays a sequence and keeps its last; an unanswered command exits 127 and names itself unless `otherwise` says more.
 - `tests/surface.rs` of each binary freezes its output and exit codes. A changed surface snapshot is a user-visible change: it comes with its docs, never with a refactor.
 - A `.snap` is renamed with `git mv` when its module moves, never regenerated.
 - What only a real system proves (boot, disks, TPM, users) is a VM check, not a Rust test.

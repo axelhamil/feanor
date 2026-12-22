@@ -6,18 +6,17 @@
     clippy::disallowed_methods
 )]
 
-mod common;
-
 use std::env;
 use std::ffi::OsStr;
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-use common::{find_program, sandboxed};
 use fancy_regex::Regex;
+use forge_testkit::FakeBin;
+use forge_testkit::sandbox::sandboxed;
 use tempfile::TempDir;
 
 const FIXTURES: &str = concat!(
@@ -58,13 +57,11 @@ impl Fork {
         let runtime = dir.path().join("runtime");
         let bin = dir.path().join("bin");
         copy_tree(Path::new(FIXTURES), &root);
-        for made in [&home, &runtime, &bin] {
+        for made in [&home, &runtime] {
             fs::create_dir_all(made).unwrap();
         }
         fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
-        for program in ["git", "ssh-keygen"] {
-            symlink(find_program(program), bin.join(program)).unwrap();
-        }
+        FakeBin::under(dir.path()).real("git").real("ssh-keygen");
         let fork = Self {
             dir,
             root,

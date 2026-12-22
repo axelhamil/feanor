@@ -44,27 +44,11 @@ impl Pattern {
     }
 }
 
-#[cfg(any(test, feature = "testing"))]
-pub fn statics_declared_under(dir: &std::path::Path) -> std::io::Result<usize> {
-    let mut count = 0;
-    for entry in std::fs::read_dir(dir)? {
-        let path = entry?.path();
-        if path.is_dir() {
-            count += statics_declared_under(&path)?;
-            continue;
-        }
-        count += std::fs::read_to_string(&path)?
-            .lines()
-            .map(|line| line.trim_start().trim_start_matches("pub(crate) "))
-            .filter(|line| line.starts_with("static ") && line.contains(": Pattern ="))
-            .count();
-    }
-    Ok(count)
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    use forge_testkit::statics_declared_under;
 
     use super::*;
     use crate::git::remote::{GITHUB_URL, PLAIN_HTTPS};

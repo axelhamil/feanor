@@ -230,6 +230,7 @@ dependencies = [
  "forge-install",
  "forge-kit",
  "forge-plugins",
+ "forge-testkit",
  "forge-update",
  "forge-upstream",
  "insta",
@@ -245,6 +246,7 @@ version = "0.0.0"
 dependencies = [
  "forge-contracts",
  "forge-kit",
+ "forge-testkit",
  "insta",
  "tempfile",
  "thiserror",
@@ -256,6 +258,7 @@ version = "0.0.0"
 dependencies = [
  "forge-contracts",
  "forge-kit",
+ "forge-testkit",
  "insta",
  "jiff",
  "rustix",
@@ -284,6 +287,7 @@ dependencies = [
  "clap",
  "fancy-regex",
  "forge-kit",
+ "forge-testkit",
  "insta",
  "rustix",
  "serde",
@@ -308,6 +312,7 @@ version = "0.0.0"
 dependencies = [
  "forge-contracts",
  "forge-kit",
+ "forge-testkit",
  "insta",
  "jiff",
  "rustix",
@@ -322,6 +327,7 @@ name = "forge-dual-boot"
 version = "0.0.0"
 dependencies = [
  "forge-kit",
+ "forge-testkit",
  "serde",
  "tempfile",
 ]
@@ -331,6 +337,7 @@ name = "forge-enroll"
 version = "0.0.0"
 dependencies = [
  "forge-kit",
+ "forge-testkit",
  "serde",
  "tempfile",
  "thiserror",
@@ -341,6 +348,7 @@ name = "forge-init"
 version = "0.0.0"
 dependencies = [
  "forge-kit",
+ "forge-testkit",
  "insta",
  "thiserror",
 ]
@@ -350,6 +358,7 @@ name = "forge-install"
 version = "0.0.0"
 dependencies = [
  "forge-kit",
+ "forge-testkit",
  "serde",
  "serde_json",
  "tempfile",
@@ -361,6 +370,7 @@ dependencies = [
 name = "forge-kit"
 version = "0.0.0"
 dependencies = [
+ "forge-testkit",
  "jiff",
  "regex",
  "rustix",
@@ -385,6 +395,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "forge-testkit"
+version = "0.0.0"
+dependencies = [
+ "forge-kit",
+ "jiff",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "forge-update"
 version = "0.0.0"
 
@@ -393,6 +413,7 @@ name = "forge-upstream"
 version = "0.0.0"
 dependencies = [
  "forge-kit",
+ "forge-testkit",
  "thiserror",
 ]
 

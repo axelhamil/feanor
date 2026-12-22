@@ -98,13 +98,13 @@ mod tests {
     use std::path::PathBuf;
 
     use forge_kit::Storage;
-    use forge_kit::Typed;
     use forge_kit::interrupt::Flag;
+    use forge_testkit::{FakeMachine, Typed};
 
     use super::*;
-    use crate::app::fake::{Machine, environment};
+    use crate::app::fake::{environment, fork};
 
-    fn created(machine: &Machine, env: &Environment) -> Result<DeployKey, KeyFailure> {
+    fn created(machine: &FakeMachine, env: &Environment) -> Result<DeployKey, KeyFailure> {
         let mut terminal = Typed::new(&[]);
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let enter = |_: &Path| Ok(PathBuf::from(crate::app::fake::ROOT));
@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn the_key_goes_in_a_private_folder_of_the_runtime_dir_and_its_public_half_is_removed() {
-        let machine = Machine::fork();
+        let machine = fork();
 
         let key = created(&machine, &environment()).unwrap();
 
@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn without_a_runtime_dir_the_key_goes_in_the_temp_dir() {
-        let machine = Machine::fork();
+        let machine = fork();
         let env = Environment {
             runtime_dir: Some(PathBuf::from("/run/user/missing")),
             ..environment()
@@ -154,11 +154,7 @@ mod tests {
 
     #[test]
     fn a_folder_already_there_is_never_reused() {
-        let machine = Machine::fork();
-        machine
-            .dirs
-            .borrow_mut()
-            .insert(PathBuf::from("/run/user/1000/deploy-key.42-7"));
+        let machine = fork().dir("/run/user/1000/deploy-key.42-7");
 
         let failure = created(&machine, &environment()).unwrap_err();
 

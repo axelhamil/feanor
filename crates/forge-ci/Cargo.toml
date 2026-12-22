@@ -16,6 +16,7 @@ tempfile = "3"
 thiserror = "2"
 
 [dev-dependencies]
+forge-testkit = { path = "../forge-testkit" }
 insta = "1"
 rustix = { version = "1", features = ["process"] }
 

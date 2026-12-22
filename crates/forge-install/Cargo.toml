@@ -14,7 +14,7 @@ thiserror = "2"
 zeroize = "1"
 
 [dev-dependencies]
-forge-kit = { path = "../forge-kit", features = ["testing"] }
+forge-testkit = { path = "../forge-testkit" }
 tempfile = "3"
 
 [lints]

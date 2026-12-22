@@ -120,11 +120,11 @@ pub fn find(
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
-    use std::collections::HashMap;
+    use std::ops::Deref;
     use std::path::Path;
 
-    use forge_kit::{Answer, Commands, Invocation};
+    use forge_kit::Answer;
+    use forge_testkit::FakeMachine;
 
     use super::*;
 
@@ -158,16 +158,25 @@ mod tests {
         }
     }
 
-    #[derive(Default)]
-    struct Remote {
-        answers: HashMap<String, Answer>,
-        ran: RefCell<Vec<String>>,
+    struct Remote(FakeMachine);
+
+    impl Default for Remote {
+        fn default() -> Self {
+            Self(FakeMachine::new().otherwise(Answer::exited(128)))
+        }
+    }
+
+    impl Deref for Remote {
+        type Target = FakeMachine;
+
+        fn deref(&self) -> &FakeMachine {
+            &self.0
+        }
     }
 
     impl Remote {
-        fn answer(mut self, command_line: &str, answer: Answer) -> Self {
-            self.answers.insert(command_line.to_owned(), answer);
-            self
+        fn answer(self, command_line: &str, answer: Answer) -> Self {
+            Self(self.0.answer(command_line, answer))
         }
 
         fn listed(self, url: &str, code: i32) -> Self {
@@ -211,21 +220,10 @@ mod tests {
         }
 
         fn find(&self, sources: &[&str], signed: bool) -> Found {
-            let git = Git::new(self, "/repo");
+            let git = Git::new(&self.0, "/repo");
             let signers = Signers::new(&git, "machine", Path::new("/signers"));
             let sources: Vec<String> = sources.iter().map(|&url| url.to_owned()).collect();
             find(&git, &sources, "deploy/machine", signed.then_some(&signers)).unwrap()
-        }
-    }
-
-    impl Commands for Remote {
-        fn run(&self, invocation: &Invocation) -> Answer {
-            let line = invocation.command_line();
-            self.ran.borrow_mut().push(line.clone());
-            self.answers
-                .get(&line)
-                .cloned()
-                .unwrap_or_else(|| Answer::exited(128))
         }
     }
 
@@ -338,7 +336,7 @@ mod tests {
                     Answer::ok(&format!("{status}\n")),
                 )
                 .answer("git -C /repo cat-file commit c", Answer::ok(raw));
-            let git = Git::new(&remote, "/repo");
+            let git = Git::new(&remote.0, "/repo");
             let signers = Signers::new(&git, "machine", Path::new("/signers"));
 
             assert_eq!(signers.refusal("c"), Some(reason), "{status}");

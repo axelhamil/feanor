@@ -1,10 +1,3 @@
-#![allow(
-    dead_code,
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::disallowed_methods
-)]
-
 use std::env;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

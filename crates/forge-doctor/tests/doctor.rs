@@ -6,9 +6,9 @@
     clippy::disallowed_methods
 )]
 
-use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
+use std::mem;
 use std::path::{Path, PathBuf};
 
 use forge_contracts::plugin::DoctorLine;
@@ -16,15 +16,13 @@ use forge_doctor::{
     self as doctor, Config, DoctorHost, ForkDoctors, ForkReport, Mount, Options, Space, System,
     Totals,
 };
-use forge_kit::{Answer, Clock, Commands, Files, Invocation, Output, Owner};
+use forge_kit::{Answer, Commands, Invocation, Output, Owner};
+use forge_testkit::FakeMachine;
 use insta::assert_snapshot;
 use jiff::Timestamp;
-use jiff::tz::TimeZone;
 use tempfile::TempDir;
 
 const NOW: &str = "2026-10-23T12:00:00Z";
-const EFIVARS: &str = "/sys/firmware/efi/efivars";
-const EFI_GLOBAL: &str = "8be4df61-93ca-11d2-aa0d-00e098032b8c";
 const STATE: &str = "/var/lib/auto-upgrade";
 const FLAKE: &str = "/srv/nixos";
 const LUKS: &str = "/dev/disk/by-partlabel/disk-main-luks";
@@ -32,16 +30,11 @@ const BOOT_SETUP: &str = "systemctl show --timestamp=us+utc -p Id,InactiveExitTi
 const SETPRIV: &str = "as 1000:100";
 
 struct Fake {
-    commands: HashMap<String, Answer>,
-    files: HashMap<PathBuf, Vec<u8>>,
-    dirs: HashSet<PathBuf>,
-    links: HashMap<PathBuf, PathBuf>,
-    owners: HashMap<PathBuf, Owner>,
+    machine: FakeMachine,
     uid: u32,
     sudo_user: Option<String>,
     space: Option<Space>,
     mounts: Option<Vec<Mount>>,
-    now: Timestamp,
     root: PathBuf,
     forks: Vec<Fork>,
 }
@@ -49,11 +42,7 @@ struct Fake {
 impl Default for Fake {
     fn default() -> Self {
         Self {
-            commands: HashMap::new(),
-            files: HashMap::new(),
-            dirs: HashSet::new(),
-            links: HashMap::new(),
-            owners: HashMap::new(),
+            machine: FakeMachine::new().otherwise(Answer::default()).at(now()),
             uid: 0,
             sudo_user: None,
             space: Some(Space {
@@ -61,11 +50,14 @@ impl Default for Fake {
                 avail: 81 << 30,
             }),
             mounts: Some(vec![mount("/", "btrfs")]),
-            now: NOW.parse().unwrap(),
             root: PathBuf::from("/nonexistent-forge-doctor-root"),
             forks: Vec::new(),
         }
     }
+}
+
+fn now() -> Timestamp {
+    NOW.parse().unwrap()
 }
 
 fn mount(target: &str, fstype: &str) -> Mount {
@@ -76,19 +68,29 @@ fn mount(target: &str, fstype: &str) -> Mount {
 }
 
 impl Fake {
-    fn answer(&mut self, command_line: &str, answer: Answer) -> &mut Self {
-        self.commands.insert(command_line.to_owned(), answer);
+    fn arrange(&mut self, change: impl FnOnce(FakeMachine) -> FakeMachine) -> &mut Self {
+        self.machine = change(mem::take(&mut self.machine));
         self
+    }
+
+    fn answer(&mut self, command_line: &str, answer: Answer) -> &mut Self {
+        self.arrange(|machine| machine.answer(command_line, answer))
     }
 
     fn file(&mut self, path: &str, content: &[u8]) -> &mut Self {
-        self.files.insert(PathBuf::from(path), content.to_vec());
-        self
+        self.arrange(|machine| machine.file(path, content))
     }
 
     fn dir(&mut self, path: &str) -> &mut Self {
-        self.dirs.insert(PathBuf::from(path));
-        self
+        self.arrange(|machine| machine.dir(path))
+    }
+
+    fn symlink(&mut self, link: &str, target: &str) -> &mut Self {
+        self.arrange(|machine| machine.symlink(link, target))
+    }
+
+    fn owned_by(&mut self, path: &str, owner: Owner) -> &mut Self {
+        self.arrange(|machine| machine.owned_by(path, owner))
     }
 
     fn report(&self, config: &Config) -> (String, Totals) {
@@ -99,9 +101,9 @@ impl Fake {
         let forks = Forks(self.forks.clone());
         let system = System {
             commands: self,
-            files: self,
+            files: &self.machine,
             host: self,
-            clock: self,
+            clock: &self.machine,
             root: self.root.clone(),
             forks: &forks,
         };
@@ -118,9 +120,9 @@ impl Fake {
         let forks = Forks(Vec::new());
         let system = System {
             commands: self,
-            files: self,
+            files: &self.machine,
             host: self,
-            clock: self,
+            clock: &self.machine,
             root: self.root.clone(),
             forks: &forks,
         };
@@ -179,51 +181,8 @@ impl Commands for Fake {
         } else {
             ""
         };
-        self.commands
-            .get(&format!("{user}{}{discarded}", invocation.command_line()))
-            .cloned()
-            .unwrap_or_default()
-    }
-}
-
-impl Files for Fake {
-    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
-        self.files
-            .get(path)
-            .cloned()
-            .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
-    }
-
-    fn read_link(&self, _path: &Path) -> Option<PathBuf> {
-        None
-    }
-
-    fn is_dir(&self, path: &Path) -> bool {
-        self.dirs.contains(path)
-    }
-
-    fn list(&self, dir: &Path) -> Vec<String> {
-        self.files
-            .keys()
-            .chain(&self.dirs)
-            .filter(|path| path.parent() == Some(dir))
-            .filter_map(|path| path.file_name())
-            .map(|name| name.to_string_lossy().into_owned())
-            .collect()
-    }
-
-    fn canonicalize(&self, path: &Path) -> PathBuf {
-        self.links
-            .get(path)
-            .cloned()
-            .unwrap_or_else(|| path.to_path_buf())
-    }
-
-    fn owner(&self, path: &Path) -> Option<Owner> {
-        self.owners
-            .get(path)
-            .copied()
-            .or(Some(Owner { uid: 0, gid: 0 }))
+        let line = format!("{user}{}{discarded}", invocation.command_line());
+        self.machine.run(&Invocation::new(&line, &[]))
     }
 }
 
@@ -245,16 +204,6 @@ impl DoctorHost for Fake {
         self.mounts
             .clone()
             .ok_or_else(|| io::Error::from(io::ErrorKind::PermissionDenied))
-    }
-}
-
-impl Clock for Fake {
-    fn now(&self) -> Timestamp {
-        self.now
-    }
-
-    fn zone(&self) -> TimeZone {
-        TimeZone::UTC
     }
 }
 
@@ -284,10 +233,7 @@ fn secure_boot() -> Config {
 }
 
 fn efivar(fake: &mut Fake, name: &str, value: u8) {
-    fake.file(
-        &format!("{EFIVARS}/{name}-{EFI_GLOBAL}"),
-        &[7, 0, 0, 0, value],
-    );
+    fake.arrange(|machine| machine.efi_variable(name, value));
 }
 
 #[test]
@@ -509,7 +455,7 @@ fn snapshots() -> Config {
 }
 
 fn btrbk(fake: &mut Fake, result: &str, started_ago: i64) {
-    let started = fake.now.as_second() - started_ago;
+    let started = now().as_second() - started_ago;
     fake.answer(
         "systemctl show -p Result --value btrbk-snapshots.service",
         Answer::ok(&format!("{result}\n")),
@@ -587,7 +533,7 @@ fn snapshots_warn_past_twice_the_interval() {
 fn a_trigger_newer_than_the_start_counts_as_the_last_run() {
     let mut fake = Fake::default();
     btrbk(&mut fake, "success", 3 * 3600);
-    let triggered = fake.now.as_second() - 600;
+    let triggered = now().as_second() - 600;
     fake.answer(
         "systemctl show --timestamp=unix -p LastTriggerUSec --value btrbk-snapshots.timer",
         Answer::ok(&format!("@{triggered}\n")),
@@ -771,8 +717,8 @@ fn updates() -> Config {
 
 fn checkout(fake: &mut Fake, fetched: bool, counts: &str, status: &str) {
     fake.dir(&format!("{FLAKE}/.git"));
-    fake.owners.insert(
-        PathBuf::from(FLAKE),
+    fake.owned_by(
+        FLAKE,
         Owner {
             uid: 1000,
             gid: 100,
@@ -881,8 +827,8 @@ fn a_checkout_owned_by_the_caller_runs_git_directly() {
         ..Fake::default()
     };
     fake.dir(&format!("{FLAKE}/.git"));
-    fake.owners.insert(
-        PathBuf::from(FLAKE),
+    fake.owned_by(
+        FLAKE,
         Owner {
             uid: 1000,
             gid: 100,
@@ -1199,14 +1145,8 @@ fn boot_is_skipped_without_systemd_boot_entries() {
 fn a_generation_that_spent_its_tries_warns_of_the_rollback() {
     let mut fake = Fake::default();
     entries(&mut fake, "nixos-generation-2+0-3.conf");
-    fake.links.insert(
-        PathBuf::from("/nix/var/nix/profiles/system-2-link"),
-        PathBuf::from("/nix/store/two"),
-    );
-    fake.links.insert(
-        PathBuf::from("/run/current-system"),
-        PathBuf::from("/nix/store/one"),
-    );
+    fake.symlink("/nix/var/nix/profiles/system-2-link", "/nix/store/two");
+    fake.symlink("/run/current-system", "/nix/store/one");
 
     let (without, _) = fake.report(&Config::default());
     let (with, _) = fake.report(&upgrades());
@@ -1227,8 +1167,7 @@ fn a_spent_generation_that_runs_is_ok() {
     let mut fake = Fake::default();
     entries(&mut fake, "nixos-generation-2+0-3.conf");
     for link in ["/nix/var/nix/profiles/system-2-link", "/run/current-system"] {
-        fake.links
-            .insert(PathBuf::from(link), PathBuf::from("/nix/store/two"));
+        fake.symlink(link, "/nix/store/two");
     }
 
     let (output, _) = fake.report(&Config::default());

@@ -6,12 +6,8 @@
     clippy::disallowed_methods
 )]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
-
 use std::fs;
 use std::io::{BufRead, BufReader};
-use std::os::unix::fs::symlink;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ExitStatus, Output, Stdio};
@@ -19,8 +15,9 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use forge_testkit::FakeBin;
+use forge_testkit::sandbox::sandboxed;
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
-
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -86,18 +83,17 @@ fn fixture_json(name: &str) -> Value {
 impl Plan {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let bin = dir.path().join("bin");
-        fs::create_dir(&bin).unwrap();
-        common::write_executable(&bin.join("nix"), FAKE_NIX);
-        common::write_executable(&bin.join("nix-eval-jobs"), FAKE_EVAL_JOBS);
-        symlink(common::find_program("cat"), bin.join("cat")).unwrap();
+        FakeBin::under(dir.path())
+            .script("nix", FAKE_NIX)
+            .script("nix-eval-jobs", FAKE_EVAL_JOBS)
+            .real("cat");
         Self { dir }
     }
 
     fn run(&self, args: &[&str], matrix: &str, evaluated: &str) -> Planned {
         let summary = self.dir.path().join("summary.md");
         let _ = fs::remove_file(&summary);
-        let output = common::sandboxed(
+        let output = sandboxed(
             Path::new(env!("CARGO_BIN_EXE_forge-ci")),
             self.dir.path(),
             &self.dir.path().join("bin"),
@@ -341,15 +337,14 @@ struct Hung {
 impl Hung {
     fn start() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let bin = dir.path().join("bin");
-        fs::create_dir(&bin).unwrap();
-        common::write_executable(&bin.join("nix"), HUNG_NIX);
-        symlink(common::find_program("sleep"), bin.join("sleep")).unwrap();
+        FakeBin::under(dir.path())
+            .script("nix", HUNG_NIX)
+            .real("sleep");
         let evaluator = dir.path().join("evaluator");
-        let mut child = common::sandboxed(
+        let mut child = sandboxed(
             Path::new(env!("CARGO_BIN_EXE_forge-ci")),
             dir.path(),
-            &bin,
+            &dir.path().join("bin"),
             dir.path(),
         )
         .args(["plan", "push"])

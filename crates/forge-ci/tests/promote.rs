@@ -6,15 +6,12 @@
     clippy::disallowed_methods
 )]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
-
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use common::{find_program, sandboxed, write_executable};
+use forge_testkit::sandbox::{find_program, sandboxed, write_executable};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 

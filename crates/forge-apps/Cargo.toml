@@ -12,6 +12,7 @@ forge-kit = { path = "../forge-kit" }
 thiserror = "2"
 
 [dev-dependencies]
+forge-testkit = { path = "../forge-testkit" }
 insta = "1"
 tempfile = "3"
 

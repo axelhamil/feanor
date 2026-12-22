@@ -6,15 +6,13 @@
     clippy::disallowed_methods
 )]
 
-#[path = "../../forge/tests/common/mod.rs"]
-mod common;
-
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
+use forge_testkit::sandbox::sandboxed;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -136,7 +134,7 @@ impl Scenario {
     }
 
     fn run(&self, args: &[&str]) -> Output {
-        let mut command = common::sandboxed(
+        let mut command = sandboxed(
             Path::new(env!("CARGO_BIN_EXE_forge-ci")),
             self.dir.path(),
             self.dir.path(),

@@ -1,65 +1,69 @@
 {
-  "tree": "1f24ba795df53e47deb336089f2fe3e23db6a0ae",
+  "tree": "034aa4f34f820a80bf3ad21690bb2b0da28fe5bc",
   "checks": {
-    "/nix/store/0a1f9drsi3320dx4x3gfc8rpfrw6q6s8-vm-test-run-feature-docker.drv": {
-      "check": "feature-docker",
+    "/nix/store/2bv9iiphqnkbkfv944mj3afjcy4hkjar-vm-test-run-disko-dual-boot-disko.drv": {
+      "check": "feature-dual-boot-same-disk",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 53
+          "seconds": 1246
         },
         {
           "passed": true,
-          "seconds": 27
+          "seconds": 1222
         },
         {
           "passed": true,
-          "seconds": 25
+          "seconds": 1224
         },
         {
           "passed": true,
-          "seconds": 26
+          "seconds": 1224
         },
         {
           "passed": true,
-          "seconds": 25
+          "seconds": 1220
         }
       ]
     },
-    "/nix/store/0gp3s10kzpndckq6z1ifj8xywvii5606-vm-test-run-profile-laptop.drv": {
-      "check": "profile-laptop",
+    "/nix/store/2xk5vx1w7h1f4m1mppg7hyawnqxaa90a-vm-test-run-disko-hibernate-disko.drv": {
+      "check": "feature-hibernate",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 25
+          "seconds": 374
         },
         {
           "passed": true,
-          "seconds": 13
+          "seconds": 364
         },
         {
           "passed": true,
-          "seconds": 13
+          "seconds": 357
         },
         {
           "passed": true,
-          "seconds": 13
+          "seconds": 356
         },
         {
           "passed": true,
-          "seconds": 13
+          "seconds": 360
         }
       ]
     },
-    "/nix/store/11bmcp5h8izamflmchbxabfv3392hbcs-vm-test-run-app-nix-index.drv": {
-      "check": "app-nix-index",
+    "/nix/store/3khkzyrqkya9gc0i0n7fs9ww6pj174hd-vm-test-run-feature-secrets.drv": {
+      "check": "feature-secrets",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 35
+          "seconds": 28
+        },
+        {
+          "passed": true,
+          "seconds": 17
         },
         {
           "passed": true,
@@ -67,7 +71,47 @@
         },
         {
           "passed": true,
-          "seconds": 20
+          "seconds": 18
+        },
+        {
+          "passed": true,
+          "seconds": 18
+        }
+      ]
+    },
+    "/nix/store/4750a6lq13fmdh4ph030mw8gjgh7gd5l-vm-test-run-disko-rollback-disko.drv": {
+      "check": "feature-rollback-failed-unit",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 496
+        },
+        {
+          "passed": true,
+          "seconds": 487
+        },
+        {
+          "passed": true,
+          "seconds": 490
+        },
+        {
+          "passed": true,
+          "seconds": 485
+        },
+        {
+          "passed": true,
+          "seconds": 490
+        }
+      ]
+    },
+    "/nix/store/4xb97za8j04igc0dan7saisi0mr9vw5j-vm-test-run-feature-printing.drv": {
+      "check": "feature-printing",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 34
         },
         {
           "passed": true,
@@ -76,54 +120,36 @@
         {
           "passed": true,
           "seconds": 17
+        },
+        {
+          "passed": true,
+          "seconds": 16
+        },
+        {
+          "passed": true,
+          "seconds": 18
         }
       ]
     },
-    "/nix/store/13y73as0qq3w65j1sdy8zpszicdpy4g9-vm-test-run-app-git.drv": {
-      "check": "app-git",
+    "/nix/store/55s3wm2naw1rpqdqmrb9x3642gkfh594-vm-test-run-feature-auto-upgrade-signed.drv": {
+      "check": "feature-auto-upgrade-signed",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 44
+          "seconds": 37
         },
         {
           "passed": true,
-          "seconds": 19
+          "seconds": 25
         },
         {
           "passed": true,
-          "seconds": 19
+          "seconds": 24
         },
         {
           "passed": true,
-          "seconds": 19
-        },
-        {
-          "passed": true,
-          "seconds": 19
-        }
-      ]
-    },
-    "/nix/store/1m5f4m1gqa3rmx090ycafp4lpzzyxmyc-vm-test-run-feature-libvirt.drv": {
-      "check": "feature-libvirt",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 45
-        },
-        {
-          "passed": true,
-          "seconds": 22
-        },
-        {
-          "passed": true,
-          "seconds": 22
-        },
-        {
-          "passed": true,
-          "seconds": 22
+          "seconds": 25
         },
         {
           "passed": true,
@@ -131,8 +157,60 @@
         }
       ]
     },
-    "/nix/store/22lphw45hygfa5yn0xrv1iq5kx4d333b-vm-test-run-base-forge.drv": {
-      "check": "base-forge",
+    "/nix/store/56wlf8gzyjfz3bsav9ydmk2ypnqbs3rd-vm-test-run-disko-example-disko.drv": {
+      "check": "example-disk",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 354
+        },
+        {
+          "passed": true,
+          "seconds": 276
+        },
+        {
+          "passed": true,
+          "seconds": 280
+        },
+        {
+          "passed": true,
+          "seconds": 280
+        },
+        {
+          "passed": true,
+          "seconds": 280
+        }
+      ]
+    },
+    "/nix/store/681wn5hfqh5y7n9302gac7af8ksj4vix-vm-test-run-example-server-boots.drv": {
+      "check": "example-server-boots",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 40
+        },
+        {
+          "passed": true,
+          "seconds": 20
+        },
+        {
+          "passed": true,
+          "seconds": 20
+        },
+        {
+          "passed": true,
+          "seconds": 21
+        },
+        {
+          "passed": true,
+          "seconds": 21
+        }
+      ]
+    },
+    "/nix/store/7adlv5n05dj8qgicahf0wz9gxnwf3g88-vm-test-run-app-nix-index.drv": {
+      "check": "app-nix-index",
       "system": "x86_64-linux",
       "runs": [
         {
@@ -141,11 +219,375 @@
         },
         {
           "passed": true,
+          "seconds": 16
+        },
+        {
+          "passed": true,
+          "seconds": 18
+        },
+        {
+          "passed": true,
+          "seconds": 16
+        },
+        {
+          "passed": true,
+          "seconds": 18
+        }
+      ]
+    },
+    "/nix/store/8d1r8s7r9rd1dy0grwr60hay51zvwnyc-vm-test-run-disko-example-disko.drv": {
+      "check": "feature-migration",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 204
+        },
+        {
+          "passed": true,
+          "seconds": 129
+        },
+        {
+          "passed": true,
+          "seconds": 129
+        },
+        {
+          "passed": true,
+          "seconds": 126
+        },
+        {
+          "passed": true,
+          "seconds": 129
+        }
+      ]
+    },
+    "/nix/store/8gf8q10mcsxhzkfxaq4gkgd3wr288viv-vm-test-run-profile-server.drv": {
+      "check": "profile-server",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 33
+        },
+        {
+          "passed": true,
+          "seconds": 16
+        },
+        {
+          "passed": true,
+          "seconds": 17
+        },
+        {
+          "passed": true,
+          "seconds": 16
+        },
+        {
+          "passed": true,
+          "seconds": 17
+        }
+      ]
+    },
+    "/nix/store/9mynndhavmzk5lv9fbmqn8b8hk3fi3aj-vm-test-run-base-forge.drv": {
+      "check": "base-forge",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 26
+        },
+        {
+          "passed": true,
+          "seconds": 17
+        },
+        {
+          "passed": true,
           "seconds": 18
         },
         {
           "passed": true,
           "seconds": 18
+        },
+        {
+          "passed": true,
+          "seconds": 18
+        }
+      ]
+    },
+    "/nix/store/9s6hg092d9lgpi0y4wz9k0ynbvdpx9pz-vm-test-run-app-fzf.drv": {
+      "check": "app-fzf",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 27
+        },
+        {
+          "passed": true,
+          "seconds": 19
+        },
+        {
+          "passed": true,
+          "seconds": 18
+        },
+        {
+          "passed": true,
+          "seconds": 18
+        },
+        {
+          "passed": true,
+          "seconds": 18
+        }
+      ]
+    },
+    "/nix/store/aavqrag8gr41gnrgbrmsd3gvh6p3hncz-vm-test-run-app-eza.drv": {
+      "check": "app-eza",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 37
+        },
+        {
+          "passed": true,
+          "seconds": 22
+        },
+        {
+          "passed": true,
+          "seconds": 22
+        },
+        {
+          "passed": true,
+          "seconds": 22
+        },
+        {
+          "passed": true,
+          "seconds": 21
+        }
+      ]
+    },
+    "/nix/store/b65a959fg5f4x590h1p420wnbjp02hcz-vm-test-run-feature-fido2.drv": {
+      "check": "feature-fido2",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 84
+        },
+        {
+          "passed": true,
+          "seconds": 65
+        },
+        {
+          "passed": true,
+          "seconds": 68
+        },
+        {
+          "passed": true,
+          "seconds": 67
+        },
+        {
+          "passed": true,
+          "seconds": 65
+        }
+      ]
+    },
+    "/nix/store/bpv4hy4jciysk3xgz2kvrm10r95z7l6f-vm-test-run-base-journald.drv": {
+      "check": "base-journald",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 21
+        },
+        {
+          "passed": true,
+          "seconds": 10
+        },
+        {
+          "passed": true,
+          "seconds": 10
+        },
+        {
+          "passed": true,
+          "seconds": 11
+        },
+        {
+          "passed": true,
+          "seconds": 10
+        }
+      ]
+    },
+    "/nix/store/cdvpb1xy6752dvn57j4aqwdgcjrnp6mf-vm-test-run-disko-dual-boot-disko.drv": {
+      "check": "feature-dual-boot",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 1030
+        },
+        {
+          "passed": true,
+          "seconds": 1014
+        },
+        {
+          "passed": true,
+          "seconds": 1026
+        },
+        {
+          "passed": true,
+          "seconds": 1023
+        },
+        {
+          "passed": true,
+          "seconds": 1031
+        }
+      ]
+    },
+    "/nix/store/chs4lbl91b184xvf9iblxvcf7iaylzq3-vm-test-run-app-zsh.drv": {
+      "check": "app-zsh",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 31
+        },
+        {
+          "passed": true,
+          "seconds": 19
+        },
+        {
+          "passed": true,
+          "seconds": 20
+        },
+        {
+          "passed": true,
+          "seconds": 19
+        },
+        {
+          "passed": true,
+          "seconds": 20
+        }
+      ]
+    },
+    "/nix/store/cpj8lf4dlcmhnybncln7jjgy8s55myvg-vm-test-run-app-git.drv": {
+      "check": "app-git",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 29
+        },
+        {
+          "passed": true,
+          "seconds": 16
+        },
+        {
+          "passed": true,
+          "seconds": 18
+        },
+        {
+          "passed": true,
+          "seconds": 17
+        },
+        {
+          "passed": true,
+          "seconds": 16
+        }
+      ]
+    },
+    "/nix/store/dmk30013kqc5mnwa4flza2pgb86g6ixj-vm-test-run-profile-desktop.drv": {
+      "check": "profile-desktop",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 25
+        },
+        {
+          "passed": true,
+          "seconds": 15
+        },
+        {
+          "passed": true,
+          "seconds": 15
+        },
+        {
+          "passed": true,
+          "seconds": 15
+        },
+        {
+          "passed": true,
+          "seconds": 15
+        }
+      ]
+    },
+    "/nix/store/fdzjn94283489ak9ar966afdczgka88c-vm-test-run-app-neovim.drv": {
+      "check": "app-neovim",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 31
+        },
+        {
+          "passed": true,
+          "seconds": 18
+        },
+        {
+          "passed": true,
+          "seconds": 17
+        },
+        {
+          "passed": true,
+          "seconds": 17
+        },
+        {
+          "passed": true,
+          "seconds": 17
+        }
+      ]
+    },
+    "/nix/store/gczxc57zs66sxw8d5s5fng7slhafvcmg-vm-test-run-disko-rollback-disko.drv": {
+      "check": "feature-rollback-secure-boot",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 1001
+        },
+        {
+          "passed": true,
+          "seconds": 982
+        },
+        {
+          "passed": true,
+          "seconds": 987
+        },
+        {
+          "passed": true,
+          "seconds": 977
+        },
+        {
+          "passed": true,
+          "seconds": 984
+        }
+      ]
+    },
+    "/nix/store/gvsgdyk5rxi9d9l856hhb6ng6v0n049d-vm-test-run-base-doctor.drv": {
+      "check": "base-doctor",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 36
+        },
+        {
+          "passed": true,
+          "seconds": 20
+        },
+        {
+          "passed": true,
+          "seconds": 21
         },
         {
           "passed": true,
@@ -157,138 +599,34 @@
         }
       ]
     },
-    "/nix/store/2im5c2ln8a4j2fgnz9vrx03bw5aqxxh1-vm-test-run-app-upgrade-notify.drv": {
-      "check": "app-upgrade-notify",
+    "/nix/store/gy5j3468k3k4qazqrgpndmk8k6djjgnv-vm-test-run-profile-pi.drv": {
+      "check": "profile-pi",
       "system": "x86_64-linux",
       "runs": [
-        {
-          "passed": true,
-          "seconds": 75
-        },
-        {
-          "passed": true,
-          "seconds": 39
-        },
-        {
-          "passed": true,
-          "seconds": 41
-        },
-        {
-          "passed": true,
-          "seconds": 40
-        },
-        {
-          "passed": true,
-          "seconds": 41
-        }
-      ]
-    },
-    "/nix/store/37d423q31hyi7h1yrwjzx1gjwhangj51-vm-test-run-specialisations.drv": {
-      "check": "specialisations",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 51
-        },
         {
           "passed": true,
           "seconds": 30
         },
         {
           "passed": true,
-          "seconds": 32
+          "seconds": 17
         },
         {
           "passed": true,
-          "seconds": 29
+          "seconds": 18
         },
         {
           "passed": true,
-          "seconds": 30
+          "seconds": 18
+        },
+        {
+          "passed": true,
+          "seconds": 18
         }
       ]
     },
-    "/nix/store/3z0fzwc4fa9ir53mhp2bq0qcwbdsqdwj-vm-test-run-feature-auto-upgrade-signed.drv": {
-      "check": "feature-auto-upgrade-signed",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 38
-        },
-        {
-          "passed": true,
-          "seconds": 25
-        },
-        {
-          "passed": true,
-          "seconds": 23
-        },
-        {
-          "passed": true,
-          "seconds": 26
-        },
-        {
-          "passed": true,
-          "seconds": 25
-        }
-      ]
-    },
-    "/nix/store/4l769bl4m800igmwrgqd3g5d3lzah17v-vm-test-run-app-starship.drv": {
-      "check": "app-starship",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 48
-        },
-        {
-          "passed": true,
-          "seconds": 22
-        },
-        {
-          "passed": true,
-          "seconds": 21
-        },
-        {
-          "passed": true,
-          "seconds": 22
-        },
-        {
-          "passed": true,
-          "seconds": 22
-        }
-      ]
-    },
-    "/nix/store/4rdh7myqqrr61s4wac0gajhz9062jz4x-vm-test-run-disko-dual-boot-disko.drv": {
-      "check": "feature-dual-boot-systemd-boot",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 572
-        },
-        {
-          "passed": true,
-          "seconds": 546
-        },
-        {
-          "passed": true,
-          "seconds": 549
-        },
-        {
-          "passed": true,
-          "seconds": 544
-        },
-        {
-          "passed": true,
-          "seconds": 541
-        }
-      ]
-    },
-    "/nix/store/5hpy5bv1y78i18sgw7ygw3f31bjan4ad-vm-test-run-feature-printing.drv": {
-      "check": "feature-printing",
+    "/nix/store/i0rw4843cgfja9ih55d3hvj8c48p4mch-vm-test-run-app-hyprland.drv": {
+      "check": "app-hyprland",
       "system": "x86_64-linux",
       "runs": [
         {
@@ -297,55 +635,29 @@
         },
         {
           "passed": true,
-          "seconds": 20
+          "seconds": 31
         },
         {
           "passed": true,
-          "seconds": 23
+          "seconds": 30
         },
         {
           "passed": true,
-          "seconds": 22
+          "seconds": 31
         },
         {
           "passed": true,
-          "seconds": 21
+          "seconds": 30
         }
       ]
     },
-    "/nix/store/694ldy1y3i2k0qljgfw0qbf9c7ljs9vp-vm-test-run-app-stow.drv": {
-      "check": "app-stow",
+    "/nix/store/j0kxb8lmyxrpz1hbvhcny5n23dq1jydq-vm-test-run-app-delta.drv": {
+      "check": "app-delta",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 59
-        },
-        {
-          "passed": true,
-          "seconds": 25
-        },
-        {
-          "passed": true,
-          "seconds": 27
-        },
-        {
-          "passed": true,
-          "seconds": 26
-        },
-        {
-          "passed": true,
-          "seconds": 26
-        }
-      ]
-    },
-    "/nix/store/6bs4k6xq951b70qif5l4c64arz2xvmzh-vm-test-run-base-update.drv": {
-      "check": "base-update",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 51
+          "seconds": 30
         },
         {
           "passed": true,
@@ -353,7 +665,7 @@
         },
         {
           "passed": true,
-          "seconds": 20
+          "seconds": 17
         },
         {
           "passed": true,
@@ -365,69 +677,251 @@
         }
       ]
     },
-    "/nix/store/7jy5cg7ar4lnbpygsxs5la9dmag3dvla-vm-test-run-disko-example-disko.drv": {
-      "check": "feature-migration",
+    "/nix/store/j543msyjqp0qn7qy2mxki1vk9647fy4s-vm-test-run-app-firefox.drv": {
+      "check": "app-firefox",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 193
+          "seconds": 28
         },
         {
           "passed": true,
-          "seconds": 146
+          "seconds": 12
         },
         {
           "passed": true,
-          "seconds": 141
+          "seconds": 13
         },
         {
           "passed": true,
-          "seconds": 143
+          "seconds": 13
         },
         {
           "passed": true,
-          "seconds": 146
+          "seconds": 13
         }
       ]
     },
-    "/nix/store/7wrr6c22d5780q09c8185nx1z43bnxxs-vm-test-run-app-hyprland.drv": {
-      "check": "app-hyprland",
+    "/nix/store/lg2028q5nwzrnixcd0kpvhgyy2lj3m81-vm-test-run-app-starship.drv": {
+      "check": "app-starship",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 73
+          "seconds": 32
         },
         {
           "passed": true,
-          "seconds": 38
+          "seconds": 20
         },
         {
           "passed": true,
-          "seconds": 38
+          "seconds": 19
         },
         {
           "passed": true,
-          "seconds": 38
+          "seconds": 20
         },
         {
           "passed": true,
-          "seconds": 38
+          "seconds": 19
         }
       ]
     },
-    "/nix/store/95y8144l6mygyp81ixg40nf2svgisiil-vm-test-run-app-gh.drv": {
+    "/nix/store/lgv9lcwbgfk67s61db8c8w7l952gw7hm-vm-test-run-profile-laptop.drv": {
+      "check": "profile-laptop",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 34
+        },
+        {
+          "passed": true,
+          "seconds": 21
+        },
+        {
+          "passed": true,
+          "seconds": 21
+        },
+        {
+          "passed": true,
+          "seconds": 21
+        },
+        {
+          "passed": true,
+          "seconds": 22
+        }
+      ]
+    },
+    "/nix/store/lnkg8yrmh4ah99dnj07x959nb2xjg3va-vm-test-run-disko-dual-boot-disko.drv": {
+      "check": "feature-dual-boot-systemd-boot",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 545
+        },
+        {
+          "passed": true,
+          "seconds": 528
+        },
+        {
+          "passed": true,
+          "seconds": 529
+        },
+        {
+          "passed": true,
+          "seconds": 529
+        },
+        {
+          "passed": true,
+          "seconds": 525
+        }
+      ]
+    },
+    "/nix/store/m84iix2m7si1i4pcwim2pya394632amg-vm-test-run-base-nix.drv": {
+      "check": "base-nix",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 33
+        },
+        {
+          "passed": true,
+          "seconds": 19
+        },
+        {
+          "passed": true,
+          "seconds": 19
+        },
+        {
+          "passed": true,
+          "seconds": 20
+        },
+        {
+          "passed": true,
+          "seconds": 19
+        }
+      ]
+    },
+    "/nix/store/ms6y3kld1ljcrpxqc3c3770n50d4c8pa-vm-test-run-specialisations.drv": {
+      "check": "specialisations",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 49
+        },
+        {
+          "passed": true,
+          "seconds": 25
+        },
+        {
+          "passed": true,
+          "seconds": 26
+        },
+        {
+          "passed": true,
+          "seconds": 26
+        },
+        {
+          "passed": true,
+          "seconds": 26
+        }
+      ]
+    },
+    "/nix/store/n6ns5lqagqp41791y01c9zvd55cg25g4-vm-test-run-feature-docker.drv": {
+      "check": "feature-docker",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 41
+        },
+        {
+          "passed": true,
+          "seconds": 24
+        },
+        {
+          "passed": true,
+          "seconds": 27
+        },
+        {
+          "passed": true,
+          "seconds": 24
+        },
+        {
+          "passed": true,
+          "seconds": 27
+        }
+      ]
+    },
+    "/nix/store/nwf0bci3m4j731pxg0g39ddq73pl9ak0-vm-test-run-disko-rollback-disko.drv": {
+      "check": "feature-rollback",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 565
+        },
+        {
+          "passed": true,
+          "seconds": 549
+        },
+        {
+          "passed": true,
+          "seconds": 553
+        },
+        {
+          "passed": true,
+          "seconds": 552
+        },
+        {
+          "passed": true,
+          "seconds": 554
+        }
+      ]
+    },
+    "/nix/store/qf4dcvqlc24mib8yj4cj06g0w7i8lms6-vm-test-run-feature-nix-ld.drv": {
+      "check": "feature-nix-ld",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 23
+        },
+        {
+          "passed": true,
+          "seconds": 12
+        },
+        {
+          "passed": true,
+          "seconds": 10
+        },
+        {
+          "passed": true,
+          "seconds": 11
+        },
+        {
+          "passed": true,
+          "seconds": 11
+        }
+      ]
+    },
+    "/nix/store/rink5mx0hbxf7dhhdgdbj360yf7n2wbi-vm-test-run-app-gh.drv": {
       "check": "app-gh",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 40
+          "seconds": 26
         },
         {
           "passed": true,
-          "seconds": 13
+          "seconds": 12
         },
         {
           "passed": true,
@@ -443,502 +937,60 @@
         }
       ]
     },
-    "/nix/store/9qh97gdnx2pn04jpsvwshq6kg5znb61y-vm-test-run-feature-plymouth.drv": {
-      "check": "feature-plymouth",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 97
-        },
-        {
-          "passed": true,
-          "seconds": 55
-        },
-        {
-          "passed": true,
-          "seconds": 58
-        },
-        {
-          "passed": true,
-          "seconds": 55
-        },
-        {
-          "passed": true,
-          "seconds": 56
-        }
-      ]
-    },
-    "/nix/store/9ynqi9n9hsslnajjhwvgxkqm1586gpg4-vm-test-run-app-eza.drv": {
-      "check": "app-eza",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 55
-        },
-        {
-          "passed": true,
-          "seconds": 27
-        },
-        {
-          "passed": true,
-          "seconds": 26
-        },
-        {
-          "passed": true,
-          "seconds": 26
-        },
-        {
-          "passed": true,
-          "seconds": 27
-        }
-      ]
-    },
-    "/nix/store/a5pb2hk87v2ip5jm39p6jdlmzsyqqziz-vm-test-run-app-fzf.drv": {
-      "check": "app-fzf",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 49
-        },
-        {
-          "passed": true,
-          "seconds": 18
-        },
-        {
-          "passed": true,
-          "seconds": 17
-        },
-        {
-          "passed": true,
-          "seconds": 19
-        },
-        {
-          "passed": true,
-          "seconds": 20
-        }
-      ]
-    },
-    "/nix/store/bvrrzvvka8qm9jabbnvrw2vskxvcpngq-vm-test-run-app-zsh.drv": {
-      "check": "app-zsh",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 52
-        },
-        {
-          "passed": true,
-          "seconds": 22
-        },
-        {
-          "passed": true,
-          "seconds": 22
-        },
-        {
-          "passed": true,
-          "seconds": 23
-        },
-        {
-          "passed": true,
-          "seconds": 24
-        }
-      ]
-    },
-    "/nix/store/di1mckd7rcfz3hgs36b632xyva3gpcsf-vm-test-run-disko-hibernate-disko.drv": {
-      "check": "feature-hibernate",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 384
-        },
-        {
-          "passed": true,
-          "seconds": 370
-        },
-        {
-          "passed": true,
-          "seconds": 368
-        },
-        {
-          "passed": true,
-          "seconds": 370
-        },
-        {
-          "passed": true,
-          "seconds": 368
-        }
-      ]
-    },
-    "/nix/store/f0982jj33i0zpk385n3k73fiyjiazjb3-vm-test-run-profile-pi.drv": {
-      "check": "profile-pi",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 33
-        },
-        {
-          "passed": true,
-          "seconds": 17
-        },
-        {
-          "passed": true,
-          "seconds": 18
-        },
-        {
-          "passed": true,
-          "seconds": 18
-        },
-        {
-          "passed": true,
-          "seconds": 18
-        }
-      ]
-    },
-    "/nix/store/fvcwpv6lrxp02dnml9p6xxkyyvrsrq5a-vm-test-run-disko-rollback-disko.drv": {
-      "check": "feature-rollback-secure-boot",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 1063
-        },
-        {
-          "passed": true,
-          "seconds": 980
-        },
-        {
-          "passed": true,
-          "seconds": 980
-        },
-        {
-          "passed": true,
-          "seconds": 976
-        },
-        {
-          "passed": true,
-          "seconds": 980
-        }
-      ]
-    },
-    "/nix/store/g8941g0kksmkfzd8ddbdgx4li2xpv0gk-vm-test-run-feature-ssh.drv": {
-      "check": "feature-ssh",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 39
-        },
-        {
-          "passed": true,
-          "seconds": 13
-        },
-        {
-          "passed": true,
-          "seconds": 13
-        },
-        {
-          "passed": true,
-          "seconds": 13
-        },
-        {
-          "passed": true,
-          "seconds": 14
-        }
-      ]
-    },
-    "/nix/store/hcsv2qbxgdrcjg29zh1lagixaabmmlyr-vm-test-run-disko-dual-boot-disko.drv": {
-      "check": "feature-dual-boot-same-disk",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 1253
-        },
-        {
-          "passed": true,
-          "seconds": 1242
-        },
-        {
-          "passed": true,
-          "seconds": 1251
-        },
-        {
-          "passed": true,
-          "seconds": 1244
-        },
-        {
-          "passed": true,
-          "seconds": 1238
-        }
-      ]
-    },
-    "/nix/store/i2pam560d0cjn2sgq49ikd9n75s61lcw-vm-test-run-profile-server.drv": {
-      "check": "profile-server",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 32
-        },
-        {
-          "passed": true,
-          "seconds": 18
-        },
-        {
-          "passed": true,
-          "seconds": 18
-        },
-        {
-          "passed": true,
-          "seconds": 17
-        },
-        {
-          "passed": true,
-          "seconds": 17
-        }
-      ]
-    },
-    "/nix/store/j2bb5lckp9hnlyq48j3wcqc0kk4cyzpy-vm-test-run-base-doctor.drv": {
-      "check": "base-doctor",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 52
-        },
-        {
-          "passed": true,
-          "seconds": 20
-        },
-        {
-          "passed": true,
-          "seconds": 20
-        },
-        {
-          "passed": true,
-          "seconds": 20
-        },
-        {
-          "passed": true,
-          "seconds": 23
-        }
-      ]
-    },
-    "/nix/store/j43896yn3ns9y1jlcbj1l2m5fa9npby3-vm-test-run-feature-nix-ld.drv": {
-      "check": "feature-nix-ld",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 46
-        },
-        {
-          "passed": true,
-          "seconds": 13
-        },
-        {
-          "passed": true,
-          "seconds": 14
-        },
-        {
-          "passed": true,
-          "seconds": 14
-        },
-        {
-          "passed": true,
-          "seconds": 14
-        }
-      ]
-    },
-    "/nix/store/l5cskg3gw8lr1d2iv1ir9dqr1rvbdih3-vm-test-run-app-neovim.drv": {
-      "check": "app-neovim",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 46
-        },
-        {
-          "passed": true,
-          "seconds": 20
-        },
-        {
-          "passed": true,
-          "seconds": 19
-        },
-        {
-          "passed": true,
-          "seconds": 18
-        },
-        {
-          "passed": true,
-          "seconds": 18
-        }
-      ]
-    },
-    "/nix/store/lkccs02ii05qij3fcqjq7iy7ad94hlm2-vm-test-run-disko-rollback-disko.drv": {
-      "check": "feature-rollback",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 521
-        },
-        {
-          "passed": true,
-          "seconds": 497
-        },
-        {
-          "passed": true,
-          "seconds": 491
-        },
-        {
-          "passed": true,
-          "seconds": 492
-        },
-        {
-          "passed": true,
-          "seconds": 499
-        }
-      ]
-    },
-    "/nix/store/mpmzdhbamvwmkar2fh8gdlxajc877aai-vm-test-run-app-delta.drv": {
-      "check": "app-delta",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 46
-        },
-        {
-          "passed": true,
-          "seconds": 18
-        },
-        {
-          "passed": true,
-          "seconds": 16
-        },
-        {
-          "passed": true,
-          "seconds": 19
-        },
-        {
-          "passed": true,
-          "seconds": 19
-        }
-      ]
-    },
-    "/nix/store/mzgqwc1pwrvsc0v77hl0sbihb3i000sc-vm-test-run-base-nix.drv": {
-      "check": "base-nix",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 48
-        },
-        {
-          "passed": true,
-          "seconds": 21
-        },
-        {
-          "passed": true,
-          "seconds": 20
-        },
-        {
-          "passed": true,
-          "seconds": 20
-        },
-        {
-          "passed": true,
-          "seconds": 19
-        }
-      ]
-    },
-    "/nix/store/nbqj7rkp0sxxj5njmxlmh1k0kf1cwdmd-vm-test-run-feature-secrets.drv": {
-      "check": "feature-secrets",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 42
-        },
-        {
-          "passed": true,
-          "seconds": 22
-        },
-        {
-          "passed": true,
-          "seconds": 21
-        },
-        {
-          "passed": true,
-          "seconds": 23
-        },
-        {
-          "passed": true,
-          "seconds": 23
-        }
-      ]
-    },
-    "/nix/store/ni0c4l8a6ir2xwpjl3jl29fw9ca3m43y--test-run-example-server-installer.drv": {
+    "/nix/store/rkvzibddna2yp9jbmqqa3m5qdr8jakq7--test-run-example-server-installer.drv": {
       "check": "example-server-installer",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 304
+          "seconds": 255
         },
         {
           "passed": true,
-          "seconds": 253
+          "seconds": 230
         },
         {
           "passed": true,
-          "seconds": 249
+          "seconds": 226
         },
         {
           "passed": true,
-          "seconds": 248
+          "seconds": 226
         },
         {
           "passed": true,
-          "seconds": 253
+          "seconds": 228
         }
       ]
     },
-    "/nix/store/nsgy9difsl4a0bncrkxznvi3mq2603aw-vm-test-run-base-resolved.drv": {
-      "check": "base-resolved",
+    "/nix/store/rs71r1mdzyvgr91jrffqk6k77y919c7y-vm-test-run-base-update.drv": {
+      "check": "base-update",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 43
+          "seconds": 31
         },
         {
           "passed": true,
-          "seconds": 14
+          "seconds": 21
         },
         {
           "passed": true,
-          "seconds": 13
+          "seconds": 20
         },
         {
           "passed": true,
-          "seconds": 13
+          "seconds": 21
         },
         {
           "passed": true,
-          "seconds": 13
+          "seconds": 22
         }
       ]
     },
-    "/nix/store/syb7ycl1ifdwn96znvmj0w2cci9j2j8p-vm-test-run-base-journald.drv": {
-      "check": "base-journald",
+    "/nix/store/s31bajpd2imr8ihjd0nb65v0sr679bvb-vm-test-run-feature-ssh.drv": {
+      "check": "feature-ssh",
       "system": "x86_64-linux",
       "runs": [
         {
@@ -947,24 +999,50 @@
         },
         {
           "passed": true,
-          "seconds": 11
+          "seconds": 13
         },
         {
           "passed": true,
-          "seconds": 11
+          "seconds": 14
         },
         {
           "passed": true,
-          "seconds": 11
+          "seconds": 13
         },
         {
           "passed": true,
-          "seconds": 11
+          "seconds": 13
         }
       ]
     },
-    "/nix/store/vmva6n00qx8d42pwh9k77jzp8q2h0h1m-vm-test-run-example-boots.drv": {
-      "check": "example-boots",
+    "/nix/store/v79js3ycjzr635vmc7mynqw9gvrpl791-vm-test-run-feature-libvirt.drv": {
+      "check": "feature-libvirt",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 43
+        },
+        {
+          "passed": true,
+          "seconds": 24
+        },
+        {
+          "passed": true,
+          "seconds": 24
+        },
+        {
+          "passed": true,
+          "seconds": 23
+        },
+        {
+          "passed": true,
+          "seconds": 26
+        }
+      ]
+    },
+    "/nix/store/v9kqvf4ypxscb43mk2l82w9ih5w6dg8w-vm-test-run-feature-plymouth.drv": {
+      "check": "feature-plymouth",
       "system": "x86_64-linux",
       "runs": [
         {
@@ -973,215 +1051,11 @@
         },
         {
           "passed": true,
-          "seconds": 29
+          "seconds": 63
         },
         {
           "passed": true,
-          "seconds": 30
-        },
-        {
-          "passed": true,
-          "seconds": 30
-        },
-        {
-          "passed": true,
-          "seconds": 27
-        }
-      ]
-    },
-    "/nix/store/wg5qkq1dprwayzk9pqwri1q9wll957jc-vm-test-run-example-server-boots.drv": {
-      "check": "example-server-boots",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 50
-        },
-        {
-          "passed": true,
-          "seconds": 22
-        },
-        {
-          "passed": true,
-          "seconds": 20
-        },
-        {
-          "passed": true,
-          "seconds": 20
-        },
-        {
-          "passed": true,
-          "seconds": 20
-        }
-      ]
-    },
-    "/nix/store/xl139y84rd5vk2rk7nhjr8crs2bzqrbq-vm-test-run-app-firefox.drv": {
-      "check": "app-firefox",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 47
-        },
-        {
-          "passed": true,
-          "seconds": 13
-        },
-        {
-          "passed": true,
-          "seconds": 13
-        },
-        {
-          "passed": true,
-          "seconds": 13
-        },
-        {
-          "passed": true,
-          "seconds": 13
-        }
-      ]
-    },
-    "/nix/store/xmjgmg1m3zgm21kj30h91c0hav67crbr-vm-test-run-profile-desktop.drv": {
-      "check": "profile-desktop",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 23
-        },
-        {
-          "passed": true,
-          "seconds": 14
-        },
-        {
-          "passed": true,
-          "seconds": 14
-        },
-        {
-          "passed": true,
-          "seconds": 14
-        },
-        {
-          "passed": true,
-          "seconds": 15
-        }
-      ]
-    },
-    "/nix/store/y1rn61z234wys12yf696wp0kyynhzqbi-vm-test-run-disko-rollback-disko.drv": {
-      "check": "feature-rollback-failed-unit",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 518
-        },
-        {
-          "passed": true,
-          "seconds": 499
-        },
-        {
-          "passed": true,
-          "seconds": 487
-        },
-        {
-          "passed": true,
-          "seconds": 484
-        },
-        {
-          "passed": true,
-          "seconds": 488
-        }
-      ]
-    },
-    "/nix/store/ypb5id2ki9iw0ynvjgnjkdw6zb0ap7v1-vm-test-run-feature-auto-upgrade.drv": {
-      "check": "feature-auto-upgrade",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 53
-        },
-        {
-          "passed": true,
-          "seconds": 32
-        },
-        {
-          "passed": true,
-          "seconds": 32
-        },
-        {
-          "passed": true,
-          "seconds": 32
-        },
-        {
-          "passed": true,
-          "seconds": 33
-        }
-      ]
-    },
-    "/nix/store/yz0w6a0rd214bidjp2i9dcz7pwjx1gli-vm-test-run-disko-dual-boot-disko.drv": {
-      "check": "feature-dual-boot",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 1062
-        },
-        {
-          "passed": true,
-          "seconds": 1039
-        },
-        {
-          "passed": true,
-          "seconds": 1032
-        },
-        {
-          "passed": true,
-          "seconds": 1040
-        },
-        {
-          "passed": true,
-          "seconds": 1040
-        }
-      ]
-    },
-    "/nix/store/zaxvrrjx2ijmd327fx144yb8q25x8mlq-vm-test-run-disko-example-server-disko.drv": {
-      "check": "example-server-disk",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 193
-        },
-        {
-          "passed": true,
-          "seconds": 171
-        },
-        {
-          "passed": true,
-          "seconds": 170
-        },
-        {
-          "passed": true,
-          "seconds": 171
-        },
-        {
-          "passed": true,
-          "seconds": 173
-        }
-      ]
-    },
-    "/nix/store/zj61c6ncfpq9fbym7nyjzjypxgyylwss-vm-test-run-feature-fido2.drv": {
-      "check": "feature-fido2",
-      "system": "x86_64-linux",
-      "runs": [
-        {
-          "passed": true,
-          "seconds": 102
-        },
-        {
-          "passed": true,
-          "seconds": 59
+          "seconds": 61
         },
         {
           "passed": true,
@@ -1189,37 +1063,163 @@
         },
         {
           "passed": true,
-          "seconds": 58
-        },
-        {
-          "passed": true,
-          "seconds": 61
+          "seconds": 59
         }
       ]
     },
-    "/nix/store/zzsvaphfy3sv5m6yghrm0c1n7qx40qkx-vm-test-run-disko-example-disko.drv": {
-      "check": "example-disk",
+    "/nix/store/w28idd2lc693bxrgyv8b9laf2xs4zb2x-vm-test-run-base-resolved.drv": {
+      "check": "base-resolved",
       "system": "x86_64-linux",
       "runs": [
         {
           "passed": true,
-          "seconds": 354
+          "seconds": 25
         },
         {
           "passed": true,
-          "seconds": 308
+          "seconds": 13
         },
         {
           "passed": true,
-          "seconds": 311
+          "seconds": 13
         },
         {
           "passed": true,
-          "seconds": 310
+          "seconds": 13
         },
         {
           "passed": true,
-          "seconds": 308
+          "seconds": 13
+        }
+      ]
+    },
+    "/nix/store/w9f21g957vyjmycggq5m7kkxvi0qwj3i-vm-test-run-app-upgrade-notify.drv": {
+      "check": "app-upgrade-notify",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 70
+        },
+        {
+          "passed": true,
+          "seconds": 41
+        },
+        {
+          "passed": true,
+          "seconds": 41
+        },
+        {
+          "passed": true,
+          "seconds": 39
+        },
+        {
+          "passed": true,
+          "seconds": 40
+        }
+      ]
+    },
+    "/nix/store/wqkb0d8fwn97cia664pzd31hwlac5zfj-vm-test-run-disko-example-server-disko.drv": {
+      "check": "example-server-disk",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 187
+        },
+        {
+          "passed": true,
+          "seconds": 165
+        },
+        {
+          "passed": true,
+          "seconds": 164
+        },
+        {
+          "passed": true,
+          "seconds": 163
+        },
+        {
+          "passed": true,
+          "seconds": 163
+        }
+      ]
+    },
+    "/nix/store/xxajfy0kw7qydkqb6ycs28sblsi9fbwm-vm-test-run-feature-auto-upgrade.drv": {
+      "check": "feature-auto-upgrade",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 45
+        },
+        {
+          "passed": true,
+          "seconds": 31
+        },
+        {
+          "passed": true,
+          "seconds": 32
+        },
+        {
+          "passed": true,
+          "seconds": 32
+        },
+        {
+          "passed": true,
+          "seconds": 31
+        }
+      ]
+    },
+    "/nix/store/y3nni0hnmpshvhaayvj27862k714pa61-vm-test-run-example-boots.drv": {
+      "check": "example-boots",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 79
+        },
+        {
+          "passed": true,
+          "seconds": 24
+        },
+        {
+          "passed": true,
+          "seconds": 26
+        },
+        {
+          "passed": true,
+          "seconds": 26
+        },
+        {
+          "passed": true,
+          "seconds": 28
+        }
+      ]
+    },
+    "/nix/store/z139gpvn7gcac6pwv939yka0ark71dgn-vm-test-run-app-stow.drv": {
+      "check": "app-stow",
+      "system": "x86_64-linux",
+      "runs": [
+        {
+          "passed": true,
+          "seconds": 36
+        },
+        {
+          "passed": true,
+          "seconds": 25
+        },
+        {
+          "passed": true,
+          "seconds": 24
+        },
+        {
+          "passed": true,
+          "seconds": 24
+        },
+        {
+          "passed": true,
+          "seconds": 25
         }
       ]
     }

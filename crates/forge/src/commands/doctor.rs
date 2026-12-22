@@ -32,7 +32,7 @@ impl ForkDoctors for PluginDoctors {
     }
 }
 
-pub fn doctor_command(dirs: &[PathBuf], all: bool, history: bool) -> ExitCode {
+pub(crate) fn doctor_command(dirs: &[PathBuf], all: bool, history: bool) -> ExitCode {
     finish("forge doctor", run(dirs, all, history))
 }
 

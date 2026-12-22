@@ -38,7 +38,7 @@ fn excluded_name(name: &str) -> bool {
 }
 
 #[must_use]
-pub fn candidates(lsblk_json: &str, live: &[String]) -> Vec<String> {
+pub(crate) fn candidates(lsblk_json: &str, live: &[String]) -> Vec<String> {
     devices(lsblk_json)
         .iter()
         .filter(|device| text(device, "type") == Some("disk"))
@@ -52,7 +52,7 @@ pub fn candidates(lsblk_json: &str, live: &[String]) -> Vec<String> {
 }
 
 #[must_use]
-pub fn layout_holders(partitions: &[Partition], target: &str) -> Vec<String> {
+pub(crate) fn layout_holders(partitions: &[Partition], target: &str) -> Vec<String> {
     partitions
         .iter()
         .filter(|partition| {

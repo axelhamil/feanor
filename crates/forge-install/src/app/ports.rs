@@ -17,25 +17,25 @@ pub(crate) struct Session<'p, 'a> {
 }
 
 impl Session<'_, '_> {
-    pub fn title(&mut self, text: &str) {
+    pub(crate) fn title(&mut self, text: &str) {
         self.ports.terminal.say(&format!("\n{text}"));
     }
 
-    pub fn print(&mut self, text: &str) {
+    pub(crate) fn print(&mut self, text: &str) {
         self.ports.terminal.print(text);
     }
 
-    pub fn checkpoint(&self) -> Result<(), Interrupted> {
+    pub(crate) fn checkpoint(&self) -> Result<(), Interrupted> {
         self.ports.terminal.checkpoint()
     }
 
-    pub fn run(&self, invocation: &Invocation) -> Result<Answer, Interrupted> {
+    pub(crate) fn run(&self, invocation: &Invocation) -> Result<Answer, Interrupted> {
         let answer = self.ports.commands.run(invocation);
         self.checkpoint()?;
         Ok(answer.unwrap_or_default())
     }
 
-    pub fn succeed(&self, invocation: &Invocation) -> Result<(), Error> {
+    pub(crate) fn succeed(&self, invocation: &Invocation) -> Result<(), Error> {
         let answer = self.run(invocation)?;
         if answer.succeeded() {
             return Ok(());

@@ -1,11 +1,8 @@
-#![expect(clippy::disallowed_methods)]
-
 pub mod excerpt;
+mod infra;
 
 use std::ffi::OsString;
-use std::fs::{self, File, Permissions};
-use std::io::{self, BufReader, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use forge_kit::{Coded, Exit, Invocation, Machine, ProviderFailure, Streams};
@@ -13,7 +10,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::model::Status;
-use excerpt::excerpt;
+use infra::{Evidence, Work, excerpt_of, keep_evidence, write_result};
 
 const USAGE: &str = "usage: ci-build <system> <check> <out-dir> [--base-input <input> --base <flake-ref>]
   BASE_INPUT with BASE_SHA stands for --base-input $BASE_INPUT --base github:$GITHUB_REPOSITORY/$BASE_SHA";
@@ -59,15 +56,6 @@ impl Coded for Error {
     }
 }
 
-fn failed(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> ProviderFailure {
-    let path = path.to_path_buf();
-    move |source| ProviderFailure {
-        action,
-        path,
-        source,
-    }
-}
-
 #[derive(Serialize)]
 struct BuildResult<'a> {
     check: &'a str,
@@ -75,12 +63,6 @@ struct BuildResult<'a> {
     outcome: Status,
     excerpt: Vec<String>,
     #[serde(rename = "bootTime")]
-    boot_time: Value,
-    screenshots: Vec<String>,
-}
-
-#[derive(Default)]
-struct Evidence {
     boot_time: Value,
     screenshots: Vec<String>,
 }
@@ -183,11 +165,9 @@ fn build(
     temp_dir: &Path,
     err: &mut dyn Write,
 ) -> Result<bool, ProviderFailure> {
-    let work = tempfile::tempdir_in(temp_dir).map_err(failed("create", temp_dir))?;
-    fs::create_dir_all(&request.out).map_err(failed("create", &request.out))?;
-
-    let log = work.path().join("log");
-    let out_paths = work.path().join("out-paths");
+    let work = Work::new(temp_dir, &request.out)?;
+    let log = work.log();
+    let out_paths = work.out_paths();
     let nix_build = nix_build.clone().stdout_to(&out_paths);
     let passed = match streams.stream(&nix_build, &log) {
         Ok(streamed) => streamed.succeeded,
@@ -234,53 +214,10 @@ fn failed_result<'a>(request: &'a Request, log: &Path) -> BuildResult<'a> {
         check: &request.check,
         system: &request.system,
         outcome: Status::Failed,
-        excerpt: File::open(log)
-            .and_then(|file| excerpt(BufReader::new(file)))
-            .unwrap_or_default(),
+        excerpt: excerpt_of(log),
         boot_time: Value::Null,
         screenshots: Vec::new(),
     }
-}
-
-fn write_result(path: &Path, result: &BuildResult) -> Result<(), ProviderFailure> {
-    serde_json::to_string_pretty(result)
-        .map_err(io::Error::from)
-        .and_then(|text| fs::write(path, text + "\n"))
-        .map_err(failed("write", path))
-}
-
-fn keep_evidence(out_paths: &Path, request: &Request) -> io::Result<Evidence> {
-    let paths = fs::read_to_string(out_paths)?;
-    let path = Path::new(paths.lines().next().unwrap_or_default());
-    if path.as_os_str().is_empty() || !path.is_dir() {
-        return Ok(Evidence::default());
-    }
-
-    let mut evidence = Evidence::default();
-    let boot_time = path.join("boot-time.json");
-    if boot_time.is_file() {
-        evidence.boot_time = boot_time_of(&fs::read_to_string(boot_time)?)?;
-    }
-
-    let perf = path.join("perf.json");
-    if perf.is_file() {
-        let dir = request.out.join("perf");
-        fs::create_dir_all(&dir)?;
-        install(&perf, &dir.join(format!("{}.json", request.system)))?;
-    }
-
-    let screenshots = screenshots(path)?;
-    if screenshots.is_empty() {
-        return Ok(evidence);
-    }
-    let dir = request.out.join("screenshots");
-    fs::create_dir_all(&dir)?;
-    for name in &screenshots {
-        let target = format!("{}-{}-{name}", request.system, request.check);
-        install(&path.join(name), &dir.join(target))?;
-    }
-    evidence.screenshots = screenshots;
-    Ok(evidence)
 }
 
 fn boot_time_of(text: &str) -> io::Result<Value> {
@@ -295,25 +232,6 @@ fn boot_time_of(text: &str) -> io::Result<Value> {
     kept.insert("total".to_owned(), field("total"));
     kept.insert("userspace".to_owned(), field("userspace"));
     Ok(Value::Object(kept))
-}
-
-fn screenshots(path: &Path) -> io::Result<Vec<String>> {
-    let mut names: Vec<String> = fs::read_dir(path)?
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.is_file() && path.extension().is_some_and(|extension| extension == "png")
-        })
-        .filter_map(|path| path.file_name()?.to_str().map(str::to_owned))
-        .filter(|name| !name.starts_with('.'))
-        .collect();
-    names.sort();
-    Ok(names)
-}
-
-fn install(source: &Path, target: &Path) -> io::Result<()> {
-    fs::copy(source, target)?;
-    fs::set_permissions(target, Permissions::from_mode(0o644))
 }
 
 #[cfg(test)]

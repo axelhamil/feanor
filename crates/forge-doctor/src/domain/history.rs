@@ -1,30 +1,8 @@
-use std::io::{self, Write};
-
 use forge_contracts::auto_upgrade::HistoryRow;
-
-use crate::app::run::Context;
 
 const ROWS: usize = 10;
 
-pub(crate) fn show(context: &Context, out: &mut dyn Write) -> io::Result<()> {
-    let Some(history) = context.config.upgrade_history() else {
-        return writeln!(out, "auto-upgrade is off on this host");
-    };
-
-    let text = context
-        .system
-        .files
-        .read(&history)
-        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        .unwrap_or_default();
-    if text.is_empty() {
-        return writeln!(out, "auto-upgrade never ran yet");
-    }
-
-    write!(out, "{}", table(&text))
-}
-
-fn table(history: &str) -> String {
+pub(crate) fn table(history: &str) -> String {
     let rows: Vec<_> = history.lines().filter_map(HistoryRow::parse).collect();
     let shown = rows
         .get(rows.len().saturating_sub(ROWS)..)
@@ -35,9 +13,9 @@ fn table(history: &str) -> String {
         lines.push(row(
             &run.time,
             run.outcome.as_str(),
-            &cell(&hash(&run.from)),
-            &cell(&hash(&run.to)),
-            &cell(&run.source),
+            &run.from.as_deref().map_or_else(absent, hash),
+            &run.to.as_deref().map_or_else(absent, hash),
+            &run.source.clone().unwrap_or_else(absent),
         ));
     }
     lines.join("\n") + "\n"
@@ -51,11 +29,8 @@ fn hash(value: &str) -> String {
     value.chars().take(12).collect()
 }
 
-fn cell(value: &str) -> String {
-    if value.is_empty() {
-        return "-".to_owned();
-    }
-    value.to_owned()
+fn absent() -> String {
+    "-".to_owned()
 }
 
 #[cfg(test)]

@@ -28,7 +28,7 @@ pub struct CheckResult {
 }
 
 #[must_use]
-pub fn by_key(results: &[CheckResult]) -> HashMap<CheckKey, &CheckResult> {
+pub(super) fn by_key(results: &[CheckResult]) -> HashMap<CheckKey, &CheckResult> {
     results
         .iter()
         .map(|result| (CheckKey::new(&result.system, &result.check), result))

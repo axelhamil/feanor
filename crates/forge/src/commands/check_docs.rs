@@ -8,7 +8,7 @@ use forge_kit::Exit;
 
 use super::finish;
 
-pub fn check_docs_command(root: &Path) -> ExitCode {
+pub(crate) fn check_docs_command(root: &Path) -> ExitCode {
     finish("check-docs", run(root))
 }
 

@@ -89,7 +89,7 @@ fn checkout(ports: &mut Ports) -> Result<PathBuf, Error> {
 }
 
 #[must_use]
-pub fn shell_quoted(text: &str) -> String {
+pub(crate) fn shell_quoted(text: &str) -> String {
     let safe = |c: char| c.is_ascii_alphanumeric() || "@%+=:,./-_".contains(c);
     if !text.is_empty() && text.chars().all(safe) {
         return text.to_owned();

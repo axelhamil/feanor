@@ -4,7 +4,7 @@ use jiff::tz::TimeZone;
 const IEC_UNITS: [&str; 8] = ["K", "M", "G", "T", "P", "E", "Z", "Y"];
 
 #[must_use]
-pub fn duration(seconds: i64) -> String {
+pub(crate) fn duration(seconds: i64) -> String {
     if seconds < 3600 {
         return format!("{} min", seconds / 60);
     }
@@ -16,7 +16,7 @@ pub fn duration(seconds: i64) -> String {
 
 #[must_use]
 #[allow(clippy::cast_precision_loss)]
-pub fn iec(bytes: u64) -> String {
+pub(crate) fn iec(bytes: u64) -> String {
     if bytes < 1024 {
         return bytes.to_string();
     }
@@ -46,7 +46,7 @@ pub fn iec(bytes: u64) -> String {
 }
 
 #[must_use]
-pub fn short_date(timestamp: Timestamp, zone: &TimeZone) -> String {
+pub(crate) fn short_date(timestamp: Timestamp, zone: &TimeZone) -> String {
     timestamp
         .to_zoned(zone.clone())
         .strftime("%Y-%m-%d %H:%M")

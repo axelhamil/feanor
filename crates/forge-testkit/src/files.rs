@@ -26,18 +26,18 @@ pub(crate) struct Tree {
 }
 
 impl Tree {
-    pub fn add_dir(&mut self, path: &Path) {
+    pub(crate) fn add_dir(&mut self, path: &Path) {
         self.dirs.extend(path.ancestors().map(Path::to_path_buf));
     }
 
-    pub fn add_file(&mut self, path: &Path, bytes: &[u8]) {
+    pub(crate) fn add_file(&mut self, path: &Path, bytes: &[u8]) {
         if let Some(parent) = path.parent() {
             self.add_dir(parent);
         }
         self.files.insert(path.to_path_buf(), bytes.to_vec());
     }
 
-    pub fn paths(&self) -> impl Iterator<Item = &PathBuf> {
+    pub(crate) fn paths(&self) -> impl Iterator<Item = &PathBuf> {
         self.files
             .keys()
             .chain(&self.dirs)
@@ -45,25 +45,25 @@ impl Tree {
             .chain(&self.devices)
     }
 
-    pub fn holds(&self, path: &Path) -> bool {
+    pub(crate) fn holds(&self, path: &Path) -> bool {
         self.paths().any(|held| held == path)
     }
 
-    pub fn resolved(&self, path: &Path) -> PathBuf {
+    pub(crate) fn resolved(&self, path: &Path) -> PathBuf {
         self.links
             .get(path)
             .cloned()
             .unwrap_or_else(|| path.to_path_buf())
     }
 
-    pub fn forget(&mut self, path: &Path) {
+    pub(crate) fn forget(&mut self, path: &Path) {
         self.files.remove(path);
         self.dirs.remove(path);
         self.links.remove(path);
         self.devices.remove(path);
     }
 
-    pub fn forget_under(&mut self, dir: &Path) {
+    pub(crate) fn forget_under(&mut self, dir: &Path) {
         let held: Vec<PathBuf> = self
             .paths()
             .filter(|path| path.starts_with(dir))

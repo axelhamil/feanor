@@ -17,7 +17,7 @@ enum Need {
     Optional,
 }
 
-pub struct Asker<'s, 'p, 'a> {
+pub(crate) struct Asker<'s, 'p, 'a> {
     pub ports: &'s mut Ports<'a>,
     pub root: &'p Path,
     pub env: &'p Environment,
@@ -27,7 +27,7 @@ pub struct Asker<'s, 'p, 'a> {
 }
 
 impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
-    pub fn new(
+    pub(crate) fn new(
         ports: &'s mut Ports<'a>,
         root: &'p Path,
         env: &'p Environment,
@@ -225,7 +225,7 @@ impl<'s, 'p, 'a> Asker<'s, 'p, 'a> {
         self.ask_yes_no(given, &format!("Keep the {example} host"))
     }
 
-    pub fn collect(&mut self, flags: &Flags) -> Result<Answers, Error> {
+    pub(crate) fn collect(&mut self, flags: &Flags) -> Result<Answers, Error> {
         let mut answers = Answers::default();
         self.ask_machine(flags, &mut answers)?;
         self.ask_person(flags, &mut answers)?;

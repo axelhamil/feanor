@@ -9,13 +9,13 @@ use crate::error::Error;
 const PRIVATE: u32 = 0o700;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DeployKey {
+pub(crate) struct DeployKey {
     pub file: PathBuf,
     pub signer: String,
 }
 
 #[must_use]
-pub fn key_dir(ports: &Ports, env: &Environment) -> PathBuf {
+pub(crate) fn key_dir(ports: &Ports, env: &Environment) -> PathBuf {
     let base = env
         .runtime_dir
         .as_ref()
@@ -24,7 +24,7 @@ pub fn key_dir(ports: &Ports, env: &Environment) -> PathBuf {
     base.join(format!("deploy-key.{}", env.unique))
 }
 
-pub fn create(ports: &Ports, env: &Environment) -> Result<DeployKey, Error> {
+pub(crate) fn create(ports: &Ports, env: &Environment) -> Result<DeployKey, Error> {
     let dir = key_dir(ports, env);
     ports
         .storage

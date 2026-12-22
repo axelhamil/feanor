@@ -1,8 +1,8 @@
 use std::io::Write;
 
-use forge_kit::{Answer, Git, RunError};
+use forge_kit::{Answer, Git, Revision, RunError};
 
-use super::signing::Signing;
+use super::infra::Signing;
 use crate::badges_branch::GIT_TIMEOUT;
 
 #[derive(Debug, thiserror::Error)]
@@ -19,8 +19,8 @@ pub(super) enum Refusal {
     Rejected(String),
 }
 
-pub(super) fn short(git: &Git, commit: &str) -> String {
-    git.quiet(&["rev-parse", "--short", commit])
+pub(super) fn short(git: &Git, commit: &Revision) -> String {
+    git.quiet(&["rev-parse", "--short", commit.as_str()])
         .unwrap_or_default()
         .line()
         .to_owned()
@@ -30,8 +30,8 @@ fn subject_prefix(host: &str) -> String {
     format!("deploy {host}: checks passed for ")
 }
 
-pub(super) fn is_promotion(git: &Git, host: &str, commit: &str) -> bool {
-    git.quiet(&["log", "-1", "--format=%s", commit])
+pub(super) fn is_promotion(git: &Git, host: &str, commit: &Revision) -> bool {
+    git.quiet(&["log", "-1", "--format=%s", commit.as_str()])
         .unwrap_or_default()
         .line()
         .starts_with(&subject_prefix(host))
@@ -39,7 +39,7 @@ pub(super) fn is_promotion(git: &Git, host: &str, commit: &str) -> bool {
 
 pub(super) struct Promoter<'a> {
     pub(super) git: &'a Git<'a>,
-    pub(super) sha: String,
+    pub(super) sha: Revision,
     pub(super) short: String,
     pub(super) signing: Option<&'a Signing>,
     pub(super) annotate: bool,
@@ -49,23 +49,16 @@ impl Promoter<'_> {
     pub(super) fn promote(&self, host: &str, out: &mut dyn Write) -> Result<(), Refusal> {
         let tip = self
             .git
-            .quiet(&[
-                "rev-parse",
-                "-q",
-                "--verify",
-                &format!("refs/remotes/origin/deploy/{host}"),
-            ])
-            .unwrap_or_default()
-            .line()
-            .to_owned();
-        let tip = Some(tip).filter(|tip| !tip.is_empty());
+            .resolve(&format!("refs/remotes/origin/deploy/{host}"))
+            .ok()
+            .flatten();
         match self.signing {
-            None => self.promote_unsigned(host, tip.as_deref(), out),
-            Some(signing) => self.promote_signed(signing, host, tip.as_deref(), out),
+            None => self.promote_unsigned(host, tip.as_ref(), out),
+            Some(signing) => self.promote_signed(signing, host, tip.as_ref(), out),
         }
     }
 
-    fn is_ancestor(&self, ancestor: &str, descendant: &str) -> bool {
+    fn is_ancestor(&self, ancestor: &Revision, descendant: &Revision) -> bool {
         self.git.is_ancestor(ancestor, descendant).unwrap_or(false)
     }
 
@@ -83,7 +76,7 @@ impl Promoter<'_> {
     fn promote_unsigned(
         &self,
         host: &str,
-        tip: Option<&str>,
+        tip: Option<&Revision>,
         out: &mut dyn Write,
     ) -> Result<(), Refusal> {
         if tip.is_some_and(|tip| self.is_ancestor(&self.sha, tip)) {
@@ -100,7 +93,7 @@ impl Promoter<'_> {
         &self,
         signing: &Signing,
         host: &str,
-        tip: Option<&str>,
+        tip: Option<&Revision>,
         out: &mut dyn Write,
     ) -> Result<(), Refusal> {
         let previous = tip.filter(|tip| signing.verified(self.git, host, tip));
@@ -138,46 +131,47 @@ impl Promoter<'_> {
         Ok(())
     }
 
-    fn carried(&self, host: &str, commit: &str) -> String {
+    fn carried(&self, host: &str, commit: &Revision) -> Revision {
         if !is_promotion(self.git, host, commit) {
-            return commit.to_owned();
+            return commit.clone();
         }
 
         let parents = self
             .git
-            .quiet(&["rev-list", "--parents", "-n", "1", commit])
+            .quiet(&["rev-list", "--parents", "-n", "1", commit.as_str()])
             .unwrap_or_default();
         parents
             .line()
             .split_whitespace()
             .next_back()
-            .unwrap_or(commit)
-            .to_owned()
+            .and_then(|parent| parent.parse().ok())
+            .unwrap_or_else(|| commit.clone())
     }
 
-    fn promotion(&self, signing: &Signing, host: &str, previous: Option<&str>) -> Option<String> {
+    fn promotion(
+        &self,
+        signing: &Signing,
+        host: &str,
+        previous: Option<&Revision>,
+    ) -> Option<Revision> {
         let mut args: Vec<String> = signing.config().to_vec();
         args.extend(["commit-tree".to_owned(), "-S".to_owned()]);
         if let Some(previous) = previous.filter(|previous| !self.is_ancestor(previous, &self.sha)) {
-            args.extend(["-p".to_owned(), previous.to_owned()]);
+            args.extend(["-p".to_owned(), previous.to_string()]);
         }
         args.extend([
             "-p".to_owned(),
-            self.sha.clone(),
+            self.sha.to_string(),
             "-m".to_owned(),
             format!("{}{}", subject_prefix(host), self.short),
             format!("{}^{{tree}}", self.sha),
         ]);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        self.git
-            .quiet(&args)
-            .ok()
-            .filter(Answer::succeeded)
-            .map(|created| created.line().to_owned())
-            .filter(|target| !target.is_empty())
+        let created = self.git.quiet(&args).ok().filter(Answer::succeeded)?;
+        created.line().parse().ok()
     }
 
-    fn push(&self, host: &str, target: &str, lease: Option<&str>) -> Result<(), Refusal> {
+    fn push(&self, host: &str, target: &Revision, lease: Option<&Revision>) -> Result<(), Refusal> {
         let lease = lease.map(|tip| format!("--force-with-lease=refs/heads/deploy/{host}:{tip}"));
         let refspec = format!("{target}:refs/heads/deploy/{host}");
         let mut args = vec!["push", "--porcelain"];

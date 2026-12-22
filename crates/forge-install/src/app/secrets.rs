@@ -9,7 +9,7 @@ use crate::error::Error;
 
 const PASSWORDS: &str = "/mnt/persist/passwords";
 
-pub fn read_file(
+pub(crate) fn read_file(
     session: &Session,
     path: &Path,
     holding: &str,
@@ -35,7 +35,7 @@ pub fn read_file(
     Ok(content)
 }
 
-pub fn ask_twice(session: &mut Session, prompt: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
+pub(crate) fn ask_twice(session: &mut Session, prompt: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
     loop {
         let mut first = session.ports.terminal.secret(prompt)?;
         let second = session.ports.terminal.secret("Same again")?;
@@ -49,7 +49,7 @@ pub fn ask_twice(session: &mut Session, prompt: &str) -> Result<Zeroizing<Vec<u8
     }
 }
 
-pub fn hash(session: &mut Session, password: &[u8]) -> Result<String, Error> {
+pub(crate) fn hash(session: &mut Session, password: &[u8]) -> Result<String, Error> {
     let mkpasswd = Invocation::new("mkpasswd", &["--method=yescrypt", "--stdin"]).input(password);
     let hashed = session.ports.commands.run(&mkpasswd);
     session.checkpoint()?;
@@ -67,7 +67,7 @@ pub fn hash(session: &mut Session, password: &[u8]) -> Result<String, Error> {
     Ok(hashed.stdout.trim_end_matches('\n').to_owned())
 }
 
-pub fn write(session: &Session, hashes: &[(String, String)]) -> Result<(), ProviderFailure> {
+pub(crate) fn write(session: &Session, hashes: &[(String, String)]) -> Result<(), ProviderFailure> {
     let storage = session.ports.storage;
     let directory = Path::new(PASSWORDS);
     storage

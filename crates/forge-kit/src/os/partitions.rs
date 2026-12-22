@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::invocation::Invocation;
 use crate::ports::commands::Commands;
+use crate::process::run_error::RunError;
 
 pub const ESP_TYPE: &str = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
 
@@ -29,7 +30,9 @@ impl Partition {
 #[derive(Debug, thiserror::Error)]
 pub enum PartitionsError {
     #[error("lsblk failed: {0}")]
-    Lsblk(String),
+    Lsblk(#[from] RunError),
+    #[error("lsblk failed: {0}")]
+    Refused(String),
     #[error("cannot read the output of lsblk: {0}")]
     Invalid(#[from] serde_json::Error),
 }
@@ -66,11 +69,9 @@ pub fn list(
 ) -> Result<Vec<Partition>, PartitionsError> {
     let mut args = vec!["-J", "-l", "-p", "-o", COLUMNS];
     args.extend(device);
-    let answer = commands
-        .run(&Invocation::new("lsblk", &args))
-        .map_err(|error| PartitionsError::Lsblk(error.to_string()))?;
+    let answer = commands.run(&Invocation::new("lsblk", &args))?;
     if !answer.succeeded() {
-        return Err(PartitionsError::Lsblk(answer.stderr.trim().to_owned()));
+        return Err(PartitionsError::Refused(answer.stderr.trim().to_owned()));
     }
     parse(&answer.stdout)
 }
@@ -94,7 +95,6 @@ pub fn parse(json: &str) -> Result<Vec<Partition>, PartitionsError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::RunError;
     use crate::ports::commands::Answer;
 
     const SAMPLE: &str = r#"{

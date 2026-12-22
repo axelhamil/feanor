@@ -1,4 +1,5 @@
 mod flaky_history;
+mod infra;
 mod publish;
 mod read;
 

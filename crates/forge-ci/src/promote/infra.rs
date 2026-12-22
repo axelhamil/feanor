@@ -7,7 +7,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-use forge_kit::{Commands, Git, Invocation};
+use forge_kit::{Commands, Git, Invocation, Revision};
 use tempfile::TempDir;
 
 use super::promoter::is_promotion;
@@ -17,14 +17,14 @@ const PRIVATE_FILE: u32 = 0o600;
 const FALLBACK_NAME: &str = "user.name=ci-promote";
 const FALLBACK_EMAIL: &str = "user.email=ci-promote@localhost";
 
-pub struct Signing {
+pub(super) struct Signing {
     _dir: TempDir,
     allowed: PathBuf,
     config: Vec<String>,
 }
 
 impl Signing {
-    pub fn new(commands: &dyn Commands, git: &Git, key: &OsStr) -> io::Result<Self> {
+    pub(super) fn new(commands: &dyn Commands, git: &Git, key: &OsStr) -> io::Result<Self> {
         let dir = tempfile::Builder::new().prefix("ci-promote.").tempdir()?;
         fs::set_permissions(dir.path(), Permissions::from_mode(PRIVATE_DIR))?;
         let key_path = dir.path().join("key");
@@ -67,11 +67,11 @@ impl Signing {
         })
     }
 
-    pub fn config(&self) -> &[String] {
+    pub(super) fn config(&self) -> &[String] {
         &self.config
     }
 
-    pub fn verified(&self, git: &Git, host: &str, commit: &str) -> bool {
+    pub(super) fn verified(&self, git: &Git, host: &str, commit: &Revision) -> bool {
         let allowed = format!("gpg.ssh.allowedSignersFile={}", self.allowed.display());
         let verified = git.run(
             &git.invocation(&[
@@ -84,7 +84,7 @@ impl Signing {
                 "-c",
                 "gpg.x509.program=false",
                 "verify-commit",
-                commit,
+                commit.as_str(),
             ])
             .discard_output(),
         );

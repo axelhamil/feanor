@@ -27,7 +27,7 @@ impl Coded for ReadError {
 
     fn exit(&self) -> Exit {
         match self {
-            Self::NoFile(_) | Self::NoBranch => Exit::Child(MISSING),
+            Self::NoFile(_) | Self::NoBranch => Exit::Stated(MISSING),
             Self::Fetch => Exit::of_code(self.code()),
         }
     }

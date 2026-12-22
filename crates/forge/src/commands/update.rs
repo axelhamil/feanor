@@ -11,7 +11,7 @@ use forge_update::{self as update, Error};
 
 use super::finish;
 
-pub fn update_command(args: &[OsString]) -> ExitCode {
+pub(crate) fn update_command(args: &[OsString]) -> ExitCode {
     finish("forge update", run(args))
 }
 

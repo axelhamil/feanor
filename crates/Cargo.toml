@@ -10,6 +10,7 @@ publish = false
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+unreachable_pub = "deny"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }

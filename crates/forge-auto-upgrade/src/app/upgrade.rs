@@ -4,15 +4,19 @@ use std::path::{Path, PathBuf};
 
 use forge_contracts::auto_upgrade::{Outcome, State};
 
-use forge_kit::{Answer, Git, Invocation, ProviderFailure, boot_entries, generation_went_back};
+use forge_kit::{
+    Answer, Git, Invocation, ProviderFailure, Revision, boot_entries, generation_went_back,
+};
 
+use crate::app::history::GitHistory;
 use crate::app::ports::Ports;
+use crate::app::signature::Signers;
 use crate::app::state_store as state;
 use crate::app::trust::{self, Checkout, InspectError};
+use crate::app::{nix, sources};
 use crate::domain::apply::{self, Failure};
-use crate::domain::decision::{self, Decision, GitHistory, Revisions};
-use crate::domain::signature::Signers;
-use crate::domain::sources::{self, Found};
+use crate::domain::decision::{self, Decision, Revisions};
+use crate::domain::sources::Found;
 use crate::error::Error;
 use crate::infra::lock;
 use crate::settings::{Config, Operation};
@@ -93,11 +97,11 @@ pub fn run(
         state: State {
             time: state::iso_time(ports.clock.now(), &ports.clock.zone()),
             outcome: Outcome::Failed,
-            from: String::new(),
-            to: String::new(),
-            source: String::new(),
+            from: None,
+            to: None,
+            source: None,
             message: String::new(),
-            changes: String::new(),
+            changes: None,
         },
     };
     attempt(&mut run, overrides).map(Some)
@@ -119,8 +123,8 @@ fn attempt(run: &mut Run, overrides: &Overrides) -> Result<Outcome, Error> {
 
     let to = match find_source(config, &git, &candidates)? {
         Found::Source { source, to } => {
-            run.state.source = source;
-            run.state.to.clone_from(&to);
+            run.state.source = Some(source);
+            run.state.to = Some(to.to_string());
             to
         }
         missing => {
@@ -209,7 +213,12 @@ fn find_source(config: &Config, git: &Git, candidates: &[String]) -> Result<Foun
     sources::find(git, candidates, &config.branch(), signers.as_ref())
 }
 
-fn verdict(run: &mut Run, git: &Git, to: &str, overrides: &Overrides) -> Option<(Outcome, String)> {
+fn verdict(
+    run: &mut Run,
+    git: &Git,
+    to: &Revision,
+    overrides: &Overrides,
+) -> Option<(Outcome, String)> {
     let config = run.config;
     let ports = run.ports;
     let paths = run.paths;
@@ -222,7 +231,7 @@ fn verdict(run: &mut Run, git: &Git, to: &str, overrides: &Overrides) -> Option<
         .next_rev
         .clone()
         .unwrap_or_else(|| revision_of(ports, &paths.system_profile));
-    run.state.from.clone_from(&running);
+    run.state.from = Some(running.clone()).filter(|running| !running.is_empty());
     let (next, failed) = decision::settle(&running, &next, || {
         next_did_not_start(ports, paths, overrides)
     });
@@ -244,7 +253,7 @@ fn verdict(run: &mut Run, git: &Git, to: &str, overrides: &Overrides) -> Option<
     }
 
     let short = || {
-        git.loud(&["rev-parse", "--short", to])
+        git.loud(&["rev-parse", "--short", to.as_str()])
             .unwrap_or_default()
             .line()
             .to_owned()
@@ -252,12 +261,12 @@ fn verdict(run: &mut Run, git: &Git, to: &str, overrides: &Overrides) -> Option<
     decision::verdict(decision, &config.branch(), short)
 }
 
-fn upgrade(run: &mut Run, git: &Git, to: &str) -> Result<Outcome, Error> {
+fn upgrade(run: &mut Run, git: &Git, to: &Revision) -> Result<Outcome, Error> {
     let config = run.config;
     let ports = run.ports;
     let paths = run.paths;
 
-    let variant = apply::kept_variant(
+    let variant = nix::kept_variant(
         ports.commands,
         ports.files,
         config,
@@ -276,12 +285,12 @@ fn upgrade(run: &mut Run, git: &Git, to: &str) -> Result<Outcome, Error> {
         return run.finish(outcome, &message);
     }
 
-    keep(git, "next", to);
+    keep(git, "next", to.as_str());
     if config.operation != Operation::Boot {
-        keep(git, "current", to);
+        keep(git, "current", to.as_str());
     }
 
-    run.state.changes = apply::closure_changes(ports.commands, &old_system, &new_system);
+    run.state.changes = nix::closure_changes(ports.commands, &old_system, &new_system);
     let message = match config.operation {
         Operation::Boot => "applies at next boot",
         Operation::Switch => "running now",
@@ -340,8 +349,11 @@ fn cannot(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Error 
 }
 
 fn keep(git: &Git, name: &str, commit: &str) {
+    let Ok(commit) = commit.parse::<Revision>() else {
+        return;
+    };
     let reference = format!("refs/auto-upgrade/{name}");
-    let _ = git.quiet(&["update-ref", &reference, commit]);
+    let _ = git.quiet(&["update-ref", &reference, commit.as_str()]);
 }
 
 fn revision_of(ports: &Ports, system: &Path) -> String {
@@ -601,14 +613,17 @@ mod tests {
         assert_eq!(outcome, Outcome::Upgraded);
         assert_eq!(
             (
-                state.from.as_str(),
-                state.to.as_str(),
-                state.source.as_str()
+                state.from.as_deref(),
+                state.to.as_deref(),
+                state.source.as_deref()
             ),
-            ("a", "b", "https://a")
+            (Some("a"), Some("b"), Some("https://a"))
         );
         assert_eq!(state.message, "applies at next boot");
-        assert_eq!(state.changes, "Closure size: 10 -> 11 (2 paths added)");
+        assert_eq!(
+            state.changes.as_deref(),
+            Some("Closure size: 10 -> 11 (2 paths added)")
+        );
         assert_eq!(out, "upgraded: applies at next boot\n");
         assert_eq!(
             machine.rebuilt.borrow().as_slice(),
@@ -667,7 +682,7 @@ mod tests {
             state.message,
             "b123456 did not start and the machine went back to the previous generation: fix it and push, CI will validate the fix"
         );
-        assert_eq!(state.from, "a");
+        assert_eq!(state.from.as_deref(), Some("a"));
     }
 
     #[test]

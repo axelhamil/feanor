@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use crate::app::links;
 use crate::domain::model::{Findings, Tree};
-use crate::domain::{index, links, names, sections};
+use crate::domain::{index, names, sections};
 use crate::error::Error;
 use crate::infra::tree::read_pending;
 
-pub const PENDING_FILE: &str = "modules/flake/docs/pending.txt";
+pub(crate) const PENDING_FILE: &str = "modules/flake/docs/pending.txt";
 
 #[derive(Debug)]
 pub struct Outcome {

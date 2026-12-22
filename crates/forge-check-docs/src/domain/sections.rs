@@ -27,7 +27,7 @@ impl Coverage<'_> {
     }
 }
 
-pub fn check(tree: &Tree, findings: &mut Findings) {
+pub(crate) fn check(tree: &Tree, findings: &mut Findings) {
     let lines: Vec<&str> = tree
         .docs
         .iter()

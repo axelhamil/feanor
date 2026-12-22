@@ -1,2 +1,2 @@
-pub mod coded;
-pub mod provider;
+pub(crate) mod coded;
+pub(crate) mod provider;

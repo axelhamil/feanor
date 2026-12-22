@@ -44,7 +44,7 @@ pub fn find(name: &str, dirs: &[PathBuf]) -> Result<Plugin, Error> {
 }
 
 #[must_use]
-pub fn list(dirs: &[PathBuf], builtins: &[String]) -> Vec<Plugin> {
+pub(crate) fn list(dirs: &[PathBuf], builtins: &[String]) -> Vec<Plugin> {
     let mut plugins = BTreeMap::new();
     for dir in dirs {
         let Ok(entries) = fs::read_dir(dir) else {

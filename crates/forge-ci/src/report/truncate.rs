@@ -39,7 +39,7 @@ impl<'a> Blocks<'a> {
 }
 
 #[must_use]
-pub fn truncate(report: &str, limit: usize, footer: &str) -> String {
+pub(super) fn truncate(report: &str, limit: usize, footer: &str) -> String {
     let budget = limit.saturating_sub(MARGIN);
     let mut out = String::new();
     let mut used = 0;

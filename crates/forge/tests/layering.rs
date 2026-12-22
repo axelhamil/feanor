@@ -13,32 +13,15 @@ use std::path::{Path, PathBuf};
 use syn::visit::{self, Visit};
 use syn::{Attribute, ItemImpl, ItemMod, ItemTrait, ItemUse, Meta, UseTree, Visibility};
 
-const PENDING: &[&str] = &[
-    "forge-apps/src/stow.rs",
+const LOOKAROUND_PATTERNS: &[&str] = &[
     "forge-check-docs/src/domain/model.rs",
-    "forge-ci/src/badges.rs",
-    "forge-ci/src/badges_branch/publish.rs",
-    "forge-ci/src/build.rs",
-    "forge-ci/src/flaky/run.rs",
-    "forge-ci/src/promote/signing.rs",
     "forge-ci/src/report/causes.rs",
-    "forge-ci/src/reproducibility.rs",
-    "forge-ci/src/results.rs",
-];
-
-const PENDING_DOMAIN: &[&str] = &[
-    "forge-auto-upgrade/src/domain/apply.rs -> forge_kit::Commands",
-    "forge-auto-upgrade/src/domain/apply.rs -> forge_kit::Files",
-    "forge-auto-upgrade/src/domain/decision.rs -> forge_kit::Git",
-    "forge-auto-upgrade/src/domain/signature.rs -> forge_kit::Git",
-    "forge-auto-upgrade/src/domain/sources.rs -> forge_kit::Git",
-    "forge-check-docs/src/domain/links.rs -> crate::infra",
-    "forge-doctor/src/domain/history.rs -> crate::app",
 ];
 
 const CI_SHARED: &[&str] = &["badges_branch", "jobs", "model", "results"];
 
 const INFRA: &[&str] = &[
+    "forge-ci/src/results.rs",
     "forge-kit/src/machine/",
     "forge-kit/src/pattern.rs",
     "forge-kit/src/process/",
@@ -87,6 +70,7 @@ const DOMAIN_KIT_VALUES: &[&str] = &[
     "forge_kit::Invocation",
     "forge_kit::Pattern",
     "forge_kit::PatternInvalid",
+    "forge_kit::Revision",
     "forge_kit::git::remote",
     "forge_kit::os::partitions::Partition",
 ];
@@ -373,7 +357,7 @@ fn files_allowing_a_layer_lint_out_of_place() -> BTreeSet<String> {
         .into_iter()
         .filter(|source| source.allows(LAYER_LINTS))
         .filter(|source| !source.is_under(INFRA) && !source.is_under(ROOTS))
-        .filter(|source| source.module.first().is_none_or(|layer| layer != "infra"))
+        .filter(|source| !source.module.iter().any(|segment| segment == "infra"))
         .map(|source| source.file)
         .collect()
 }
@@ -394,37 +378,37 @@ fn domain_offence(path: &str) -> Option<String> {
     Some(path.split("::").take(2).collect::<Vec<_>>().join("::"))
 }
 
-fn sorted(entries: &[&str]) -> BTreeSet<String> {
-    entries.iter().map(|entry| (*entry).to_owned()).collect()
-}
-
-fn assert_only_pending(offenders: &BTreeSet<String>, pending: &[&str]) {
-    let pending = sorted(pending);
-    let new: Vec<&String> = offenders.difference(&pending).collect();
-
-    assert!(new.is_empty(), "breaks a layer: {new:#?}");
-}
-
-fn assert_none_settled(offenders: &BTreeSet<String>, pending: &[&str]) {
-    let pending = sorted(pending);
-    let settled: Vec<&String> = pending.difference(offenders).collect();
-
-    assert!(settled.is_empty(), "remove from the list: {settled:#?}");
-}
-
 #[test]
 fn disallowed_allows_live_only_in_infra_or_roots() {
-    assert_only_pending(&files_allowing_a_layer_lint_out_of_place(), PENDING);
+    let lookarounds = LOOKAROUND_PATTERNS
+        .iter()
+        .map(|&file| file.to_owned())
+        .collect();
+
+    assert_eq!(files_allowing_a_layer_lint_out_of_place(), lookarounds);
 }
 
 #[test]
-fn pending_files_still_need_their_allow() {
-    assert_none_settled(&files_allowing_a_layer_lint_out_of_place(), PENDING);
+fn a_lookaround_pattern_lifts_the_ban_for_its_function_only() {
+    let whole_files: Vec<String> = LOOKAROUND_PATTERNS
+        .iter()
+        .map(|&file| file.to_owned())
+        .filter(|file| {
+            let text = fs::read_to_string(workspace().join(file)).unwrap();
+            syn::parse_file(&text)
+                .unwrap()
+                .attrs
+                .iter()
+                .any(|attribute| !allowed_lints(attribute).is_empty())
+        })
+        .collect();
+
+    assert_eq!(whole_files, Vec::<String>::new());
 }
 
 #[test]
 fn domain_imports_no_io() {
-    let offenders = production_sources()
+    let offenders: Vec<String> = production_sources()
         .iter()
         .filter(|source| source.module.first().is_some_and(|layer| layer == "domain"))
         .flat_map(|source| {
@@ -436,8 +420,7 @@ fn domain_imports_no_io() {
         })
         .collect();
 
-    assert_only_pending(&offenders, PENDING_DOMAIN);
-    assert_none_settled(&offenders, PENDING_DOMAIN);
+    assert_eq!(offenders, Vec::<String>::new());
 }
 
 #[test]

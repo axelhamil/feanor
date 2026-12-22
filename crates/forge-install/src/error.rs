@@ -228,7 +228,7 @@ mod tests {
                 1,
             ),
             (
-                PartitionsError::Lsblk("not found".to_owned()).into(),
+                PartitionsError::Refused("not found".to_owned()).into(),
                 "INSTALL_PARTITIONS_PROVIDER_FAILURE",
                 1,
             ),

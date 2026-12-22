@@ -7,7 +7,7 @@ pub struct Mount {
 }
 
 #[must_use]
-pub fn parse(mountinfo: &str) -> Vec<Mount> {
+pub(crate) fn parse(mountinfo: &str) -> Vec<Mount> {
     mountinfo.lines().filter_map(parse_line).collect()
 }
 

@@ -1,5 +1,3 @@
-#![expect(clippy::disallowed_methods)]
-
 use fancy_regex::Regex;
 use forge_kit::Coded;
 
@@ -23,7 +21,7 @@ impl Coded for CausesError {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Diagnosis<'a> {
+pub(super) struct Diagnosis<'a> {
     pub cause: &'a str,
     pub todo: &'a str,
 }
@@ -35,10 +33,10 @@ struct Cause {
 }
 
 #[derive(Debug)]
-pub struct Causes(Vec<Cause>);
+pub(super) struct Causes(Vec<Cause>);
 
 impl Causes {
-    pub fn embedded() -> Result<Self, CausesError> {
+    pub(super) fn embedded() -> Result<Self, CausesError> {
         TABLE
             .split('\n')
             .enumerate()
@@ -49,7 +47,7 @@ impl Causes {
     }
 
     #[must_use]
-    pub fn diagnose(&self, excerpt: &[String]) -> Option<Diagnosis<'static>> {
+    pub(super) fn diagnose(&self, excerpt: &[String]) -> Option<Diagnosis<'static>> {
         self.0
             .iter()
             .find(|cause| {
@@ -68,12 +66,16 @@ fn parse(line: usize, text: &'static str) -> Result<Cause, CausesError> {
         return Err(CausesError::Fields { line });
     };
 
-    let pattern = Regex::new(pattern).map_err(|source| CausesError::Pattern {
+    Ok(Cause {
+        pattern: compile(line, pattern)?,
+        diagnosis: Diagnosis { cause, todo },
+    })
+}
+
+#[expect(clippy::disallowed_methods)]
+fn compile(line: usize, pattern: &str) -> Result<Regex, CausesError> {
+    Regex::new(pattern).map_err(|source| CausesError::Pattern {
         line,
         source: Box::new(source),
-    })?;
-    Ok(Cause {
-        pattern,
-        diagnosis: Diagnosis { cause, todo },
     })
 }

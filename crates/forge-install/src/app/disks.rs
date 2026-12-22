@@ -32,7 +32,7 @@ fn live_media(session: &Session) -> Result<Vec<String>, Interrupted> {
     Ok(chain.stdout.lines().map(str::to_owned).collect())
 }
 
-pub fn list(session: &Session) -> Result<Vec<String>, Interrupted> {
+pub(crate) fn list(session: &Session) -> Result<Vec<String>, Interrupted> {
     let live = live_media(session)?;
     let listing = session.run(&Invocation::new(
         "lsblk",
@@ -41,13 +41,13 @@ pub fn list(session: &Session) -> Result<Vec<String>, Interrupted> {
     Ok(candidates(&listing.stdout, &live))
 }
 
-pub fn others_with_layout(session: &Session, target: &str) -> Result<Vec<String>, Error> {
+pub(crate) fn others_with_layout(session: &Session, target: &str) -> Result<Vec<String>, Error> {
     let listed = partitions::list(session.ports.commands, None);
     session.checkpoint()?;
     Ok(layout_holders(&listed?, target))
 }
 
-pub fn describe(session: &Session, disk: &str) -> Result<String, Interrupted> {
+pub(crate) fn describe(session: &Session, disk: &str) -> Result<String, Interrupted> {
     let size = session.run(&Invocation::new("lsblk", &["-dno", "SIZE", disk]))?;
     let model = session.run(&Invocation::new("lsblk", &["-dno", "MODEL", disk]))?;
     let size = size.line().replace(' ', "");

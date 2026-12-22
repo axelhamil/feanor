@@ -26,7 +26,7 @@ struct Rule {
     marker: String,
 }
 
-pub fn check(tree: &Tree, findings: &mut Findings) -> Result<(), Error> {
+pub(crate) fn check(tree: &Tree, findings: &mut Findings) -> Result<(), Error> {
     let rules = FORBIDDEN
         .iter()
         .map(|(name, pattern)| {

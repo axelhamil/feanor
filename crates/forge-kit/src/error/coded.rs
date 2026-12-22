@@ -15,6 +15,7 @@ pub enum Exit {
     Usage,
     Signal(i32),
     Child(u8),
+    Stated(u8),
 }
 
 impl Exit {
@@ -25,7 +26,7 @@ impl Exit {
             Self::Failure => FAILURE,
             Self::Usage => USAGE,
             Self::Signal(signal) => interrupt::exit_code(signal),
-            Self::Child(code) => code,
+            Self::Child(code) | Self::Stated(code) => code,
         }
     }
 

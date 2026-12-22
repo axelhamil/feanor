@@ -10,8 +10,8 @@ use crate::error::ForkProblem;
 use crate::infra::ask::ask;
 use crate::infra::find::{Plugin, list};
 
-pub const DOCTOR_FLAG: &str = "--forge-doctor";
-pub const ROOT_VARIABLE: &str = "FORGE_DOCTOR_ROOT";
+pub(crate) const DOCTOR_FLAG: &str = "--forge-doctor";
+pub(crate) const ROOT_VARIABLE: &str = "FORGE_DOCTOR_ROOT";
 pub const FORK_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub struct DoctorRun {

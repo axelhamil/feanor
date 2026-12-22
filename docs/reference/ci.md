@@ -91,6 +91,8 @@ The Cargo workspace `crates/` is built with [crane](https://github.com/ipetkov/c
 | `rust-fmt` | always, on `x86_64-linux` | `cargo fmt --check` changes nothing |
 | `rust-deny` | always, on `x86_64-linux` | `cargo deny` (bans, licenses, sources, offline) accepts every dependency: a license of `crates/deny.toml`, crates.io only |
 | `rust-audit` | always, on `x86_64-linux` | `cargo audit` finds no RustSec advisory against `Cargo.lock`, with the advisory database of the `advisory-db` input, which the weekly lock PR refreshes |
+| `rust-machete` | always, on `x86_64-linux` | `cargo machete` finds no dependency a crate declares and does not use |
+| `forge-reference` | always, on `x86_64-linux` | the built-in commands of `forge --help` are the ones the table of [forge.md](forge.md#built-in-commands) documents |
 | `rust-tests` | always, on `x86_64-linux` | every Rust test passes under nextest, the insta snapshots included, never written in CI; among them `forge upstream` lists upstream's breaking changes and merges its release into a branch whose PR lists the upstream commits, or stops cleanly on a conflict, over real git repositories; `crate_graph` and `layering` fail on a dependency or an import that crosses a crate or a layer |
 
 ### Checks of the CI scripts

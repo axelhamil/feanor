@@ -7,18 +7,20 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64 = "0.22"
 clap = { version = "4", features = ["derive"] }
 fancy-regex = "0.19"
 forge-kit = { path = "../forge-kit" }
+rustix = { version = "1", features = ["fs", "process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
 thiserror = "2"
+walkdir = "2"
 
 [dev-dependencies]
 forge-testkit = { path = "../forge-testkit" }
 insta = "1"
-rustix = { version = "1", features = ["process"] }
 
 [lints]
 workspace = true

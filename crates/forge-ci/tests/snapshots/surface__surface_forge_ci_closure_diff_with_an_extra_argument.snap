@@ -1,0 +1,12 @@
+---
+source: forge-ci/tests/surface.rs
+expression: "forge_ci(&[\"closure-diff\", \"develop\", \"extra\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+error: unexpected argument 'extra' found
+
+Usage: forge-ci closure-diff [OPTIONS] <BASE>
+
+For more information, try '--help'.

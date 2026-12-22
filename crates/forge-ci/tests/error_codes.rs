@@ -8,8 +8,11 @@ use forge_ci::jobs::JobsError;
 use forge_ci::model::CheckKey;
 use forge_ci::report::CausesError;
 use forge_ci::results::ResultsError;
-use forge_ci::{badges, build, drv_unchanged, flaky, plan, promote, report, reproducibility};
-use forge_kit::{Coded, ProviderFailure, RunError};
+use forge_ci::{
+    badges, boot_time, build, closure_diff, drv_unchanged, flaky, mirror, pin_kernels, plan,
+    promote, report, reproducibility, try_install, vm_launchers,
+};
+use forge_kit::{Coded, Exit, ProviderFailure, RunError};
 
 fn failure() -> io::Error {
     io::ErrorKind::Other.into()
@@ -123,12 +126,54 @@ fn derivations_reproducibility_flaky() -> Vec<Box<dyn Coded>> {
     ]
 }
 
+fn boot_time_closure_diff_mirror_pin_kernels() -> Vec<Box<dyn Coded>> {
+    vec![
+        Box::new(boot_time::Error::Evaluation {
+            installable: ".#ci.hosts".to_owned(),
+            exit: Exit::Child(7),
+        }),
+        Box::new(boot_time::Error::Evaluated {
+            installable: ".#ci.hosts".to_owned(),
+            source: invalid(),
+        }),
+        Box::new(boot_time::Error::Record {
+            host: "example".to_owned(),
+            source: invalid(),
+        }),
+        Box::new(boot_time::Error::Files(provider())),
+        Box::new(closure_diff::Error::Hosts(invalid())),
+        Box::new(closure_diff::Error::Nvd(RunError::TimedOut)),
+        Box::new(mirror::Error::Push(RunError::TimedOut)),
+        Box::new(pin_kernels::Error::NoToken("forge".to_owned())),
+        Box::new(pin_kernels::Error::Pins(invalid())),
+    ]
+}
+
+fn try_install_vm_launchers() -> Vec<Box<dyn Coded>> {
+    vec![
+        Box::new(try_install::Error::Device("/dev/sda".to_owned())),
+        Box::new(try_install::Error::Host {
+            host: "nowhere".to_owned(),
+            known: "example".to_owned(),
+        }),
+        Box::new(try_install::Error::Kvm(PathBuf::from("/dev/kvm"))),
+        Box::new(try_install::Error::NoHome),
+        Box::new(try_install::Error::NoIso(PathBuf::from("iso"))),
+        Box::new(try_install::Error::NoSocket),
+        Box::new(try_install::Error::Files(provider())),
+        Box::new(try_install::Error::Run(RunError::TimedOut)),
+        Box::new(vm_launchers::Error::Read(provider())),
+    ]
+}
+
 #[test]
 fn error_codes() {
     let errors = shared()
         .into_iter()
         .chain(plan_build_report_promote_badges())
-        .chain(derivations_reproducibility_flaky());
+        .chain(derivations_reproducibility_flaky())
+        .chain(boot_time_closure_diff_mirror_pin_kernels())
+        .chain(try_install_vm_launchers());
 
     let table: Vec<String> = errors
         .map(|error| format!("{} -> {}", error.code(), error.exit().code()))

@@ -146,41 +146,30 @@ in
               pkgs.openssh
             ];
           };
-        }
-        // {
-          closure-diff = pkgs.writeShellApplication {
-            name = "closure-diff";
+          closure-diff = {
+            command = "closure-diff";
             runtimeInputs = [
               pkgs.git
               pkgs.nvd
             ];
-            text = builtins.readFile ./closure-diff.sh;
           };
-
-          ci-boot-time = pkgs.writeShellApplication {
-            name = "ci-boot-time";
+          ci-boot-time = {
+            command = "boot-time";
+            runtimeInputs = [ pkgs.nix ];
+          };
+          ci-mirror = {
+            command = "mirror";
+            runtimeInputs = [ pkgs.git ];
+          };
+          ci-pin-kernels = {
+            command = "pin-kernels";
             runtimeInputs = [
               pkgs.nix
-              pkgs.jq
-              pkgs.coreutils
+              pkgs.cachix
             ];
-            text = builtins.readFile ./ci-boot-time.sh;
           };
-
-          ci-mirror = pkgs.writeShellApplication {
-            name = "ci-mirror";
-            runtimeInputs = [
-              pkgs.git
-              pkgs.coreutils
-            ];
-            text = builtins.readFile ./ci-mirror.sh;
-          };
-
-          ci-pin-kernels = import ./_ci-pin-kernels.nix {
-            inherit pkgs;
-            inherit (pkgs) nix cachix;
-          };
-
+        }
+        // {
           sync-develop = pkgs.writeShellApplication {
             name = "sync-develop";
             runtimeInputs = [ pkgs.git ];

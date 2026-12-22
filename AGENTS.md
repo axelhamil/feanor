@@ -50,7 +50,7 @@ The dendritic pattern: `flake.nix` hands `modules/` to `import-tree`, and every 
 - **Helpers** live in `config.helpers` (`modules/flake/helpers/`, one file per topic), read with `inherit (config.helpers) <name>;`. App values go through `helpers.mkDefaults`; lists meant to be extended stay plain.
 - **Layout.** One folder per tool under `modules/{flake,features,apps,users,hosts}`, never a loose `.nix` file at layer level (`flake/helpers/` excepted). `users/` and `hosts/` belong to the fork; upstream keeps them minimal (the person `alice`, the hosts `example`, `example-server`, `example-pi`).
 - **`forge init` rewrites the examples by line** (`crates/forge-init/src/`): the `"name" # description` lines of `features`, `hardware`, `apps`; the plain host fields (`system`, `profile`, `flake`, `timeZone`, `locale`, `keyboard`), the person fields (`fullName`, `email`), the `users.alice = {` line, the `flake = "github:` and `"auto-upgrade"` lines. Keep that layout. The `init` check runs it on copies of the flake (`modules/flake/init/_call-fork.nix`, locked inputs, no fetch) and evaluates every remaining host's `toplevel.drvPath`.
-- **Rust**: `crates/` has its own rules in `crates/AGENTS.md`; read it before touching a crate.
+- **Rust**: `forge` runs on hosts; `forge-ci` holds the CI scripts and developer tools (`try-install`), never on a host. `crates/` has its own rules in `crates/AGENTS.md`; read it before touching a crate.
 
 Modules shipped by Fëanor stay generic: no user name, host name, path or personal value in them. Personal values belong in `hosts/` and `users/`, or behind an option with a neutral default.
 

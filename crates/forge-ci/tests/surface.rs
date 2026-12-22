@@ -128,3 +128,58 @@ fn surface_forge_ci_flaky_report_without_arguments() {
 fn surface_forge_ci_flaky_report_with_an_extra_argument() {
     insta::assert_snapshot!(forge_ci(&["flaky-report", "results", "history", "extra"]));
 }
+
+#[test]
+fn surface_forge_ci_boot_time_without_arguments() {
+    insta::assert_snapshot!(forge_ci(&["boot-time"]));
+}
+
+#[test]
+fn surface_forge_ci_boot_time_with_an_extra_argument() {
+    insta::assert_snapshot!(forge_ci(&["boot-time", "flake", "out", "extra"]));
+}
+
+#[test]
+fn surface_forge_ci_closure_diff_without_arguments() {
+    insta::assert_snapshot!(forge_ci(&["closure-diff"]));
+}
+
+#[test]
+fn surface_forge_ci_closure_diff_with_an_extra_argument() {
+    insta::assert_snapshot!(forge_ci(&["closure-diff", "develop", "extra"]));
+}
+
+#[test]
+fn surface_forge_ci_mirror_without_arguments() {
+    insta::assert_snapshot!(forge_ci(&["mirror"]));
+}
+
+#[test]
+fn surface_forge_ci_mirror_with_an_extra_argument() {
+    insta::assert_snapshot!(forge_ci(&["mirror", "https://example.org/x.git", "extra"]));
+}
+
+#[test]
+fn surface_forge_ci_pin_kernels_without_arguments() {
+    insta::assert_snapshot!(forge_ci(&["pin-kernels"]));
+}
+
+#[test]
+fn surface_forge_ci_pin_kernels_with_an_extra_argument() {
+    insta::assert_snapshot!(forge_ci(&["pin-kernels", "forge", "extra"]));
+}
+
+#[test]
+fn surface_forge_ci_try_install_help() {
+    insta::assert_snapshot!(forge_ci(&["try-install", "--help"]));
+}
+
+#[test]
+fn surface_forge_ci_try_install_without_arguments() {
+    insta::assert_snapshot!(forge_ci(&["try-install"]));
+}
+
+#[test]
+fn surface_forge_ci_check_vm_launchers_without_arguments() {
+    insta::assert_snapshot!(forge_ci(&["check-vm-launchers"]));
+}

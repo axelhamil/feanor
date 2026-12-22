@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use super::Machine;
 use super::executable::find_in_path;
+use crate::interrupt::Flag;
 use crate::invocation::{Invocation, Output};
 use crate::ports::commands::{Answer, Commands};
 use crate::process::run_error::RunError;
@@ -23,6 +24,21 @@ impl Commands for Machine {
         }
         self.stopping.die_if_stopping();
         answer
+    }
+}
+
+impl Machine {
+    pub fn attach_until_stopped(
+        &self,
+        invocation: &Invocation,
+        interrupt: &Flag,
+    ) -> Result<Answer, RunError> {
+        process::status_until_stopped(&mut command(invocation), interrupt)
+            .map(exited)
+            .map_err(|source| RunError::Spawn {
+                program: invocation.program.clone(),
+                source,
+            })
     }
 }
 
@@ -111,7 +127,7 @@ mod tests {
     use std::time::Instant;
 
     use super::*;
-    use crate::interrupt::{Flag, SIGTERM};
+    use crate::interrupt::SIGTERM;
 
     thread_local! {
         static DIED_OF: Cell<Option<i32>> = const { Cell::new(None) };
@@ -190,6 +206,17 @@ mod tests {
         assert!(matches!(answer, Err(RunError::TimedOut)));
         assert!(started.elapsed() < Duration::from_secs(5));
         assert_eq!(DIED_OF.get(), Some(SIGTERM));
+    }
+
+    #[test]
+    fn an_attached_child_is_stopped_and_its_caller_goes_on() {
+        let started = Instant::now();
+        let sleep = Invocation::new("sleep", &["30"]);
+
+        let answer = Machine::new(None).attach_until_stopped(&sleep, &Flag::raised_by(SIGTERM));
+
+        assert!(!answer.unwrap().succeeded());
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 
     #[test]

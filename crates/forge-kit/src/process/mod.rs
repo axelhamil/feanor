@@ -11,7 +11,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use rustix::io::Errno;
-use rustix::process::{Pid, Signal, WaitId, WaitIdOptions, kill_process_group, waitid};
+use rustix::process::{
+    Pid, Signal, WaitId, WaitIdOptions, kill_process, kill_process_group, waitid,
+};
 use zeroize::Zeroizing;
 
 use crate::interrupt::{self, Flag};
@@ -19,6 +21,7 @@ use crate::interrupt::{self, Flag};
 pub const OUTPUT_LIMIT: u64 = 1024 * 1024;
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 const GRACE: Duration = Duration::from_secs(5);
+const UNLIMITED: Duration = Duration::from_hours(24 * 365);
 
 #[derive(Debug)]
 pub struct Captured {
@@ -141,6 +144,22 @@ pub fn status_within(
         .stderr(Stdio::null())
         .spawn()?;
     finish(&mut child, deadline, stopping)
+}
+
+pub(crate) fn status_until_stopped(
+    command: &mut Command,
+    interrupt: &Flag,
+) -> io::Result<ExitStatus> {
+    let stopping = Stopping::on(Some(interrupt.clone()));
+    let mut child = command.spawn()?;
+    let pid = Pid::from_child(&child);
+    if !exits_before(pid, Instant::now() + UNLIMITED, Some(&stopping))? {
+        kill_process(pid, Signal::TERM)?;
+        if !exits_before(pid, Instant::now() + GRACE, None)? {
+            child.kill()?;
+        }
+    }
+    child.wait()
 }
 
 fn finish(

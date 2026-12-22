@@ -4,12 +4,24 @@ mod commands;
 
 use std::ffi::OsString;
 use std::io;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
+use clap::builder::NonEmptyStringValueParser;
 use clap::{Parser, Subcommand};
-use forge_ci::{badges, build, drv_unchanged, flaky, plan, promote, report, reproducibility};
+use forge_ci::{
+    badges, boot_time, build, closure_diff, drv_unchanged, flaky, mirror, pin_kernels, plan,
+    promote, report, reproducibility, try_install, vm_launchers,
+};
 use forge_kit::interrupt::Flag;
-use forge_kit::{Coded, Exit, Machine};
+use forge_kit::{Coded, Exit, Machine, Revision};
+
+const TRY_INSTALL: &str = "Installs <HOST> from its installer ISO in a local QEMU window, as on a new machine: UEFI firmware
+with Secure Boot in setup mode, a software TPM2 and a blank disk image. Run it from your fork:
+it builds .#installer-<HOST> first. The disk image, the firmware variables and the TPM state
+live in $XDG_STATE_HOME/try-install/<HOST>/, so running it again boots the installed system.
+
+It never touches a real disk: to install on a machine, boot the ISO on it (docs/tutorials/install.md).";
 
 #[derive(Parser)]
 #[command(
@@ -139,14 +151,79 @@ enum Command {
         )]
         args: Vec<OsString>,
     },
+    #[command(about = "Read the boot times the binary cache holds, without building")]
+    BootTime {
+        #[arg(help = "The flake whose boot tests are read")]
+        flake_ref: String,
+        #[arg(help = "Where boot-time.json is written")]
+        out_dir: PathBuf,
+    },
+    #[command(about = "Compare the packages of every host with a base revision")]
+    ClosureDiff {
+        #[arg(help = "The revision or branch to compare with")]
+        base: Revision,
+        #[arg(long, help = "Only say why nothing was built, as BUILD=false does")]
+        no_build: bool,
+    },
+    #[command(about = "Push main and the deploy branches to a mirror")]
+    Mirror {
+        #[arg(
+            help = "The git URL of the mirror",
+            value_parser = NonEmptyStringValueParser::new()
+        )]
+        url: String,
+    },
+    #[command(about = "Pin the host kernels a Cachix cache holds, so it never evicts them")]
+    PinKernels {
+        #[arg(
+            help = "The name of the Cachix cache",
+            value_parser = NonEmptyStringValueParser::new()
+        )]
+        cache: String,
+    },
+    #[command(
+        about = "Install a host from its installer ISO in a local QEMU window",
+        long_about = TRY_INSTALL,
+        override_usage = "nix run .#try-install -- <HOST> [--disk-size SIZE] [--reset]"
+    )]
+    TryInstall {
+        #[arg(help = "A host that lists \"disk\" in features")]
+        host: String,
+        #[arg(
+            long,
+            value_name = "SIZE",
+            default_value = "32G",
+            help = "Size of the disk image when it is created"
+        )]
+        disk_size: try_install::DiskSize,
+        #[arg(
+            long,
+            help = "Erase the disk, the firmware variables and the TPM, then start again"
+        )]
+        reset: bool,
+    },
+    #[command(about = "Name the test scripts that start a VM without machine_command")]
+    CheckVmLaunchers {
+        #[arg(help = "The modules folder of the flake")]
+        modules_dir: PathBuf,
+        #[arg(
+            value_name = "RUN_SCRIPT",
+            help = "A script, relative to that folder, that may start a NixOS run script"
+        )]
+        run_scripts: Vec<String>,
+    },
 }
 
 fn main() -> ExitCode {
+    if let Err(refusal) = commands::try_install::refuse_devices() {
+        return finish(Err(refusal));
+    }
+
     let command = Cli::parse().command;
     let stop = Flag::register()
         .inspect_err(|error| eprintln!("forge-ci: cannot watch for signals: {error}"))
         .ok();
-    let machine = Machine::new(stop);
+    let machine = Machine::new(stop.clone());
     let out = &mut io::stdout();
     let err = &mut io::stderr();
     match command {
@@ -198,6 +275,42 @@ fn main() -> ExitCode {
             out,
             err,
         )),
+        Command::BootTime { flake_ref, out_dir } => {
+            finish(boot_time::run(&flake_ref, &out_dir, &machine, out, err))
+        }
+        Command::ClosureDiff { base, no_build } => finish(closure_diff::run(
+            &base,
+            no_build,
+            &commands::closure_diff_environment(),
+            &machine,
+            out,
+        )),
+        Command::Mirror { url } => {
+            finish(mirror::run(&url, &commands::mirror_environment(), &machine))
+        }
+        Command::PinKernels { cache } => finish(pin_kernels::run(
+            &cache,
+            &commands::pin_kernels_environment(),
+            &machine,
+            out,
+            err,
+        )),
+        Command::TryInstall {
+            host,
+            disk_size,
+            reset,
+        } => {
+            let request = try_install::Request {
+                host,
+                disk_size,
+                reset,
+            };
+            finish(commands::try_install::run(&request, &machine, stop, out))
+        }
+        Command::CheckVmLaunchers {
+            modules_dir,
+            run_scripts,
+        } => finish(vm_launchers::run(&modules_dir, &run_scripts, err)),
     }
 }
 

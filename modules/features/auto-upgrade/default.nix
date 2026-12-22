@@ -19,14 +19,12 @@
 
       matches = patterns: url: lib.any (pattern: lib.match pattern url != null) patterns;
 
-      fetchable = matches [
-        "(https|file)://.+"
-        "/.+"
-      ];
+      urls = lib.importJSON ../../../crates/forge-contracts/mirror-urls.json;
+
+      fetchable = matches urls.fetchable;
 
       overSsh =
-        url:
-        lib.hasPrefix "ssh://" url || !(lib.hasInfix "://" url) && matches [ "([^@/:]+@)?[^/:]+:.+" ] url;
+        url: matches urls.overSsh url || !(lib.hasInfix "://" url) && matches [ urls.scpLike ] url;
 
       sshMirrors = lib.filter overSsh mirrors;
 

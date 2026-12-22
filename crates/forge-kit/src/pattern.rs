@@ -1,19 +1,20 @@
 #![expect(clippy::disallowed_methods)]
 
 use crate::error::coded::Coded;
+use std::borrow::Cow;
 use std::sync::OnceLock;
 
 use regex::{CaptureMatches, Captures, Regex};
 
 pub struct Pattern {
-    source: &'static str,
+    source: Cow<'static, str>,
     compiled: OnceLock<Result<Regex, regex::Error>>,
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("invalid pattern {source_text}: {error}")]
 pub struct PatternInvalid {
-    source_text: &'static str,
+    source_text: Cow<'static, str>,
     error: regex::Error,
 }
 
@@ -21,7 +22,15 @@ impl Pattern {
     #[must_use]
     pub const fn new(source: &'static str) -> Self {
         Self {
-            source,
+            source: Cow::Borrowed(source),
+            compiled: OnceLock::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn whole(source: &str) -> Self {
+        Self {
+            source: Cow::Owned(format!("^(?s:{source})$")),
             compiled: OnceLock::new(),
         }
     }
@@ -43,10 +52,10 @@ impl Pattern {
 
     fn compiled(&self) -> Result<&Regex, PatternInvalid> {
         self.compiled
-            .get_or_init(|| Regex::new(self.source))
+            .get_or_init(|| Regex::new(&self.source))
             .as_ref()
             .map_err(|error| PatternInvalid {
-                source_text: self.source,
+                source_text: self.source.clone(),
                 error: error.clone(),
             })
     }
@@ -99,6 +108,15 @@ mod tests {
             .unwrap()
             .and_then(|captures| captures.get(1).map(|group| group.as_str()));
         assert_eq!(captured, Some("bbb"));
+    }
+
+    #[test]
+    fn a_whole_pattern_matches_the_text_from_end_to_end() {
+        let pattern = Pattern::whole("a|b.+");
+
+        for (text, matches) in [("a", true), ("bcd", true), ("ab", false), ("xa", false)] {
+            assert_eq!(pattern.is_match(text).ok(), Some(matches), "{text}");
+        }
     }
 
     #[test]

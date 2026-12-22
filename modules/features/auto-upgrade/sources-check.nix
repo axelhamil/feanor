@@ -25,23 +25,9 @@ let
       warned = lib.filter aboutMirrors machine.config.warnings;
     };
 
-  cleartext = [
-    "http://example.org/alice/nixos.git"
-    "git://example.org/alice/nixos.git"
-    "mirror.git"
-  ];
+  examples = lib.importJSON ../../../crates/forge-contracts/tests/fixtures/mirror-urls-examples.json;
 
-  overSsh = [
-    "ssh://git@codeberg.org/alice/nixos.git"
-    "git@codeberg.org:alice/nixos.git"
-    "nas:/srv/mirror.git"
-  ];
-
-  accepted = [
-    "https://codeberg.org/alice/nixos.git"
-    "file:///srv/mirror.git"
-    "/srv/mirror.git"
-  ];
+  inherit (examples) accepted cleartext overSsh;
 in
 {
   perSystem =

@@ -1,7 +1,7 @@
-use forge_kit::{Pattern, PatternInvalid, Revision};
+use forge_contracts::auto_upgrade::urls::{UrlsInvalid, scp_like};
+use forge_kit::{Pattern, Revision};
 
 pub(crate) static SSH_URL: Pattern = Pattern::new(r"^ssh://([^@/]+@)?([^/:]+)(:[0-9]+)?/(.+)$");
-pub(crate) static SCP_LIKE: Pattern = Pattern::new(r"^([^@/:]+@)?([^/:]+):(.+)$");
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Found {
@@ -11,33 +11,19 @@ pub(crate) enum Found {
     Unreachable,
 }
 
-pub(crate) fn over_https(url: &str) -> Result<String, PatternInvalid> {
-    if let Some([host, path]) = groups(&SSH_URL, url, [2, 4])? {
-        return Ok(format!("https://{host}/{path}"));
-    }
-    if !url.contains("://")
-        && let Some([host, path]) = groups(&SCP_LIKE, url, [2, 3])?
+pub(crate) fn over_https(url: &str) -> Result<String, UrlsInvalid> {
+    if let Some(captures) = SSH_URL.captures(url)?
+        && let Some((host, path)) = captures.get(2).zip(captures.get(4))
     {
+        return Ok(format!("https://{}/{}", host.as_str(), path.as_str()));
+    }
+    if let Some((host, path)) = scp_like(url)? {
         return Ok(format!(
             "https://{host}/{}",
             path.strip_prefix('/').unwrap_or(path)
         ));
     }
     Ok(url.to_owned())
-}
-
-fn groups<'a>(
-    pattern: &Pattern,
-    url: &'a str,
-    [first, second]: [usize; 2],
-) -> Result<Option<[&'a str; 2]>, PatternInvalid> {
-    let Some(captures) = pattern.captures(url)? else {
-        return Ok(None);
-    };
-    let group = |index: usize| captures.get(index).map(|found| found.as_str());
-    Ok(group(first)
-        .zip(group(second))
-        .map(|(first, second)| [first, second]))
 }
 
 #[cfg(test)]
@@ -66,6 +52,14 @@ mod tests {
             ),
             ("file:///srv/mirror.git", "file:///srv/mirror.git"),
             ("/srv/mirror.git", "/srv/mirror.git"),
+            (
+                "ssh://git@git.example.org:22/alice/nixos.git",
+                "https://git.example.org/alice/nixos.git",
+            ),
+            (
+                "https://alice@git.example.org:8443/alice/nixos.git",
+                "https://alice@git.example.org:8443/alice/nixos.git",
+            ),
             ("ssh://host:port/x", "ssh://host:port/x"),
         ];
 

@@ -99,7 +99,7 @@ list of string
 
 
 
-Where the machine updates from: a git checkout on the machine, which ` forge update ` pulls then switches to, or a flake reference such as ` github:<owner>/<repo> `\. The ` auto-upgrade ` feature pulls the ` deploy/<host> ` branch of that fork (of the checkout’s ` origin ` remote)\. A checkout is kept across boots on a wiped ` / `, and in a wiped home\.
+Where the machine updates from: a git checkout on the machine, which ` forge update ` pulls then switches to, or a flake reference such as ` github:<owner>/<repo> `\. The ` auto-upgrade ` feature pulls the ` deploy/<host> ` branch of that fork (of the checkout’s ` origin ` remote, whose URL follows the rule of ` mirrors `)\. A checkout is kept across boots on a wiped ` / `, and in a wiped home\.
 
 
 
@@ -218,7 +218,7 @@ string
 
 
 
-Extra git URLs of the fork, tried in order when the first one is unreachable: ` https:// `, ` ssh:// `, an scp-like ` user@host:path `, ` file:// ` or an absolute path\. ` http:// ` and ` git:// ` are refused, since they are not encrypted\. ` auto-upgrade ` runs as root, so an ssh mirror needs a root SSH key that survives a reboot and the mirror’s host in ` programs.ssh.knownHosts `, and warns otherwise\.
+Extra git URLs of the fork, tried in order when the first one is unreachable: ` https:// `, ` ssh:// `, an scp-like ` user@host:path `, ` file:// ` or an absolute path\. Any other URL is refused, such as ` http:// ` and ` git:// `, which are not encrypted\. ` auto-upgrade ` runs as root, so an ssh mirror needs a root SSH key that survives a reboot and the mirror’s host in ` programs.ssh.knownHosts `, and warns otherwise\.
 
 
 

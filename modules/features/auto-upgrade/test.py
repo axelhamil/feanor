@@ -201,10 +201,15 @@ def set_origin(url):
     )
 
 
-for cleartext in ["http://github.com/alice/nixos.git", "git://github.com/alice/nixos.git"]:
+for cleartext in [
+    "http://github.com/alice/nixos.git",
+    "git://github.com/alice/nixos.git",
+    "ftp://github.com/alice/nixos.git",
+    "../nixos.git",
+]:
     set_origin(cleartext)
     state = desktop_run()
-    assert state["outcome"] == "refused", f"auto-upgrade fetched from the cleartext origin {cleartext}: {state}"
+    assert state["outcome"] == "refused", f"auto-upgrade fetched from the refused origin {cleartext}: {state}"
     assert "not encrypted" in state["message"], state
 set_origin("git@github.com:alice/nixos.git")
 

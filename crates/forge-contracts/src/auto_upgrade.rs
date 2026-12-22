@@ -1,3 +1,5 @@
+pub mod urls;
+
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub const STATE_FILE: &str = "state.json";

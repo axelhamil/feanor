@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use forge_kit::{Coded, ConfigError, PatternInvalid, ProviderFailure, RunError};
+use forge_contracts::auto_upgrade::urls::UrlsInvalid;
+use forge_kit::{Coded, ConfigError, ProviderFailure, RunError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -19,7 +20,7 @@ pub enum Error {
         source: Option<RunError>,
     },
     #[error(transparent)]
-    Pattern(#[from] PatternInvalid),
+    Urls(#[from] UrlsInvalid),
     #[error(transparent)]
     Provider(#[from] ProviderFailure),
 }
@@ -30,7 +31,7 @@ impl Coded for Error {
             Self::Config(error) => error.code(),
             Self::InitRepository { .. } => "AUTO_UPGRADE_REPOSITORY_PROVIDER_FAILURE",
             Self::ReadCandidate { .. } => "AUTO_UPGRADE_CANDIDATE_PROVIDER_FAILURE",
-            Self::Pattern(error) => error.code(),
+            Self::Urls(error) => error.code(),
             Self::Provider(_) => "AUTO_UPGRADE_SYSTEM_PROVIDER_FAILURE",
         }
     }
@@ -59,7 +60,7 @@ mod tests {
                 reference: "refs/candidates/0".to_owned(),
                 source: Some(RunError::TimedOut),
             },
-            Error::Pattern(Pattern::new("(").is_match("").unwrap_err()),
+            Error::Urls(Pattern::new("(").is_match("").unwrap_err().into()),
             Error::Provider(ProviderFailure {
                 action: "lock",
                 path: PathBuf::from("/state/lock"),

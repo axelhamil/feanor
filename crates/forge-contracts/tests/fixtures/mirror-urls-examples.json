@@ -1,0 +1,27 @@
+{
+  "accepted": [
+    "https://codeberg.org/alice/nixos.git",
+    "https://github.com/alice/nixos",
+    "https://alice@git.example.org:8443/alice/nixos.git",
+    "https://alice:token@git.example.org/alice/nixos.git",
+    "file:///srv/mirror.git",
+    "/srv/mirror.git"
+  ],
+  "overSsh": [
+    "ssh://git@codeberg.org/alice/nixos.git",
+    "ssh://git@git.example.org:22/alice/nixos.git",
+    "ssh://",
+    "git@codeberg.org:alice/nixos.git",
+    "nas:/srv/mirror.git"
+  ],
+  "cleartext": [
+    "http://example.org/alice/nixos.git",
+    "http://example.org:80/alice/nixos.git",
+    "http://alice@example.org:8080/alice/nixos.git",
+    "git://example.org/alice/nixos.git",
+    "ftp://example.org/alice/nixos.git",
+    "git+https://example.org/alice/nixos.git",
+    "mirror.git",
+    "../mirror.git"
+  ]
+}

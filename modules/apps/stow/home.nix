@@ -31,6 +31,7 @@ in
     directory = lib.mkOption {
       type = lib.types.str;
       default = "${config.home.homeDirectory}/dotfiles";
+      defaultText = lib.literalExpression "\"\${config.home.homeDirectory}/dotfiles\"";
       description = "Path to your dotfiles clone: a mirror of your home, or one directory per stow package.";
     };
 

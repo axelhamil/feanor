@@ -23,7 +23,7 @@ in
       type = types.attrsOf (types.listOf (types.strMatching ":?[^:\n]+"));
       default = { };
       example = {
-        alice = [ ":owBYz...,pSJ7...,es256,+presence" ];
+        "<user>" = [ ":owBYz...,pSJ7...,es256,+presence" ];
       };
       description = "Security keys that log each user in and run `sudo` without a password, as printed by `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge`. Filled from the `users.users.<name>.u2fKeys` of each account.";
     };

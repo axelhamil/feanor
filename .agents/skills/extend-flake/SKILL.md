@@ -87,6 +87,7 @@ in
 
 - Index: `<name> = ./features/<name>;` in the `features` of `modules/default.nix`.
 - Several files: `default.nix` imports the others (`imports = [ ./rollback.nix ];`), as `disk` and `secure-boot`.
+- A setting NixOS lacks: `options.<name>.<setting> = lib.mkOption { type; default; description; }` in that module, as `hibernate.swapSize`. The description is required; add `defaultText` when the default reads `config`, or the page shows the value of a machine with every module on. Then `nix run .#options-doc` writes it to `docs/reference/options.md`.
 - Real ones: `nix-ld` (smallest), `printing` (`doctor.ephemeralPaths`), `docker` (home state through `persistInEveryHome`), `secrets` (a module of a flake input, `imports = [ inputs.sops-nix.nixosModules.sops ];`).
 - Test: `check.nix` as for an app, with `featureCheck "<name>" { machine = { }; testScripts = [ ./test.py ]; }`, giving `feature-<name>`. Persistence in the test: `machine.environment.persistence."/persist".enable = true;`. An emulated device that needs another QEMU build: `qemu = pkgs: pkgs.qemu_test.override { canokeySupport = true; };`, as `fido2`. A test longer than 2 minutes in CI sets `globalTimeout` (seconds, 400 by default) to about 3 times its duration, as `plymouth`.
 - Docs: a section in the matching `docs/` page (`reference/services.md`, `reference/dev.md`...), whose heading names the feature in backticks (the `docs` check fails otherwise), and its name in the `features` row of the README's "Make it yours" table.

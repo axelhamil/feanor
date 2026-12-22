@@ -20,6 +20,7 @@ in
     type = lib.types.str;
     readOnly = true;
     default = lib.optionalString config.environment.persistence."/persist".enable "/persist";
+    defaultText = lib.literalExpression "lib.optionalString config.environment.persistence.\"/persist\".enable \"/persist\"";
     description = "Prefix for state read before the impermanence bind mounts exist (activation scripts) or kept outside them: `/persist` when persistence is on, empty otherwise.";
   };
 

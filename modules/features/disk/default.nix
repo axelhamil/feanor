@@ -52,6 +52,7 @@ in
         "Please enter passphrase for disk"
       else
         "password query on /dev/tty1";
+    defaultText = lib.literalMD "`Please enter passphrase for disk` with Plymouth, else `password query on /dev/tty1`";
     description = "Console text a test waits for before it types the LUKS passphrase of the installed disk.";
   };
 
@@ -62,6 +63,7 @@ in
       unlock_prompt = ${builtins.toJSON config.disk.unlockPrompt}
     ''
     + builtins.readFile ./unlock-disk.py;
+    defaultText = lib.literalMD "`unlock-disk.py`, after a line setting `unlock_prompt` to `disk.unlockPrompt`";
     description = "Python defining `unlock_disk(machine)` and `test_passphrase` for a test that boots the installed disk and types the passphrase at the prompt this host shows.";
   };
 

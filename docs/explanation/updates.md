@@ -246,6 +246,8 @@ Name both in their index, as a set of names and paths: `my-laptop = ./my-laptop;
 
 Two things the registry did on its own are yours to write: `isNormalUser = true;`, and the login shell (`shell = pkgs.zsh;`, no longer deduced from the `zsh` app). The rest stays automatic: the password in `/persist/passwords/<you>`, the `networkmanager` group and the home-manager state version.
 
+Another flake that imports a module of yours names it with its namespace: `flake.modules.nixos.features-disk`, `flake.modules.homeManager.apps-zsh`.
+
 Before you switch, compare the system with the one it replaces: `nix run .#closure-diff -- <the commit before the merge>` prints no package you did not expect.
 
 ### Weekly PRs
@@ -302,7 +304,7 @@ Add the `auto-upgrade` feature to a host to have it follow the version CI valida
 
 1. **CI picks the version.** Once every check of a host passes on `main`, CI moves the `deploy/<host>` branch of your fork to that commit, with the token of the bot App ([ci.md](../how-to/ci.md#validated-versions-per-machine)). Without the App, no `deploy/<host>` branch ever exists and the machine stays `waiting`.
 2. **The machine fetches it daily.** Every day from 04:00, randomized over 45 minutes, `auto-upgrade.service` runs `forge auto-upgrade`, which fetches that branch and builds it; run it by hand as root to try it now ([forge.md](../reference/forge.md)). A machine that was off catches up at its next start, and a run started while another one is still going stops without changing anything.
-3. **It installs it for the next boot.** It applies the new version with `nixos-rebuild boot`: the machine keeps running what it runs, and starts the new version at the next reboot. Set `autoUpgrade.operation = "switch"` in the host's `module` to start it right away.
+3. **It installs it for the next boot.** It applies the new version with `nixos-rebuild boot`: the machine keeps running what it runs, and starts the new version at the next reboot. Set `autoUpgrade.operation = "switch"` in the host to start it right away.
 4. **A bad version rolls back.** On a host with `disk`, a new version that does not start is abandoned on its own after 3 tries ([install.md](../tutorials/install.md#going-back-to-the-previous-generation)).
 
 On a Raspberry Pi (`pi` profile), it builds nothing itself (`autoUpgrade.allowLocalBuild = false`). It substitutes everything from the binary cache and its remote builders, so a Pi upgrades only to a version CI built and cached (`<host>-toplevel`). A version the cache does not hold yet waits for the next run.
@@ -319,7 +321,7 @@ A checkout must belong to an admin. `auto-upgrade` trusts its remote only when r
 When that source is down, it tries the host's `update.mirrors` in order:
 
 ```nix
-configurations.nixos.my-server = {
+update = {
   flake = "github:<owner>/<repo>";
   mirrors = [ "https://codeberg.org/<owner>/<repo>.git" ];
 };

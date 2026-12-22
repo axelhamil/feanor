@@ -1,862 +1,279 @@
-# Host options
+# Options
 
-> Hosts and people are plain NixOS modules now: no field below builds a machine any more. What to write instead: [updates.md](../explanation/updates.md#migrate-your-own-host-and-person). This page goes away with the registry.
+Every option this flake adds, next to [those of NixOS](https://search.nixos.org/options) and [home-manager](https://home-manager-options.extranix.com). Set one in a host, `modules/hosts/<host>/default.nix`. One marked home-manager goes in `home-manager.users.<you>`, in your person's file.
 
-Fields of `configurations.nixos.<host>`, set in `modules/hosts/<host>/default.nix`. Generated from [`modules/flake/hosts/options.nix`](../../modules/flake/hosts/options.nix) by `nix run .#options-doc`: do not edit by hand.
+An option exists once the module that declares it is imported; every host imports those of `modules/features/base`.
 
-## apps
+Generated from the modules by `nix run .#options-doc`: do not edit by hand.
 
-Apps for every user of the machine: an app of ` modules/apps/<name> ` with its NixOS and home-manager config when there is one (` hyprland ` is the window manager; its bar, launcher, terminal and lock screen are apps of their own), else the package of that name in the host’s pkgs, overlays included (` kdePackages.kate ` works)\. Unfree packages named here are allowed; a wrapper whose unfree part is an inner package (` steam `) still needs that name in ` nixpkgs.config.allowUnfreePackages `\.
+## `autoUpgrade.*`
 
+### `autoUpgrade.allowLocalBuild`
 
+Whether `auto-upgrade` may build what the binary cache lacks on the machine itself; when false it waits for the cache.
 
-*Type:*
-list of string
+- Type: `boolean`
+- Default: `true`
+- Declared in [`modules/features/base/update`](../../modules/features/base/update)
 
+### `autoUpgrade.operation`
 
+How `auto-upgrade` applies a new version: `boot` makes it the default for the next boot, `switch` also starts it now.
 
-*Default:*
+- Type: `one of "boot", "switch"`
+- Default: `"boot"`
+- Declared in [`modules/features/base/update`](../../modules/features/base/update)
 
-```nix
-[ ]
-```
+## `disk.*`
 
+### `disk.device`
 
+Whole disk that disko wipes and formats at install. The installed system mounts its partitions by label, so this only matters to the install; the installer ISO and `disko-install --disk main` set it there. The default can never exist, so a forgotten device erases nothing.
 
-*Example:*
+- Type: `string`
+- Default: `"/dev/null/no-disk-chosen"`
+- Example: `"/dev/disk/by-id/nvme-Samsung_SSD_990_PRO_2TB_S7DNNJ0X123456A"`
+- Declared in [`modules/features/disk`](../../modules/features/disk)
 
-```nix
-[
-  "hyprland"
-  "firefox"
-  "vlc"
-]
-```
+### `disk.passphraseFile`
 
+File disko reads the LUKS passphrase from at install, without a trailing newline.
 
+- Type: `string`, read-only
+- Default: `"/tmp/secret.key"`
+- Declared in [`modules/features/disk`](../../modules/features/disk)
 
-## facter
+### `disk.testInstaller`
 
+Whether CI also runs `<host>-installer`: it boots the installer ISO of this host, installs on a blank disk and boots the result. Each one builds a whole ISO, so keep it to a light host.
 
+- Type: `boolean`
+- Default: `false`
+- Declared in [`modules/features/disk`](../../modules/features/disk)
 
-Hardware report of the machine from nixos-facter, which the installer ISO saves in ` /persist/facter.json `\. Copy it next to the host file: nixpkgs’ facter module then turns on the kernel modules, graphics, network and virtualisation support that machine needs\.
+### `disk.unlockPrompt`
 
+Console text a test waits for before it types the LUKS passphrase of the installed disk.
 
+- Type: `string`, read-only
+- Default: `Please enter passphrase for disk` with Plymouth, else `password query on /dev/tty1`
+- Declared in [`modules/features/disk`](../../modules/features/disk)
 
-*Type:*
-null or absolute path
+### `disk.unlockTestScript`
 
+Python defining `unlock_disk(machine)` and `test_passphrase` for a test that boots the installed disk and types the passphrase at the prompt this host shows.
 
+- Type: `strings concatenated with "\n"`, read-only
+- Default: `unlock-disk.py`, after a line setting `unlock_prompt` to `disk.unlockPrompt`
+- Declared in [`modules/features/disk`](../../modules/features/disk)
 
-*Default:*
+## `doctor.*`
 
-```nix
-null
-```
+### `doctor.ephemeralPaths`
 
+Paths on / whose loss at boot is expected: `forge doctor` leaves what they hold out of the files lost at the next boot. Modules add to the list.
 
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
 
-*Example:*
+  ```nix
+  [
+    "/root/.cache"
+  ]
+  ```
 
-```nix
-./facter.json
-```
+- Declared in [`modules/features/base/doctor`](../../modules/features/base/doctor)
 
+## `dualBoot.*`
 
+### `dualBoot.windowsMount`
 
-## features
+Where `dualBoot.windowsPartition` is mounted.
 
+- Type: `string`
+- Default: `"/mnt/windows"`
+- Declared in [`modules/features/dual-boot`](../../modules/features/dual-boot)
 
+### `dualBoot.windowsPartition`
 
-NixOS modules the machine turns on, by name: the features of ` modules/features/<name> ` (` disk `, ` secure-boot `, ` wipe-home `, ` plymouth `, ` docker `, ` libvirt `, ` ssh `, ` secrets `, …)\. ` disk ` is the encrypted btrfs layout with ` / ` wiped at boot; the disk it erases is chosen at install (installer ISO, ` disko-install --disk main `, or ` disk.device ` in ` module `), never in the registry\.
+Windows partition (`C:`) to mount read-only at `dualBoot.windowsMount` when first read, by label or UUID (`lsblk -o NAME,LABEL,UUID`). Null mounts nothing: the file manager still mounts it on click, read-only too.
 
+- Type: `null or string`
+- Default: `null`
+- Example: `"/dev/disk/by-uuid/0123456789ABCDEF"`
+- Declared in [`modules/features/dual-boot`](../../modules/features/dual-boot)
 
+## `fido2.*`
 
-*Type:*
-list of string
+### `fido2.u2fKeys`
 
+Security keys that log each user in and run `sudo` without a password, as printed by `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge`. Filled from the `users.users.<name>.u2fKeys` of each account.
 
+- Type: `attribute set of list of string matching the pattern :?[^:\n]+`
+- Default: `{ }`
+- Example:
 
-*Default:*
+  ```nix
+  {
+    "<user>" = [
+      ":owBYz...,pSJ7...,es256,+presence"
+    ];
+  }
+  ```
 
-```nix
-[ ]
-```
+- Declared in [`modules/features/fido2`](../../modules/features/fido2)
 
+### `fido2.unlockLuks`
 
+Unlock every LUKS volume of `boot.initrd.luks.devices` with a security key enrolled by `forge enroll fido2`. Set it only once every such volume has a key enrolled: systemd-cryptsetup stops the boot on a volume without one.
 
-*Example:*
+- Type: `boolean`
+- Default: `false`
+- Declared in [`modules/features/fido2`](../../modules/features/fido2)
 
-```nix
-[
-  "disk"
-  "secure-boot"
-  "docker"
-]
-```
+## `forge.*`
 
+### `forge.commands`
 
+Packages whose `bin/forge-<name>` programs run as `forge <name>`, found through `FORGE_COMMANDS_PATH` before `PATH`, without rebuilding forge. Each one follows the contract of docs/reference/forge.md.
 
-## flake
+- Type: `list of package`
+- Default: `[ ]`
+- Example: `[ pkgs.forge-backup ]`
+- Declared in [`modules/features/base/forge`](../../modules/features/base/forge)
 
+## `greetd.*`
 
+### `greetd.command`
 
-Where the machine updates from: a git checkout on the machine, which ` forge update ` pulls then switches to, or a flake reference such as ` github:<owner>/<repo> `\. The ` auto-upgrade ` feature pulls the ` deploy/<host> ` branch of that fork (of the checkout’s ` origin ` remote, whose URL follows the rule of ` mirrors `)\. A checkout is kept across boots on a wiped ` / `, and in a wiped home\.
+Session the greeter starts when the user picked none and none is remembered.
 
+- Type: `null or string`
+- Default: `null`
+- Declared in [`modules/features/greetd`](../../modules/features/greetd)
 
+## `hibernate.*`
 
-*Type:*
-null or string
+### `hibernate.delay`
 
+Time `suspend-then-hibernate` (lid closed) stays suspended before it hibernates (`HibernateDelaySec`).
 
+- Type: `string`
+- Default: `"2h"`
+- Example: `"45min"`
+- Declared in [`modules/features/hibernate`](../../modules/features/hibernate)
 
-*Default:*
+### `hibernate.swapSize`
 
-```nix
-null
-```
+Size of the swap file that holds the hibernation image, created by disko at install only. Match the RAM of the machine so a full memory still fits.
 
+- Type: `string matching the pattern [0-9]+[KMGT]`
+- Default: `"16G"`
+- Example: `"32G"`
+- Declared in [`modules/features/hibernate`](../../modules/features/hibernate)
 
+## `impermanence.*`
 
-*Example:*
+### `impermanence.persistPrefix`
 
-```nix
-"/home/<user>/nixos"
-```
+Prefix for state read before the impermanence bind mounts exist (activation scripts) or kept outside them: `/persist` when persistence is on, empty otherwise.
 
+- Type: `string`, read-only
+- Default: `lib.optionalString config.environment.persistence."/persist".enable "/persist"`
+- Declared in [`modules/features/base/impermanence`](../../modules/features/base/impermanence)
 
+### `impermanence.wipeHome`
 
-## hardware
+Whether /home starts empty at every boot. Set by importing `wipe-home`.
 
+- Type: `boolean`
+- Default: `false`
+- Declared in [`modules/features/base/impermanence`](../../modules/features/base/impermanence)
 
+## `update.*`
 
-Hardware of the machine, by name: a module of ` modules/features/hardware/<name> ` (` nvidia `, ` amd-gpu `, ` intel-gpu `, ` raspberry-pi-4 `, ` raspberry-pi-5 `, …) or a [nixos-hardware](https://github\.com/NixOS/nixos-hardware) profile (` common-pc-ssd `, ` framework-13-7040-amd `, …)\.
+### `update.flake`
 
+Where the machine updates from: a git checkout on the machine, which `forge update` pulls then switches to, or a flake reference such as `github:<owner>/<repo>`. The `auto-upgrade` feature pulls the `deploy/<host>` branch of that fork (of the checkout's `origin` remote, whose URL follows the rule of `update.mirrors`). A checkout is kept across boots on a wiped `/`, and in a wiped home.
 
+- Type: `null or string`
+- Default: `null`
+- Example: `"/home/<user>/nixos"`
+- Declared in [`modules/features/base/update`](../../modules/features/base/update)
 
-*Type:*
-list of string
+### `update.mirrors`
 
+Extra git URLs of the fork, tried in order when the first one is unreachable: `https://`, `ssh://`, an scp-like `user@host:path`, `file://` or an absolute path. Any other URL is refused, such as `http://` and `git://`, which are not encrypted. `auto-upgrade` runs as root, so an ssh mirror needs a root SSH key that survives a reboot and the mirror's host in `programs.ssh.knownHosts`, and warns otherwise.
 
+- Type: `list of string`
+- Default: `[ ]`
+- Example:
 
-*Default:*
+  ```nix
+  [
+    "https://codeberg.org/<owner>/<repo>.git"
+  ]
+  ```
 
-```nix
-[ ]
-```
+- Declared in [`modules/features/base/update`](../../modules/features/base/update)
 
+### `update.signers`
 
+SSH public keys that sign the deploy commits CI promotes (the secret `DEPLOY_SIGNING_KEY`, which `nix run .#init` generates). When set, `auto-upgrade` applies a `deploy/<host>` commit only when it carries a valid signature from one of them, and skips a source that serves anything else. Empty, it trusts whatever its sources serve, and `forge doctor` warns.
 
-*Example:*
+- Type: `list of SSH public key (an ssh-*, ecdsa-* or sk-* type, the base64 key, an optional comment)`
+- Default: `[ ]`
+- Example:
 
-```nix
-[
-  "common-pc-ssd"
-  "common-cpu-intel"
-]
-```
+  ```nix
+  [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOfTheDeploySecret deploy"
+  ]
+  ```
 
+- Declared in [`modules/features/base/update`](../../modules/features/base/update)
 
+## `users.*`
 
-## keyboard
+### `users.users.<name>.u2fKeys`
 
+Security keys that log the user in and run `sudo` without a password on a host with the `fido2` feature, one line of `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge` each. Without a key plugged in, the password still works.
 
+- Type: `list of string matching the pattern :?[^:\n]+`
+- Default: `[ ]`
+- Example:
 
-Keyboard layout, for the console and the desktop\.
+  ```nix
+  [
+    ":owBYz...,pSJ7...,es256,+presence"
+  ]
+  ```
 
+- Declared in [`modules/features/base/accounts`](../../modules/features/base/accounts)
 
+## `stow.*`, home-manager
 
-*Type:*
-string
+### `stow.directory`
 
+Path to your dotfiles clone: a mirror of your home, or one directory per stow package.
 
+- Type: `string`
+- Default: `"${config.home.homeDirectory}/dotfiles"`
+- Declared in [`modules/apps/stow/home.nix`](../../modules/apps/stow/home.nix)
 
-*Default:*
+### `stow.dotfiles`
 
-```nix
-"us"
-```
+Pass --dotfiles, so a dot- prefix in your repository becomes a dot.
 
+- Type: `boolean`
+- Default: `false`
+- Declared in [`modules/apps/stow/home.nix`](../../modules/apps/stow/home.nix)
 
+### `stow.packages`
 
-*Example:*
+Stow packages to link; empty links the mirror of your home, or else every top-level directory.
 
-```nix
-"fr"
-```
-
-
-
-## locale
-
-
-
-Language and formats\.
-
-
-
-*Type:*
-string
-
-
-
-*Default:*
-
-```nix
-"en_US.UTF-8"
-```
-
-
-
-*Example:*
-
-```nix
-"fr_FR.UTF-8"
-```
-
-
-
-## mirrors
-
-
-
-Extra git URLs of the fork, tried in order when the first one is unreachable: ` https:// `, ` ssh:// `, an scp-like ` user@host:path `, ` file:// ` or an absolute path\. Any other URL is refused, such as ` http:// ` and ` git:// `, which are not encrypted\. ` auto-upgrade ` runs as root, so an ssh mirror needs a root SSH key that survives a reboot and the mirror’s host in ` programs.ssh.knownHosts `, and warns otherwise\.
-
-
-
-*Type:*
-list of string
-
-
-
-*Default:*
-
-```nix
-[ ]
-```
-
-
-
-*Example:*
-
-```nix
-[
-  "https://codeberg.org/<owner>/<repo>.git"
-]
-```
-
-
-
-## module
-
-
-
-Any other NixOS configuration of the machine\. The fields above are written into it\.
-
-
-
-*Type:*
-module
-
-
-
-*Default:*
-
-```nix
-{ }
-```
-
-
-
-## profile
-
-
-
-Role of the machine: ` desktop `, ` laptop `, ` server ` or ` pi `, the profiles of ` modules/features/profiles/<name> `\.
-
-
-
-*Type:*
-null or string
-
-
-
-*Default:*
-
-```nix
-null
-```
-
-
-
-*Example:*
-
-```nix
-"laptop"
-```
-
-
-
-## signers
-
-
-
-SSH public keys that sign the deploy commits CI promotes (the secret ` DEPLOY_SIGNING_KEY `, which ` nix run .#init ` generates)\. When set, ` auto-upgrade ` applies a ` deploy/<host> ` commit only when it carries a valid signature from one of them, and skips a source that serves anything else\. Empty, it trusts whatever its sources serve, and ` forge doctor ` warns\.
-
-
-
-*Type:*
-list of SSH public key (an ssh-\*, ecdsa-\* or sk-\* type, the base64 key, an optional comment)
-
-
-
-*Default:*
-
-```nix
-[ ]
-```
-
-
-
-*Example:*
-
-```nix
-[
-  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOfTheDeploySecret deploy"
-]
-```
-
-
-
-## specialisations
-
-
-
-Variants of the machine, by name, each one the whole host plus its own ` features `, ` apps `, ` hardware ` and ` module `\. Each variant is an entry of the boot menu, and ` forge update -s <name> ` switches to it without a reboot (` forge update -S ` goes back); a kernel or kernel module it changes takes effect only when it is started from the boot menu\. The running variant’s name is in ` /etc/specialisation `, and ` forge update ` and ` auto-upgrade ` keep it\.
-
-
-
-*Type:*
-attribute set of (submodule)
-
-
-
-*Default:*
-
-```nix
-{ }
-```
-
-
-
-*Example:*
-
-```nix
-{ gaming.apps = [ "steam" "gamemode" ]; }
-```
-
-
-
-## specialisations\.\<name>\.apps
-
-
-
-Apps this variant adds to the host’s ` apps ` for every user, by the same names: an app of ` modules/apps/<name> `, else a package of the host’s pkgs, overlays included\.
-
-
-
-*Type:*
-list of string
-
-
-
-*Default:*
-
-```nix
-[ ]
-```
-
-
-
-*Example:*
-
-```nix
-[
-  "steam"
-  "gamemode"
-  "mangohud"
-]
-```
-
-
-
-## specialisations\.\<name>\.features
-
-
-
-Features this variant adds to the host’s ` features `, by the same names\.
-
-
-
-*Type:*
-list of string
-
-
-
-*Default:*
-
-```nix
-[ ]
-```
-
-
-
-*Example:*
-
-```nix
-[
-  "libvirt"
-]
-```
-
-
-
-## specialisations\.\<name>\.hardware
-
-
-
-Hardware modules this variant adds to the host’s ` hardware `, by the same names\.
-
-
-
-*Type:*
-list of string
-
-
-
-*Default:*
-
-```nix
-[ ]
-```
-
-
-
-*Example:*
-
-```nix
-[
-  "nvidia"
-]
-```
-
-
-
-## specialisations\.\<name>\.module
-
-
-
-Any other NixOS configuration of this variant, on top of the host’s\.
-
-
-
-*Type:*
-module
-
-
-
-*Default:*
-
-```nix
-{ }
-```
-
-
-
-## stateVersion
-
-
-
-NixOS release the machine was first installed with\. Set it once and never change it\.
-
-
-
-*Type:*
-string
-
-
-
-*Example:*
-
-```nix
-"26.05"
-```
-
-
-
-## system
-
-
-
-Platform the host runs on; its checks run on a CI runner of the same platform\.
-
-
-
-*Type:*
-one of “x86_64-linux”, “aarch64-linux”
-
-
-
-*Default:*
-
-```nix
-"x86_64-linux"
-```
-
-
-
-## testScript
-
-
-
-Python lines appended to the host boot test, run against the ` machine ` node\.
-
-
-
-*Type:*
-strings concatenated with “\\n”
-
-
-
-*Default:*
-
-```nix
-""
-```
-
-
-
-## timeZone
-
-
-
-Time zone\.
-
-
-
-*Type:*
-string
-
-
-
-*Default:*
-
-```nix
-"UTC"
-```
-
-
-
-*Example:*
-
-```nix
-"Europe/Paris"
-```
-
-
-
-## users
-
-
-
-Accounts of the machine, by login name: each one is a person of ` modules/users/<name> ` (the ` users ` of the flake), with their identity, apps and home-manager ` module `, plus the host’s ` apps `\. The fields below are what changes from one machine to another\.
-
-
-
-*Type:*
-attribute set of (submodule)
-
-
-
-*Default:*
-
-```nix
-{ }
-```
-
-
-
-## users\.\<name>\.admin
-
-
-
-Whether the user may run ` sudo ` (member of ` wheel `)\.
-
-
-
-*Type:*
-boolean
-
-
-
-*Default:*
-
-```nix
-true
-```
-
-
-
-## users\.\<name>\.apps
-
-
-
-Apps for this user on this machine only, added to the person’s ` apps `: an app of ` modules/apps/<name> `, else the package of that name in the host’s pkgs, overlays included\. Unfree packages named here are allowed\.
-
-
-
-*Type:*
-list of string
-
-
-
-*Default:*
-
-```nix
-[ ]
-```
-
-
-
-*Example:*
-
-```nix
-[
-  "stow"
-  "kdePackages.kate"
-]
-```
-
-
-
-## users\.\<name>\.groups
-
-
-
-Extra groups of the user, besides ` wheel ` (from ` admin `) and ` networkmanager ` (when NetworkManager is on)\.
-
-
-
-*Type:*
-list of string
-
-
-
-*Default:*
-
-```nix
-[ ]
-```
-
-
-
-*Example:*
-
-```nix
-[
-  "libvirtd"
-]
-```
-
-
-
-# Person options
-
-Fields of `users.<person>`, set in `modules/users/<person>/default.nix`: the person a host gives an account with `users.<person>`. Generated from [`modules/flake/hosts/users.nix`](../../modules/flake/hosts/users.nix).
-
-## apps
-
-Apps that follow the person on every host, none by default: an app of ` modules/apps/<name> ` with its NixOS and home-manager config when there is one (` zsh ` also becomes the login shell), else the package of that name in the host’s pkgs, overlays included (` kdePackages.kate ` works)\. Unfree packages named here are allowed\. A host adds its own with ` users.<name>.apps `\.
-
-
-
-*Type:*
-list of string
-
-
-
-*Default:*
-
-```nix
-[ ]
-```
-
-
-
-*Example:*
-
-```nix
-[
-  "zsh"
-  "git"
-  "neovim"
-  "ripgrep"
-]
-```
-
-
-
-## email
-
-
-
-Email used as git author email\.
-
-
-
-*Type:*
-null or string
-
-
-
-*Default:*
-
-```nix
-null
-```
-
-
-
-*Example:*
-
-```nix
-"you@example.org"
-```
-
-
-
-## fullName
-
-
-
-Full name, shown by the greeter and used as git author name\.
-
-
-
-*Type:*
-string
-
-
-
-*Default:*
-
-```nix
-""
-```
-
-
-
-*Example:*
-
-```nix
-"Your Name"
-```
-
-
-
-## module
-
-
-
-The person’s own home-manager config, on every host that gives them an account\. Several files under ` modules/users/<name> ` may each set part of it\.
-
-
-
-*Type:*
-module
-
-
-
-*Default:*
-
-```nix
-{ }
-```
-
-
-
-*Example:*
-
-```nix
-{ pkgs, ... }:
-{
-  home.packages = [ pkgs.gimp ];
-  programs.git.settings.alias.st = "status";
-}
-
-```
-
-
-
-## sshKeys
-
-
-
-Public SSH keys allowed to log in as this person, on every host that gives them an account\.
-
-
-
-*Type:*
-list of string
-
-
-
-*Default:*
-
-```nix
-[ ]
-```
-
-
-
-*Example:*
-
-```nix
-[
-  "ssh-ed25519 AAAA... <user>@laptop"
-]
-```
-
-
-
-## u2fKeys
-
-
-
-Security keys that log the person in and run ` sudo ` without a password, on every host with the ` fido2 ` feature, one line of ` pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge ` each\. Without a key plugged in, the password still works\.
-
-
-
-*Type:*
-list of string matching the pattern :?\[^:
-]+
-
-
-
-*Default:*
-
-```nix
-[ ]
-```
-
-
-
-*Example:*
-
-```nix
-[
-  ":owBYz...,pSJ7...,es256,+presence"
-]
-```
-
-
+- Type: `list of string`
+- Default: `[ ]`
+- Declared in [`modules/apps/stow/home.nix`](../../modules/apps/stow/home.nix)

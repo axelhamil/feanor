@@ -131,6 +131,10 @@ It runs upstream only. To run it in your fork, set the repository variable `FLAK
 
 A check under 100 % fails on code that did not change: read the log of its failed run in that job, fix the wait or the timing it depends on, and run the workflow by hand from the Actions tab to confirm. A failing derivation is measured again every night until it passes.
 
+## Fix a weekly lock PR that is red
+
+The weekly lock PR (`chore/update-flake-lock`) targets `main`, and `flake-checker` fails the `lint` job there when `nixpkgs` is more than 30 days old. On any other branch it only warns. When an input update breaks the flake, push the fix as a commit on `chore/update-flake-lock` itself: a fix on `develop` would reach `main` only with the next release, and the lock PR would stay red every week until then.
+
 ## Rename the bot
 
 The comments and PRs come from your bot GitHub App ([setup](#turn-ci-on-in-your-fork)). To give it a name and a face, open the App's settings (Settings, Developer settings, GitHub Apps, Edit):
@@ -187,7 +191,7 @@ How the key is kept:
 
 The `mirror` workflow copies `main` and the `deploy/*` branches to another forge (Codeberg, a Forgejo, Gitea or GitLab instance, or another GitHub repository), which machines list in their `mirrors` ([updates.md](../explanation/updates.md#sources)). It runs on every push to `main` and to `deploy/*`. The `promote` job pushes `deploy/*` with the App token. Unlike pushes made with `GITHUB_TOKEN`, those trigger workflows, so each promotion reaches the mirror. Runs queue one after the other, and each one pushes the branches as they are when it starts.
 
-The mirror holds the fork's commits, not its inputs. While GitHub is down, a `deploy/<host>` whose `flake.lock` is the one the machine already runs builds from the mirror. One whose `flake.lock` changed, as after every weekly lock update, needs its new `github:` inputs. Neither the mirror nor the binary cache holds them (Cachix keeps no sources). That build fails, the run is recorded as `failed`, and the next daily run retries.
+The mirror holds the fork's commits, not its inputs. While GitHub is down, a `deploy/<host>` whose `flake.lock` is the one the machine already runs builds from the mirror. One whose `flake.lock` changed, as after every weekly lock update, needs its new `github:` inputs. Neither the mirror nor the binary cache holds them (Cachix keeps no sources). That build fails, the auto-upgrade run is recorded as `failed`, and the next daily auto-upgrade run retries.
 
 To set it up:
 

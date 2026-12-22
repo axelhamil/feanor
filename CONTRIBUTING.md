@@ -20,6 +20,7 @@ Fork the repository on GitHub, clone your fork and run `nix develop` once. It in
 | `cargo clippy --all-targets`, `cargo nextest run`, in `crates/` from `nix develop` | after touching `crates/`; a changed report rewrites its snapshot with `INSTA_UPDATE=always cargo nextest run`: review the `.snap` diff. The `rust-*` checks run the same |
 | `nix run .#options-doc` | after touching the registry files of `modules/flake/hosts/`, to regenerate `docs/reference/options.md` |
 | `nix run nixpkgs#actionlint` | after touching `.github/workflows/` |
+| `nix run .#drv-unchanged -- develop` | before a `refactor` PR: it must change no host derivation, or a commit carries a `Drv-change: <reason>` trailer ([how-to/ci.md](docs/how-to/ci.md#declare-a-derivation-change)) |
 
 New files must be `git add`ed before any `nix` command, or the flake does not see them.
 

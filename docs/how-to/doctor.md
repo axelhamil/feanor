@@ -32,7 +32,7 @@ It prints one line per check: `OK`, `WARN`, `FAIL`, or `SKIP` when the host lack
 | Updates | `flake` is a git checkout on the machine | fetches as the checkout's owner, then behind, ahead and uncommitted changes |
 | Upgrades | `auto-upgrade` | the last run in `/var/lib/auto-upgrade/state.json`: when it upgraded and what changed, or since when the machine is up to date; a warning with the reason when it was `refused`, `unreachable`, `waiting`, `failed` or `rolled-back`, or when the last success is more than 14 days old |
 | Signed deploys | `auto-upgrade` | the host's `signers`: a warning, at every run, while it has none and `auto-upgrade` applies any deploy commit its sources serve ([updates.md](../explanation/updates.md#signed-deploy-commits)) |
-| Boot | systemd-boot, as root | `bootctl list`: a warning when the newest generation spent its tries (`+0-`) and the machine runs an older one: it went back to the previous version |
+| Boot | systemd-boot, as root | `bootctl list`: a warning when the newest generation spent its tries (`+0-`) and the machine runs an older one: it went back to the previous version. An entry counts as a generation when its version is a bare number or `Generation N` (also read from its title) |
 | Impermanence | `disk` | files on `/` written since `sysinit.target`, which the rollback erases |
 
 ## Checks your fork adds
@@ -89,7 +89,7 @@ Whatever NixOS creates during the boot (`/etc`, users, tmpfiles) comes back on i
 - persisted paths, which are bind mounts from `/persist`;
 - `/nix`, `/home`, `/persist` and `/boot`, which are their own subvolumes;
 - symlinks into `/etc/static` or the store;
-- the files activation rewrites (`/etc/passwd`, the files in `/etc/.clean`), so a `nixos-rebuild switch` adds nothing;
+- the files activation rewrites (`/etc/passwd`, the `/bin` link to `usr/bin`, the files in `/etc/.clean`), so a `nixos-rebuild switch` adds nothing;
 - the paths a tmpfiles rule declares (`systemd-tmpfiles --cat-config`), recreated at every boot whatever the clock did, such as `/var/run` or a file of `systemd.tmpfiles.rules`.
 
 Each line is a choice, made in the module that owns the file, never in a central list:

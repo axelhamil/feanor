@@ -1,6 +1,7 @@
-{ lib }:
+{ lib, inputs }:
 
 let
+  inherit (import ../. { inherit lib; }) moduleArgs;
   inherit (import ./pins.nix { inherit lib; }) testRevision testStateVersion;
 in
 {
@@ -21,6 +22,7 @@ in
     lib.mkIf (system == "x86_64-linux") {
       checks.${name} = pkgs.testers.runNixOSTest {
         inherit name nodes globalTimeout;
+        node.specialArgs = moduleArgs inputs;
         qemu = lib.optionalAttrs (qemu != null) { package = qemu pkgs; };
         defaults = {
           imports = [ testRevision ];

@@ -1,6 +1,12 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  config,
+  ...
+}:
 
 let
+  inherit (import ../../../lib { inherit lib; }) moduleArgs;
   inherit (import ../../../lib/testing { inherit lib; }) testRevision diskTest;
   inherit (import ./_queries.nix { inherit lib config; }) hostsOn hasDisk;
 in
@@ -49,6 +55,7 @@ in
                 name = "${name}-boots";
                 globalTimeout = 800;
                 node.pkgsReadOnly = false;
+                node.specialArgs = moduleArgs inputs;
                 nodes.machine = withoutDisko;
                 testScript = lib.concatLines (
                   [ (waitForUnit "multi-user.target") ]

@@ -109,7 +109,7 @@ wayland.windowManager.hyprland.settings = {
 
 ## Apps
 
-An app with its config lives in `modules/apps/<name>` and is named in a host's or user's `apps` (any other name resolves to a nixpkgs package). [`modules/apps/firefox`](../../modules/apps/firefox/default.nix) is the example. Telemetry, studies and sponsored content are off and tracking protection is on. Every policy is a default you override, and the profile is persisted with `wipe-home`. Copy it for another browser or app.
+An app with its config lives in `modules/apps/<name>` and is named in a host's or user's `apps` (any other name resolves to a nixpkgs package). [`modules/apps/firefox`](../../modules/apps/firefox/home.nix) is the example. Telemetry, studies and sponsored content are off and tracking protection is on. Every policy is a default you override, and the profile is persisted with `wipe-home`. Copy it for another browser or app.
 
 ## VM
 

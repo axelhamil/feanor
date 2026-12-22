@@ -1,22 +1,20 @@
 {
-  hardware.firmware =
-    {
-      lib,
-      pkgs,
-      config,
-      ...
-    }:
-    {
-      hardware.enableRedistributableFirmware = true;
-      hardware.cpu.intel.updateMicrocode = lib.mkDefault (
-        config.hardware.enableRedistributableFirmware && pkgs.stdenv.hostPlatform.isx86
-      );
-      hardware.cpu.amd.updateMicrocode = lib.mkDefault (
-        config.hardware.enableRedistributableFirmware && pkgs.stdenv.hostPlatform.isx86
-      );
+  lib,
+  pkgs,
+  config,
+  ...
+}:
 
-      services.fwupd.enable = true;
+{
+  hardware.enableRedistributableFirmware = true;
+  hardware.cpu.intel.updateMicrocode = lib.mkDefault (
+    config.hardware.enableRedistributableFirmware && pkgs.stdenv.hostPlatform.isx86
+  );
+  hardware.cpu.amd.updateMicrocode = lib.mkDefault (
+    config.hardware.enableRedistributableFirmware && pkgs.stdenv.hostPlatform.isx86
+  );
 
-      doctor.ephemeralPaths = [ "/var/lib/fwupd" ];
-    };
+  services.fwupd.enable = true;
+
+  doctor.ephemeralPaths = [ "/var/lib/fwupd" ];
 }

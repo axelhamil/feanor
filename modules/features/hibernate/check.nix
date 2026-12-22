@@ -12,14 +12,9 @@ let
     diskTest
     layerMachine
     ;
-  inherit (import ../../flake/hosts/_queries.nix { inherit lib config; }) hostsOn hasDisk;
   inherit (config) features;
 
-  hostConfig = name: config.flake.nixosConfigurations.${name};
-
   testSwap.hibernate.swapSize = lib.mkForce "1G";
-
-  hibernatesOnDisk = name: hasDisk name && (hostConfig name).options ? hibernate;
 
   resumeTest =
     { lib, ... }:
@@ -52,20 +47,8 @@ in
   perSystem =
     { system, ... }:
     {
-      checks =
-        lib.concatMapAttrs (name: _: {
-          "${name}-disk" = lib.mkForce (
-            diskTest 1500
-              ((hostConfig name).extendModules {
-                modules = [
-                  testSwap
-                  testRevision
-                ];
-              }).config.system.build.installTest
-          );
-        }) (lib.filterAttrs (name: _: hibernatesOnDisk name) (hostsOn system))
-        // lib.optionalAttrs (system == "x86_64-linux") {
-          feature-hibernate = diskTest 1300 (hibernatingMachine system).config.system.build.installTest;
-        };
+      checks = lib.optionalAttrs (system == "x86_64-linux") {
+        feature-hibernate = diskTest 1300 (hibernatingMachine system).config.system.build.installTest;
+      };
     };
 }

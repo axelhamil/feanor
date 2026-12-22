@@ -1,9 +1,13 @@
-{ lib, config }:
+{
+  lib,
+  inputs,
+  config,
+}:
 
 let
   inherit (import ../. { inherit lib; }) appPart;
   inherit (import ./pins.nix { inherit lib; }) testStateVersion;
-  inherit (import ./vm-check.nix { inherit lib; }) vmCheck;
+  inherit (import ./vm-check.nix { inherit lib inputs; }) vmCheck;
   inherit (config)
     base
     profiles

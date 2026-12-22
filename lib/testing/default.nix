@@ -19,7 +19,7 @@
     ;
   inherit (import ./base-flake.nix { inherit inputs; }) baseFlake;
   inherit (import ./layer-machine.nix { inherit lib inputs config; }) layerMachine;
-  inherit (import ./module-check.nix { inherit lib config; })
+  inherit (import ./module-check.nix { inherit lib inputs config; })
     moduleCheck
     baseCheck
     featureCheck
@@ -35,5 +35,5 @@
     storeOnDiskTest
     diskTest
     ;
-  inherit (import ./vm-check.nix { inherit lib; }) vmCheck;
+  inherit (import ./vm-check.nix { inherit lib inputs; }) vmCheck;
 }

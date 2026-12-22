@@ -1,11 +1,5 @@
-{ config, ... }:
-
 {
-  imports = [ ./check.nix ];
+  imports = [ ../desktop ];
 
-  profiles.laptop = {
-    imports = [ config.profiles.desktop ];
-
-    services.scx-loader.config.scheds.scx_lavd.auto_mode = [ "--autopower" ];
-  };
+  services.scx-loader.config.scheds.scx_lavd.auto_mode = [ "--autopower" ];
 }

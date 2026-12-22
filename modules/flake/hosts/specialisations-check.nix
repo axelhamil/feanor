@@ -7,7 +7,7 @@
 }:
 
 let
-  inherit (import ../../../lib { inherit lib; }) registryMachine;
+  inherit (import ../../../lib { inherit lib; }) moduleArgs registryMachine;
   inherit (import ../../../lib/testing { inherit lib options; }) registryHost testRevision;
   person = lib.head (lib.attrNames config.users);
 
@@ -63,6 +63,7 @@ in
           name = "specialisations";
           globalTimeout = 400;
           node.pkgsReadOnly = false;
+          node.specialArgs = moduleArgs inputs;
           nodes.machine = {
             imports = [
               host.module

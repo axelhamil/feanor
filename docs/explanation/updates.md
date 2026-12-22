@@ -69,6 +69,50 @@ The conflict that comes back is a release editing the examples your fork removed
 
 Only upstream publishes releases (`release` is skipped in forks, [releases.md](../maintenance/releases.md)), so `CHANGELOG.md` and the version files never conflict. Upstream tries every change as an upgrade of the previous version before it releases it ([ci.md](../maintenance/ci.md#upgrades-from-the-previous-release)).
 
+### Migrate your own module
+
+A release that changes how modules are written breaks the ones you added. Since every module is imported by hand and plain, a feature of yours that read:
+
+```nix
+# modules/features/backup/default.nix, before
+{ config, ... }:
+
+let
+  inherit (config.helpers) persistInEveryHome;
+in
+{
+  features.backup =
+    { pkgs, ... }:
+    {
+      imports = [ (persistInEveryHome (home: "${home.xdg.dataHome}/backup")) ];
+      environment.systemPackages = [ pkgs.restic ];
+    };
+}
+```
+
+becomes the NixOS module alone:
+
+```nix
+# modules/features/backup/default.nix, after
+{ lib, pkgs, ... }:
+
+let
+  inherit (import ../../../lib { inherit lib; }) persistInEveryHome;
+in
+{
+  imports = [ (persistInEveryHome (home: "${home.xdg.dataHome}/backup")) ];
+  environment.systemPackages = [ pkgs.restic ];
+}
+```
+
+1. Drop the outer layer: `features.<name> =`, `hardware.<name> =`, `profiles.<name> =` or `base =`. `inputs` and `self` are arguments of the module now.
+2. Split an app: `apps.<name>.nixos` goes to `system.nix`, `apps.<name>.homeManager` to `home.nix`, and its `default.nix` goes away.
+3. Name each one in `modules/default.nix`, such as `backup = ./features/backup;`, and each `check.nix` in `modules/checks.nix`. A check passes `inputs` too: `import ../../../lib/testing { inherit lib inputs config; }`.
+4. Replace `config.helpers` with an import of `lib/`, or of `lib/testing/` in a check. `flakePackage pkgs "x"` is `self.packages.${pkgs.stdenv.hostPlatform.system}.x`.
+5. List your own hosts and people in `modules/hosts/default.nix` and `modules/users/default.nix`.
+
+`git add` the files, then `nix flake check --no-build`: the `imports` check names each file you forgot to list.
+
 ### Weekly PRs
 
 | Workflow | When | What it does |

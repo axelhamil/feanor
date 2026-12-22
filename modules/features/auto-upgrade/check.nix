@@ -1,8 +1,13 @@
-{ lib, config, ... }:
+{
+  lib,
+  inputs,
+  config,
+  ...
+}:
 
 let
   inherit (config) base features;
-  inherit (import ../../../lib/testing { inherit lib; }) vmCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs; }) vmCheck;
 
   stub =
     pkgs:

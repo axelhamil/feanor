@@ -1,15 +1,13 @@
-{
-  hardware.intel-gpu =
-    { pkgs, ... }:
-    {
-      hardware.enableRedistributableFirmware = true;
+{ pkgs, ... }:
 
-      hardware.graphics = {
-        enable = true;
-        extraPackages = [
-          pkgs.intel-media-driver
-          pkgs.vpl-gpu-rt
-        ];
-      };
-    };
+{
+  hardware.enableRedistributableFirmware = true;
+
+  hardware.graphics = {
+    enable = true;
+    extraPackages = [
+      pkgs.intel-media-driver
+      pkgs.vpl-gpu-rt
+    ];
+  };
 }

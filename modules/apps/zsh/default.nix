@@ -4,6 +4,8 @@ let
   inherit (config.helpers) mkDefaults relativeToHome;
 in
 {
+  imports = [ ./check.nix ];
+
   apps.zsh.nixos.programs.zsh = {
     enable = true;
     enableGlobalCompInit = lib.mkDefault false;

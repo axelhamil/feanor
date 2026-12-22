@@ -4,6 +4,8 @@ let
   inherit (config.helpers) updateOptions;
 in
 {
+  imports = [ ./check.nix ];
+
   base =
     {
       lib,

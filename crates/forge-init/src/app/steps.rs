@@ -10,9 +10,13 @@ use forge_kit::{Answer, Coded, Exit, Git, Invocation, ProviderFailure};
 use crate::app::key::{self, DeployKey};
 use crate::app::ports::{Environment, Ports};
 use crate::app::questions::Asker;
-use crate::domain::answers::{Answers, EXAMPLE_PERSON, PERSON_TEMPLATE, TEMPLATE};
+use crate::domain::answers::{
+    Answers, EXAMPLE_PERSON, HOSTS_INDEX, PEOPLE_INDEX, PERSON_TEMPLATE, TEMPLATE,
+};
 use crate::domain::options::Flags;
-use crate::domain::render::{point_readme, render_host, render_person, update_kept_example};
+use crate::domain::render::{
+    point_readme, render_host, render_index, render_person, update_kept_example,
+};
 use crate::error::Error;
 
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(600);
@@ -28,7 +32,7 @@ pub fn init(flags: &Flags, env: &Environment, ports: &mut Ports) -> Result<Exit,
 }
 
 fn steps(flags: &Flags, env: &Environment, ports: &mut Ports) -> Result<(), Error> {
-    let (root, answers, templates) = prepare(flags, env, ports)?;
+    let (root, answers, sources) = prepare(flags, env, ports)?;
     let key = key::create(ports, env)?;
     let fork = Fork {
         root: &root,
@@ -36,20 +40,41 @@ fn steps(flags: &Flags, env: &Environment, ports: &mut Ports) -> Result<(), Erro
         key: &key,
         env,
     };
-    fork.write(ports, &templates)
+    fork.write(ports, &sources)
         .map_err(|error| error.keeping_key(&key.file))
 }
 
-struct Templates {
+struct Sources {
     host: String,
     person: String,
+    hosts_index: String,
+    people_index: String,
+}
+
+fn dropped_hosts(answers: &Answers) -> Vec<&'static str> {
+    let mut dropped = vec!["example"];
+    if !answers.keep_server {
+        dropped.push("example-server");
+    }
+    if !answers.keep_pi {
+        dropped.push("example-pi");
+    }
+    dropped.retain(|example| *example != answers.host);
+    dropped
+}
+
+fn dropped_people(answers: &Answers) -> &'static [&'static str] {
+    if answers.login == EXAMPLE_PERSON {
+        return &[];
+    }
+    &[EXAMPLE_PERSON]
 }
 
 fn prepare(
     flags: &Flags,
     env: &Environment,
     ports: &mut Ports,
-) -> Result<(PathBuf, Answers, Templates), Error> {
+) -> Result<(PathBuf, Answers, Sources), Error> {
     let root = checkout(ports)?;
     let read = |ports: &Ports, template: &'static str, example: &'static str| {
         ports
@@ -62,14 +87,31 @@ fn prepare(
                 source,
             })
     };
-    let templates = Templates {
-        host: read(ports, TEMPLATE, "example host")?,
-        person: read(ports, PERSON_TEMPLATE, "example person")?,
-    };
+    let host = read(ports, TEMPLATE, "example host")?;
+    let person = read(ports, PERSON_TEMPLATE, "example person")?;
+    let hosts_index = read_index(ports, &root, HOSTS_INDEX)?;
+    let people_index = read_index(ports, &root, PEOPLE_INDEX)?;
 
-    let answers = Asker::new(ports, &root, env, &templates.host, flags.yes)?.collect(flags)?;
+    let answers = Asker::new(ports, &root, env, &host, flags.yes)?.collect(flags)?;
     ports.checkpoint()?;
-    Ok((root, answers, templates))
+
+    let sources = Sources {
+        host,
+        person,
+        hosts_index: render_index(&hosts_index, &dropped_hosts(&answers), &answers.host)
+            .ok_or(Error::IndexInvalid(HOSTS_INDEX))?,
+        people_index: render_index(&people_index, dropped_people(&answers), &answers.login)
+            .ok_or(Error::IndexInvalid(PEOPLE_INDEX))?,
+    };
+    Ok((root, answers, sources))
+}
+
+fn read_index(ports: &Ports, root: &Path, index: &'static str) -> Result<String, Error> {
+    let bytes = ports
+        .files
+        .read(&root.join(index))
+        .map_err(|source| Error::IndexMissing { index, source })?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn checkout(ports: &mut Ports) -> Result<PathBuf, Error> {
@@ -148,16 +190,22 @@ impl Fork<'_> {
         format!("modules/users/{}/default.nix", self.answers.login)
     }
 
-    fn write(&self, ports: &mut Ports, templates: &Templates) -> Result<(), Error> {
+    fn write(&self, ports: &mut Ports, sources: &Sources) -> Result<(), Error> {
         let (target, person) = (self.target(), self.person());
-        let host = render_host(&templates.host, self.answers, &self.key.signer)?;
-        let you = render_person(&templates.person, self.answers)?;
+        let host = render_host(&sources.host, self.answers, &self.key.signer)?;
+        let you = render_person(&sources.person, self.answers)?;
         self.install(ports, &target, &host)?;
         self.install(ports, &person, &you)?;
         self.format(ports, &[&target, &person])?;
-        git(ports, &["add", "--", &target, &person])?;
+        self.rewrite(ports, HOSTS_INDEX, &sources.hosts_index)?;
+        self.rewrite(ports, PEOPLE_INDEX, &sources.people_index)?;
+        git(
+            ports,
+            &["add", "--", &target, &person, HOSTS_INDEX, PEOPLE_INDEX],
+        )?;
 
-        let removed = self.remove_examples(ports)?;
+        let removed = dropped_hosts(self.answers);
+        self.remove_examples(ports, &removed)?;
         let origin = origin(ports)?;
         let kept_flake = fork_flake(origin.as_deref(), &self.env.upstream)?;
         self.update_kept_examples(ports, &removed, &kept_flake)?;
@@ -218,36 +266,21 @@ impl Fork<'_> {
         Ok(())
     }
 
-    fn remove_examples(&self, ports: &Ports) -> Result<Vec<&'static str>, Error> {
-        let answers = self.answers;
-        let mut removed = vec!["example"];
-        if !answers.keep_server {
-            removed.push("example-server");
-        }
-        if !answers.keep_pi {
-            removed.push("example-pi");
-        }
-        for example in &removed {
+    fn remove_examples(&self, ports: &Ports, removed: &[&str]) -> Result<(), Error> {
+        for example in removed {
             let dir = format!("modules/hosts/{example}");
-            if *example == answers.host || !ports.files.is_dir(&self.root.join(&dir)) {
+            if !ports.files.is_dir(&self.root.join(&dir)) {
                 continue;
             }
             git(ports, &["rm", "-r", "-q", "--", &dir])?;
         }
-
-        if answers.login != EXAMPLE_PERSON {
+        for person in dropped_people(self.answers) {
             git(
                 ports,
-                &[
-                    "rm",
-                    "-r",
-                    "-q",
-                    "--",
-                    &format!("modules/users/{EXAMPLE_PERSON}"),
-                ],
+                &["rm", "-r", "-q", "--", &format!("modules/users/{person}")],
             )?;
         }
-        Ok(removed)
+        Ok(())
     }
 
     fn update_kept_examples(
@@ -328,7 +361,7 @@ mod tests {
     use forge_testkit::{Expect, Typed};
 
     use super::*;
-    use crate::app::fake::{ForkFiles as _, environment, fork, run_init, run_init_into};
+    use crate::app::fake::{ForkFiles as _, ROOT, environment, fork, run_init, run_init_into};
 
     const ARGS: [&str; 9] = [
         "--yes",
@@ -384,6 +417,63 @@ mod tests {
             outcome.err,
             format!("forge init: git rm -r -q -- modules/hosts/example failed\n{KEPT}")
         );
+    }
+
+    #[test]
+    fn the_indexes_list_the_new_folders_and_are_staged_with_them() {
+        let machine = fork();
+
+        run_init(
+            &machine,
+            &mut Typed::new(&[]),
+            &Flag::default(),
+            &environment(),
+            &ARGS,
+        );
+
+        assert_eq!(
+            machine.text("modules/hosts/default.nix").unwrap(),
+            "{\n  imports = [\n    ./box\n  ];\n}\n"
+        );
+        assert_eq!(
+            machine.text("modules/users/default.nix").unwrap(),
+            "{\n  imports = [\n    ./bob\n  ];\n}\n"
+        );
+        assert!(machine.ran().contains(
+            &"git -C . add -- modules/hosts/box/default.nix modules/users/bob/default.nix modules/hosts/default.nix modules/users/default.nix".to_owned()
+        ));
+    }
+
+    #[test]
+    fn an_unreadable_index_stops_before_anything_is_written() {
+        let path = |index: &str| std::path::Path::new(ROOT).join(index);
+        let invalid = fork().file(path(PEOPLE_INDEX), "{ imports = [ ./alice ]; }\n");
+        let missing = fork();
+        missing.remove(&path(HOSTS_INDEX));
+
+        for (machine, expected) in [
+            (
+                invalid,
+                "forge init: modules/users/default.nix has no `imports = [` list with one folder per line, so init cannot add yours\n",
+            ),
+            (
+                missing,
+                "forge init: cannot read modules/hosts/default.nix, which lists the folders next to it: ",
+            ),
+        ] {
+            let outcome = run_init(
+                &machine,
+                &mut Typed::new(&[]),
+                &Flag::default(),
+                &environment(),
+                &ARGS,
+            );
+
+            assert_eq!(outcome.code, 1);
+            assert!(outcome.err.starts_with(expected), "{}", outcome.err);
+            assert_eq!(machine.text("modules/hosts/box/default.nix"), None);
+            assert!(!machine.ran().iter().any(|line| line.contains("ssh-keygen")));
+        }
     }
 
     struct Closed;

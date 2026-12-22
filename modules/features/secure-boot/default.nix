@@ -1,6 +1,11 @@
 { inputs, ... }:
 
 {
+  imports = [
+    ./install-test.nix
+    ./tpm2-enroll.nix
+  ];
+
   features.secure-boot =
     {
       lib,

@@ -1,6 +1,8 @@
 { inputs, ... }:
 
 {
+  imports = [ ./check.nix ];
+
   features.secrets =
     { config, ... }:
     {

@@ -4,6 +4,8 @@ let
   inherit (config.helpers) flakePackage relativeToHome;
 in
 {
+  imports = [ ./check.nix ];
+
   apps.upgrade-notify.homeManager =
     {
       lib,

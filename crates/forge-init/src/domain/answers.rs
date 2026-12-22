@@ -5,6 +5,8 @@ use forge_kit::{Pattern, PatternInvalid};
 pub(crate) const TEMPLATE: &str = "modules/hosts/example/default.nix";
 pub(crate) const EXAMPLE_PERSON: &str = "alice";
 pub(crate) const PERSON_TEMPLATE: &str = "modules/users/alice/default.nix";
+pub(crate) const HOSTS_INDEX: &str = "modules/hosts/default.nix";
+pub(crate) const PEOPLE_INDEX: &str = "modules/users/default.nix";
 
 pub(crate) const SYSTEMS: [&str; 2] = ["x86_64-linux", "aarch64-linux"];
 pub(crate) const PROFILES: [&str; 4] = ["desktop", "laptop", "server", "pi"];

@@ -1,4 +1,6 @@
 {
+  imports = [ ./check.nix ];
+
   features.printing = {
     services.printing.enable = true;
 

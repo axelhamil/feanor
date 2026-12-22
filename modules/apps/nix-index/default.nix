@@ -1,6 +1,8 @@
 { inputs, ... }:
 
 {
+  imports = [ ./check.nix ];
+
   apps.nix-index.nixos =
     { lib, pkgs, ... }:
     {

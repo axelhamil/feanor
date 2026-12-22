@@ -4,6 +4,8 @@ let
   inherit (config.helpers) relativeToHome;
 in
 {
+  imports = [ ./check.nix ];
+
   apps.gh.homeManager =
     { lib, config, ... }:
     {

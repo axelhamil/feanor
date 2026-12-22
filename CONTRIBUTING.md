@@ -22,7 +22,7 @@ Fork the repository on GitHub, clone your fork and run `nix develop` once. It in
 | `nix run nixpkgs#actionlint` | after touching `.github/workflows/` |
 | `nix run .#drv-unchanged -- develop` | before a `refactor` PR: it must change no host derivation, or a commit carries a `Drv-change: <reason>` trailer ([how-to/ci.md](docs/how-to/ci.md#declare-a-derivation-change)) |
 
-New files must be `git add`ed before any `nix` command, or the flake does not see them.
+New files must be `git add`ed before any `nix` command, or the flake does not see them. A new file or folder under `modules/` goes in the `imports` of its folder's `default.nix`: the `imports` check names a missing one.
 
 A new or renamed profile, feature, hardware module, app or registry field needs a line, enabled or commented out, in each of the three example hosts under `modules/hosts/`. A new person field needs one in `modules/users/alice`. The `example-hosts` check fails on a missing line and names it.
 

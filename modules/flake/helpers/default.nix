@@ -1,8 +1,19 @@
-{ lib, ... }:
-
 {
-  options.helpers = lib.mkOption {
-    type = lib.types.lazyAttrsOf lib.types.raw;
-    default = { };
-  };
+  imports = [
+    ./apps.nix
+    ./base-flake.nix
+    ./defaults.nix
+    ./forge.nix
+    ./home.nix
+    ./hosts.nix
+    ./layer-machine.nix
+    ./options.nix
+    ./packages.nix
+    ./registry-host.nix
+    ./test-machine.nix
+    ./test-state-version.nix
+    ./update-options.nix
+    ./vm-check.nix
+    ./vm-launchers-check.nix
+  ];
 }

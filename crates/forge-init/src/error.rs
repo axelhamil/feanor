@@ -24,6 +24,14 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
+    #[error("cannot read {index}, which lists the folders next to it: {source}")]
+    IndexMissing {
+        index: &'static str,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{0} has no `imports = [` list with one folder per line, so init cannot add yours")]
+    IndexInvalid(&'static str),
     #[error("--{flag}: {reason}")]
     Answer {
         flag: String,
@@ -93,6 +101,8 @@ impl Coded for Error {
             Self::Signals(_) => "INIT_SIGNALS_PROVIDER_FAILURE",
             Self::NotACheckout => "INIT_CHECKOUT_NOT_FOUND",
             Self::TemplateMissing { .. } => "INIT_TEMPLATE_NOT_FOUND",
+            Self::IndexMissing { .. } => "INIT_INDEX_NOT_FOUND",
+            Self::IndexInvalid(_) => "INIT_INDEX_INVALID",
             Self::Answer { .. } => "INIT_ANSWER_INVALID",
             Self::AnswerRequired(_) | Self::EmailRequired | Self::NoAnswer { .. } => {
                 "INIT_ANSWER_NOT_FOUND"
@@ -157,6 +167,15 @@ mod tests {
                 "INIT_TEMPLATE_NOT_FOUND",
                 1,
             ),
+            (
+                Error::IndexMissing {
+                    index: "default.nix",
+                    source: failure(),
+                },
+                "INIT_INDEX_NOT_FOUND",
+                1,
+            ),
+            (Error::IndexInvalid("default.nix"), "INIT_INDEX_INVALID", 1),
             (
                 Error::Answer {
                     flag: text(),

@@ -1,4 +1,6 @@
 {
+  imports = [ ./check.nix ];
+
   base =
     { lib, ... }:
     {

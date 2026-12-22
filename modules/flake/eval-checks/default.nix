@@ -13,6 +13,8 @@ let
     );
 in
 {
+  imports = [ ./imports-check.nix ];
+
   options.evalChecks = lib.mkOption {
     description = "Checks decided at evaluation: each builds a text file once every expectation holds.";
     default = { };

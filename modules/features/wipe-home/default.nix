@@ -4,6 +4,8 @@ let
   inherit (config.helpers) persistInEveryHome testStateVersion;
 in
 {
+  imports = [ ./check.nix ];
+
   features.wipe-home =
     {
       lib,

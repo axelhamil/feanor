@@ -273,7 +273,9 @@ fn a_laptop_fork_gets_its_host_person_and_signing_key_and_loses_the_examples() {
             "D  modules/hosts/example/default.nix",
             "D  modules/users/alice/default.nix",
             "M  README.md",
+            "M  modules/hosts/default.nix",
             "M  modules/hosts/example-pi/default.nix",
+            "M  modules/users/default.nix",
         ]
     );
 

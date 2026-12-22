@@ -75,7 +75,7 @@ let
           ${registrySource}/options.nix
           ${./namespaces.nix}
           ${./users.nix}
-          ${../helpers/default.nix}
+          ${../helpers/options.nix}
           ${../helpers/apps.nix}
           ${../helpers/update-options.nix}
           ${../helpers/registry-host.nix}

@@ -77,6 +77,7 @@ One line per lot; [CHANGELOG.md](CHANGELOG.md) has the details of each release.
 | **66. Closed Rust layer rules**: the pending lists of the layer tests are gone: every crate follows the rules, with two named exceptions; git revisions are typed, unused public items and dependencies are refused, and the reference of `forge` must match its help | `rust-tests` (`layering`, `crate_graph`), `rust-clippy`, `rust-machete`, `forge-reference` |
 | **67. Last scripts in Rust**: `closure-diff`, `ci-boot-time`, `ci-mirror`, `ci-pin-kernels`, `try-install` and the VM launcher scan become `forge-ci` subcommands behind the same packages; Rust tests replace the shell tests, and stopping `try-install` now stops QEMU too | `rust-tests`, `rust-clippy`, `vm-launchers` |
 | **68. One rule for update URLs**: mirrors and the `origin` of a checkout follow one table read by the NixOS module and by `forge auto-upgrade`: https, ssh, `file://` or an absolute path; any other URL is refused | `rust-tests`, `feature-auto-upgrade-sources`, `feature-auto-upgrade` |
+| **69. Explicit composition root**: `flake.nix` imports the five folders of `modules/` and each folder imports what it holds, so following imports reaches every file; import-tree is gone, and `forge init` keeps the host and person lists right ([design](docs/maintenance/explicit-composition-design.md)) | `imports`, `init`, `drv-unchanged` (Nix part alone: every host derivation unchanged) |
 
 ## Planned
 
@@ -84,7 +85,6 @@ In order, each with its guardrail. Every lot starts with a state of the art revi
 
 | Lot | Guardrail |
 |---|---|
-| **69. Explicit composition root**: import-tree removed; `flake.nix` imports an explicit list of flake-parts files, one index per folder ([design](docs/maintenance/explicit-composition-design.md)) | `drv-unchanged`, every host derivation unchanged |
 | **70. Kit out of the global config**: `config.helpers` becomes `lib/`, imported by path; test-only helpers move to `lib/testing/` | `drv-unchanged`, every host derivation unchanged |
 | **71. Modules as plain modules**: each feature, app, hardware module and profile becomes a plain NixOS (and home-manager) module exported through the `modules/default.nix` index, which the registry namespaces read | `drv-unchanged`, `wrong-namespace`, `apps-once`, the module checks |
 | **72. Hosts and users as modules**: `mkHost`; the three example hosts and `alice` rewritten as plain modules; host checks derived from `nixosConfigurations` | `drv-unchanged`, every `<host>-*` check |

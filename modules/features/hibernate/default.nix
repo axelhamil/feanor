@@ -1,4 +1,6 @@
 {
+  imports = [ ./check.nix ];
+
   features.hibernate =
     {
       lib,

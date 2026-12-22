@@ -19,6 +19,8 @@ pub(crate) const PI: &str =
     include_str!("../../tests/fixtures/init/modules/hosts/example-pi/default.nix");
 pub(crate) const PERSON: &str =
     include_str!("../../tests/fixtures/init/modules/users/alice/default.nix");
+pub(crate) const HOSTS: &str = include_str!("../../tests/fixtures/init/modules/hosts/default.nix");
+pub(crate) const PEOPLE: &str = include_str!("../../tests/fixtures/init/modules/users/default.nix");
 pub(crate) const README: &str = include_str!("../../tests/fixtures/init/README.md");
 
 pub(crate) const PUBLIC_KEY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy\n";
@@ -29,6 +31,8 @@ pub(crate) fn fork() -> FakeMachine {
         ("modules/hosts/example-server/default.nix", SERVER),
         ("modules/hosts/example-pi/default.nix", PI),
         ("modules/users/alice/default.nix", PERSON),
+        ("modules/hosts/default.nix", HOSTS),
+        ("modules/users/default.nix", PEOPLE),
         ("README.md", README),
     ]
     .into_iter()

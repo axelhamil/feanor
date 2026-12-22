@@ -1,0 +1,29 @@
+{
+  imports = [
+    ./bat
+    ./btop
+    ./delta
+    ./direnv
+    ./eza
+    ./firefox
+    ./fuzzel
+    ./fzf
+    ./gamemode
+    ./gh
+    ./git
+    ./hyprland
+    ./kitty
+    ./lock
+    ./mako
+    ./mangohud
+    ./neovim
+    ./nix-index
+    ./starship
+    ./steam
+    ./stow
+    ./upgrade-notify
+    ./waybar
+    ./zoxide
+    ./zsh
+  ];
+}

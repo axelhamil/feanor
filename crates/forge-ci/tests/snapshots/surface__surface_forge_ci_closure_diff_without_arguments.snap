@@ -1,0 +1,13 @@
+---
+source: forge-ci/tests/surface.rs
+expression: "forge_ci(&[\"closure-diff\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+error: the following required arguments were not provided:
+  <BASE>
+
+Usage: forge-ci closure-diff <BASE>
+
+For more information, try '--help'.

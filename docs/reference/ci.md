@@ -99,14 +99,12 @@ The Cargo workspace `crates/` is built with [crane](https://github.com/ipetkov/c
 
 | Check | When | What it proves |
 |---|---|---|
-| `ci-pin-kernels` | always, on `x86_64-linux` | with stand-ins for `nix` and `cachix`, `ci-pin-kernels` pins each kernel output the cache holds under its name with `--keep-revisions 3`, reports and skips one the cache lacks, still tries every pin after one fails and then fails, and stops before any call without `CACHIX_AUTH_TOKEN` |
-| `ci-mirror` | always, on `x86_64-linux` | `main` and every `deploy/<host>` reach the mirror and nothing else does, a deploy branch moved back in the fork follows on the mirror, and the `MIRROR_TOKEN` header is sent |
 | `try-install` | always, on `x86_64-linux` | `nix run .#try-install` refuses a device, an unknown host or a host without an installer before touching anything |
 | `perf-regression` | on a PR only, in the `perf` job, outside `ci-ok` and `ci.matrix`, while an `x86_64-linux` host boots in a VM here (forks included) | boots the base's and this version's VM of each host that also boots in a VM on the base, in turn, 5 times each, runs CPU, memory and disk benchmarks after each boot (`sysbench`, `fio`, from this version's `pkgs` on both sides), and writes `perf.json`, listing the other hosts as not measured (`absent` or `no-vm`); it fails only when a boot cannot be measured, never on a regression ([the report](../how-to/ci.md#performance-against-the-base)) |
 
 ### What `rust-tests` proves about the CI scripts
 
-The CI scripts above are the `forge-ci` binary (`crates/forge-ci`), each wrapped by its `nix run .#<script>` package. Its Rust tests, run by `rust-tests` with stand-ins for `nix`, `nix-eval-jobs` and `diffoscope` and real git repositories, prove:
+The CI scripts above are the `forge-ci` binary (`crates/forge-ci`), each wrapped by its `nix run .#<script>` package. Its Rust tests, run by `rust-tests` with stand-ins for `nix`, `nix-eval-jobs`, `diffoscope`, `cachix` and `nvd` and real git repositories, prove:
 
 | Script | What it proves |
 |---|---|
@@ -117,6 +115,10 @@ The CI scripts above are the `forge-ci` binary (`crates/forge-ci`), each wrapped
 | `ci-flaky` | with stand-ins for `nix` and a local `origin`, `ci-flaky` records every run of a check without stopping at a failure, counts a rebuild whose output differs as a pass, never counts the first build and calls `nix build --rebuild` only once the check is realised; `ci-flaky-plan` plans nothing and without evaluating the flake on a tree already measured green, skips a derivation recorded with 5 passing runs, measures a failing or missing one again, measures everything when `flaky.json` is missing or malformed, and stops, saying so, when the `badges` branch cannot be fetched; `ci-flaky-report` lists every check, the skipped ones as not rerun, fails on a check under 100 % or without result, and records the tree only when every check passed |
 | `drv-unchanged` | with a stand-in for `nix` and real git repositories, `drv-unchanged` reports each host `unchanged`, `changed`, `new host` or `evaluation failed`; an undeclared change fails with no `PR_TITLE` or a `refactor` one and is only reported under any other title, a `Drv-change:` trailer passes it, a host that does not evaluate on the base or the branch fails whatever the title, and on a merge commit only the trailers of the given `--commits` range count |
 | `reproducibility` | with a stand-in for `nix`, `reproducibility` reports an identical rebuild, shows the diffoscope lines of a differing one without failing, and fails only when a system does not build |
+| `ci-pin-kernels` | with stand-ins for `nix` and `cachix`, `ci-pin-kernels` pins each kernel output the cache holds under its name with `--keep-revisions 3`, reports and skips one the cache lacks, still tries every pin after one fails and then fails, and stops before any call without `CACHIX_AUTH_TOKEN` |
+| `ci-mirror` | `main` and every `deploy/<host>` reach the mirror and nothing else does, a deploy branch moved back in the fork follows on the mirror, a `main` that diverged there is never forced, and the `MIRROR_TOKEN` header is sent without showing in the output |
+| `ci-boot-time` | with a stand-in for `nix`, `ci-boot-time` writes the boot times in the order of `ci.hosts`, names each host the cache lacks or whose test recorded none, and stops with the exit code of a failed evaluation |
+| `closure-diff` | with stand-ins for `nix` and `nvd`, `closure-diff` prints the diff of each host the base has, says `new host` for the others, builds nothing with `BUILD=false`, and stops with the exit code of the `git`, `nix build` or `nvd` that failed |
 
 The checks that only make sense upstream, on its example hosts and its upgrade path (`feature-migration`, `init`, `example-hosts`), are in [maintenance/ci.md](../maintenance/ci.md). <!-- docs-check: allow example -->
 
@@ -132,7 +134,7 @@ Checks are generated from the registry and the modules, never listed. `flake.ci.
 - Every test machine sets its state version to `helpers.testStateVersion`.
 - A module test is named after its namespace and goes through `helpers.baseCheck` (`base-<tool>`), `helpers.featureCheck` (`feature-<name>`), `helpers.profileCheck` (`profile-<name>`), `helpers.appCheck` (`app-<name>`, with the app's two parts for a `tester` user) or `helpers.vmCheck`, all on `x86_64-linux` only. The first four are `helpers.moduleCheck "<layer>"`, which builds the node of each layer (`modules/flake/helpers/vm-check.nix`).
 - A test system is never a hand-built `nixosSystem`. `helpers.registryHost <name> [ <fields> ]` evaluates registry fields into a host and `helpers.registryMachine <host> [ <modules> ]` mounts it as `nixosConfigurations` does (`apps-once`, `fork-overrides`, `facter`, `specialisations`); `helpers.layerMachine <system> [ <modules> ]` builds `base` plus the listed layers without any registry, for the install tests that need a minimal closure (`feature-rollback`, `feature-hibernate`, `feature-dual-boot`, `feature-migration-without-disk`).
-- A check decided at evaluation is an `evalChecks.<name>` entry (`modules/flake/eval-checks/default.nix`): a `text` and an `expect` set mapping each failure message to a condition that must hold. It builds `<name>` as that text on `x86_64-linux`, and stops the evaluation with every failing message, each prefixed by `<name>: `. A shell test of a script goes through `helpers.scriptCheck pkgs "<name>" <test>`, which runs it in a build on `x86_64-linux` (`ci-mirror`, `ci-pin-kernels`, `try-install`).
+- A check decided at evaluation is an `evalChecks.<name>` entry (`modules/flake/eval-checks/default.nix`): a `text` and an `expect` set mapping each failure message to a condition that must hold. It builds `<name>` as that text on `x86_64-linux`, and stops the evaluation with every failing message, each prefixed by `<name>: `. A shell test of a script goes through `helpers.scriptCheck pkgs "<name>" <test>`, which runs it in a build on `x86_64-linux` (`try-install`).
 - Time budget: `vmCheck` and its wrappers take a `globalTimeout` (400 seconds by default), a direct `runNixOSTest` sets its own, and a disko `installTest` goes through `helpers.diskTest`. The derivation timeout and the CI job limit sit above it, so the test fails first and names the wait that hung.
 
 ### Test machines
@@ -189,7 +191,7 @@ A night with no change costs one plan job of about 2 minutes. A night after a lo
 
 ## Running the CI scripts locally
 
-The matrix lives in Nix (`modules/flake/ci/`) and the scripts in the `forge-ci` binary (`crates/forge-ci`), wrapped by the packages of `modules/flake/ci/`, apart from `ci-boot-time`, `ci-mirror`, `ci-pin-kernels`, `closure-diff` and `sync-develop`, which are shell scripts of the same folder, so they run the same on your machine.
+The matrix lives in Nix (`modules/flake/ci/`) and the scripts in the `forge-ci` binary (`crates/forge-ci`), wrapped by the packages of `modules/flake/ci/`, apart from `sync-develop`, a shell script of the same folder, so they run the same on your machine.
 
 | Command | What it does |
 |---|---|

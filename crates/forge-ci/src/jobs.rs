@@ -1,7 +1,7 @@
 use std::thread;
 use std::time::Duration;
 
-use forge_kit::{Coded, Commands, Invocation};
+use forge_kit::{Coded, Commands, Exit, Invocation};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -82,6 +82,18 @@ pub fn ci<T: DeserializeOwned>(commands: &dyn Commands, attr: &str) -> Result<T,
         command: invocation.command_line(),
         source,
     })
+}
+
+pub fn eval(commands: &dyn Commands, args: &[&str]) -> Result<String, Exit> {
+    let invocation = Invocation::new("nix", &[&["eval"], args].concat())
+        .timeout(EVALUATION_TIMEOUT)
+        .output_limit(EVALUATION_OUTPUT_LIMIT)
+        .loud();
+    let answer = commands.run(&invocation).unwrap_or_default();
+    if !answer.succeeded() {
+        return Err(Exit::Child(answer.exit_code()));
+    }
+    Ok(answer.stdout)
 }
 
 fn output(commands: &dyn Commands, invocation: &Invocation) -> Result<String, JobsError> {

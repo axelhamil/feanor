@@ -3,7 +3,7 @@
 use std::env;
 use std::path::PathBuf;
 
-use forge_ci::{badges, build, flaky, promote, report};
+use forge_ci::{badges, build, closure_diff, flaky, mirror, pin_kernels, promote, report};
 
 pub(crate) fn plan_summary() -> Option<PathBuf> {
     env::var_os("GITHUB_STEP_SUMMARY")
@@ -63,6 +63,25 @@ pub(crate) fn flaky_report_environment() -> flaky::report::Environment {
     flaky::report::Environment {
         matrix: filled("MATRIX"),
         planned: filled("PLANNED"),
+    }
+}
+
+pub(crate) fn pin_kernels_environment() -> pin_kernels::Environment {
+    pin_kernels::Environment {
+        has_token: env::var_os("CACHIX_AUTH_TOKEN").is_some_and(|token| !token.is_empty()),
+    }
+}
+
+pub(crate) fn mirror_environment() -> mirror::Environment {
+    mirror::Environment {
+        token: filled("MIRROR_TOKEN"),
+    }
+}
+
+pub(crate) fn closure_diff_environment() -> closure_diff::Environment {
+    closure_diff::Environment {
+        build: text("BUILD"),
+        flake_dir: env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
     }
 }
 

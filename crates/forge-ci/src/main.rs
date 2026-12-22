@@ -4,12 +4,17 @@ mod commands;
 
 use std::ffi::OsString;
 use std::io;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
+use clap::builder::NonEmptyStringValueParser;
 use clap::{Parser, Subcommand};
-use forge_ci::{badges, build, drv_unchanged, flaky, plan, promote, report, reproducibility};
+use forge_ci::{
+    badges, boot_time, build, closure_diff, drv_unchanged, flaky, mirror, pin_kernels, plan,
+    promote, report, reproducibility,
+};
 use forge_kit::interrupt::Flag;
-use forge_kit::{Coded, Exit, Machine};
+use forge_kit::{Coded, Exit, Machine, Revision};
 
 #[derive(Parser)]
 #[command(
@@ -139,6 +144,36 @@ enum Command {
         )]
         args: Vec<OsString>,
     },
+    #[command(about = "Read the boot times the binary cache holds, without building")]
+    BootTime {
+        #[arg(help = "The flake whose boot tests are read")]
+        flake_ref: String,
+        #[arg(help = "Where boot-time.json is written")]
+        out_dir: PathBuf,
+    },
+    #[command(about = "Compare the packages of every host with a base revision")]
+    ClosureDiff {
+        #[arg(help = "The revision or branch to compare with")]
+        base: Revision,
+        #[arg(long, help = "Only say why nothing was built, as BUILD=false does")]
+        no_build: bool,
+    },
+    #[command(about = "Push main and the deploy branches to a mirror")]
+    Mirror {
+        #[arg(
+            help = "The git URL of the mirror",
+            value_parser = NonEmptyStringValueParser::new()
+        )]
+        url: String,
+    },
+    #[command(about = "Pin the host kernels a Cachix cache holds, so it never evicts them")]
+    PinKernels {
+        #[arg(
+            help = "The name of the Cachix cache",
+            value_parser = NonEmptyStringValueParser::new()
+        )]
+        cache: String,
+    },
 }
 
 fn main() -> ExitCode {
@@ -194,6 +229,26 @@ fn main() -> ExitCode {
         Command::FlakyReport { args } => finish(flaky::report::run(
             &args,
             &commands::flaky_report_environment(),
+            &machine,
+            out,
+            err,
+        )),
+        Command::BootTime { flake_ref, out_dir } => {
+            finish(boot_time::run(&flake_ref, &out_dir, &machine, out, err))
+        }
+        Command::ClosureDiff { base, no_build } => finish(closure_diff::run(
+            &base,
+            no_build,
+            &commands::closure_diff_environment(),
+            &machine,
+            out,
+        )),
+        Command::Mirror { url } => {
+            finish(mirror::run(&url, &commands::mirror_environment(), &machine))
+        }
+        Command::PinKernels { cache } => finish(pin_kernels::run(
+            &cache,
+            &commands::pin_kernels_environment(),
             &machine,
             out,
             err,

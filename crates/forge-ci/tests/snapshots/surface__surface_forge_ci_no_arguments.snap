@@ -20,6 +20,10 @@ Commands:
   flaky            Run one VM check several times and record each run
   flaky-plan       Plan the VM checks whose flakiness this tree has not measured yet
   flaky-report     Write the flaky report and the history of the runs
+  boot-time        Read the boot times the binary cache holds, without building
+  closure-diff     Compare the packages of every host with a base revision
+  mirror           Push main and the deploy branches to a mirror
+  pin-kernels      Pin the host kernels a Cachix cache holds, so it never evicts them
   help             Print this message or the help of the given subcommand(s)
 
 Options:

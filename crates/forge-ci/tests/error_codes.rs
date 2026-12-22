@@ -8,8 +8,11 @@ use forge_ci::jobs::JobsError;
 use forge_ci::model::CheckKey;
 use forge_ci::report::CausesError;
 use forge_ci::results::ResultsError;
-use forge_ci::{badges, build, drv_unchanged, flaky, plan, promote, report, reproducibility};
-use forge_kit::{Coded, ProviderFailure, RunError};
+use forge_ci::{
+    badges, boot_time, build, closure_diff, drv_unchanged, flaky, mirror, pin_kernels, plan,
+    promote, report, reproducibility,
+};
+use forge_kit::{Coded, Exit, ProviderFailure, RunError};
 
 fn failure() -> io::Error {
     io::ErrorKind::Other.into()
@@ -123,12 +126,36 @@ fn derivations_reproducibility_flaky() -> Vec<Box<dyn Coded>> {
     ]
 }
 
+fn boot_time_closure_diff_mirror_pin_kernels() -> Vec<Box<dyn Coded>> {
+    vec![
+        Box::new(boot_time::Error::Evaluation {
+            installable: ".#ci.hosts".to_owned(),
+            exit: Exit::Child(7),
+        }),
+        Box::new(boot_time::Error::Evaluated {
+            installable: ".#ci.hosts".to_owned(),
+            source: invalid(),
+        }),
+        Box::new(boot_time::Error::Record {
+            host: "example".to_owned(),
+            source: invalid(),
+        }),
+        Box::new(boot_time::Error::Files(provider())),
+        Box::new(closure_diff::Error::Hosts(invalid())),
+        Box::new(closure_diff::Error::Nvd(RunError::TimedOut)),
+        Box::new(mirror::Error::Push(RunError::TimedOut)),
+        Box::new(pin_kernels::Error::NoToken("forge".to_owned())),
+        Box::new(pin_kernels::Error::Pins(invalid())),
+    ]
+}
+
 #[test]
 fn error_codes() {
     let errors = shared()
         .into_iter()
         .chain(plan_build_report_promote_badges())
-        .chain(derivations_reproducibility_flaky());
+        .chain(derivations_reproducibility_flaky())
+        .chain(boot_time_closure_diff_mirror_pin_kernels());
 
     let table: Vec<String> = errors
         .map(|error| format!("{} -> {}", error.code(), error.exit().code()))

@@ -9,18 +9,21 @@ use crate::app::ports::{Environment, Ports};
 use crate::app::steps;
 use crate::domain::options::{Parsed, parse};
 
-pub const ROOT: &str = "/fork";
+pub(crate) const ROOT: &str = "/fork";
 
-pub const HOST: &str = include_str!("../../tests/fixtures/init/modules/hosts/example/default.nix");
-pub const SERVER: &str =
+pub(crate) const HOST: &str =
+    include_str!("../../tests/fixtures/init/modules/hosts/example/default.nix");
+pub(crate) const SERVER: &str =
     include_str!("../../tests/fixtures/init/modules/hosts/example-server/default.nix");
-pub const PI: &str = include_str!("../../tests/fixtures/init/modules/hosts/example-pi/default.nix");
-pub const PERSON: &str = include_str!("../../tests/fixtures/init/modules/users/alice/default.nix");
-pub const README: &str = include_str!("../../tests/fixtures/init/README.md");
+pub(crate) const PI: &str =
+    include_str!("../../tests/fixtures/init/modules/hosts/example-pi/default.nix");
+pub(crate) const PERSON: &str =
+    include_str!("../../tests/fixtures/init/modules/users/alice/default.nix");
+pub(crate) const README: &str = include_str!("../../tests/fixtures/init/README.md");
 
-pub const PUBLIC_KEY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy\n";
+pub(crate) const PUBLIC_KEY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy\n";
 
-pub fn fork() -> FakeMachine {
+pub(crate) fn fork() -> FakeMachine {
     [
         ("modules/hosts/example/default.nix", HOST),
         ("modules/hosts/example-server/default.nix", SERVER),
@@ -59,7 +62,7 @@ fn write_key_pair(machine: &FakeMachine, invocation: &Invocation) {
     }
 }
 
-pub trait ForkFiles {
+pub(crate) trait ForkFiles {
     fn text(&self, relative: &str) -> Option<String>;
 }
 
@@ -70,7 +73,7 @@ impl ForkFiles for FakeMachine {
     }
 }
 
-pub fn environment() -> Environment {
+pub(crate) fn environment() -> Environment {
     Environment {
         upstream: "axelhamil/feanor".to_owned(),
         runtime_dir: Some(PathBuf::from("/run/user/1000")),
@@ -81,14 +84,14 @@ pub fn environment() -> Environment {
     }
 }
 
-pub struct Outcome {
+pub(crate) struct Outcome {
     pub code: u8,
     pub out: String,
     pub err: String,
     pub prompts: Vec<String>,
 }
 
-pub fn run_init(
+pub(crate) fn run_init(
     machine: &FakeMachine,
     terminal: &mut Typed,
     flag: &Flag,
@@ -103,7 +106,7 @@ pub fn run_init(
     }
 }
 
-pub fn run_init_into(
+pub(crate) fn run_init_into(
     machine: &FakeMachine,
     terminal: &mut Typed,
     flag: &Flag,

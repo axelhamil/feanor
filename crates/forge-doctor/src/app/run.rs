@@ -5,15 +5,15 @@ use jiff::tz::TimeZone;
 
 use crate::app::ports::System;
 use crate::app::{
-    boot, forks, impermanence, luks, secure_boot, signers, snapshots, space, units, updates,
-    upgrades,
+    boot, forks, history, impermanence, luks, secure_boot, signers, snapshots, space, units,
+    updates, upgrades,
 };
+use crate::domain::format;
 use crate::domain::report::{self, Totals};
-use crate::domain::{format, history};
 use crate::error::Error;
 use crate::settings::Config;
 
-pub const ROOT_HINT: &str = "run sudo forge doctor";
+pub(crate) const ROOT_HINT: &str = "run sudo forge doctor";
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Options {

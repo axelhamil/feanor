@@ -6,7 +6,7 @@ use forge_contracts::plugin::{CHECK_WIDTH, DoctorStatus};
 const INDENT: &str = "                     ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Status {
+pub(crate) enum Status {
     Ok,
     Warn,
     Fail,
@@ -53,14 +53,14 @@ pub struct Totals {
     pub warnings: usize,
 }
 
-pub struct Report<'w> {
+pub(crate) struct Report<'w> {
     out: &'w mut dyn Write,
     colors: bool,
     totals: Totals,
 }
 
 impl<'w> Report<'w> {
-    pub fn new(out: &'w mut dyn Write, colors: bool) -> Self {
+    pub(crate) fn new(out: &'w mut dyn Write, colors: bool) -> Self {
         Self {
             out,
             colors,
@@ -68,11 +68,11 @@ impl<'w> Report<'w> {
         }
     }
 
-    pub fn line(&mut self, status: Status, check: &str, detail: &str) -> io::Result<()> {
+    pub(crate) fn line(&mut self, status: Status, check: &str, detail: &str) -> io::Result<()> {
         self.hinted(status, check, detail, "")
     }
 
-    pub fn hinted(
+    pub(crate) fn hinted(
         &mut self,
         status: Status,
         check: &str,
@@ -100,11 +100,11 @@ impl<'w> Report<'w> {
         Ok(())
     }
 
-    pub fn detail(&mut self, text: &str) -> io::Result<()> {
+    pub(crate) fn detail(&mut self, text: &str) -> io::Result<()> {
         writeln!(self.out, "{INDENT}{text}")
     }
 
-    pub fn finish(self) -> io::Result<Totals> {
+    pub(crate) fn finish(self) -> io::Result<Totals> {
         writeln!(self.out)?;
         writeln!(
             self.out,

@@ -13,9 +13,9 @@ use crate::domain::notes::{
 };
 use crate::error::Error;
 
-pub const BASE: &str = "origin/main";
+pub(crate) const BASE: &str = "origin/main";
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(600);
-pub const BOT_NAME: &str = "github-actions[bot]";
+pub(crate) const BOT_NAME: &str = "github-actions[bot]";
 const BOT_EMAIL: &str = "41898282+github-actions[bot]@users.noreply.github.com";
 
 struct Release {
@@ -106,8 +106,14 @@ fn fetch(git: &Git, url: &str, tag: &str) -> Result<(), Error> {
 }
 
 fn is_merged(git: &Git, tag: &str) -> bool {
-    git.quiet(&["merge-base", "--is-ancestor", tag, BASE])
-        .is_ok_and(|answer| answer.succeeded())
+    let (Ok(tag), Ok(base)) = (tag.parse(), BASE.parse()) else {
+        return false;
+    };
+    git.is_ancestor(&tag, &base).unwrap_or(false)
+}
+
+fn exists(git: &Git, name: &str) -> bool {
+    matches!(git.resolve(name), Ok(Some(_)))
 }
 
 fn release_notes(git: &Git, tag: &str) -> Result<String, PatternInvalid> {
@@ -139,10 +145,7 @@ fn ready(git: &Git, release: &Release, yes: bool, ports: &mut Ports) -> Result<b
     }
 
     let local = format!("refs/heads/{branch}");
-    if git
-        .quiet(&["rev-parse", "--verify", "-q", &local])
-        .is_ok_and(|answer| answer.succeeded())
-    {
+    if exists(git, &local) {
         return Err(Error::BranchExists(branch.clone()));
     }
 
@@ -272,10 +275,7 @@ fn current_position(git: &Git) -> Result<String, Error> {
 }
 
 fn abandon(git: &Git, start: &str, branch: &str) {
-    if git
-        .quiet(&["rev-parse", "-q", "--verify", "MERGE_HEAD"])
-        .is_ok_and(|answer| answer.succeeded())
-    {
+    if exists(git, "MERGE_HEAD") {
         let _ = git.loud(&["merge", "--abort"]);
     }
     let start_branch = format!("refs/heads/{start}");

@@ -48,11 +48,11 @@ mod tests {
                 &TimeZone::fixed(jiff::tz::offset(2)),
             ),
             outcome: Outcome::UpToDate,
-            from: "a".repeat(40),
-            to: "b".repeat(40),
-            source: "https://github.com/alice/nixos.git".to_owned(),
+            from: Some("a".repeat(40)),
+            to: Some("b".repeat(40)),
+            source: Some("https://github.com/alice/nixos.git".to_owned()),
             message: "deploy/machine is the running commit".to_owned(),
-            changes: String::new(),
+            changes: None,
         }
     }
 

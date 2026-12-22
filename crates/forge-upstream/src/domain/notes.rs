@@ -10,25 +10,25 @@ const TAGS_PREFIX: &str = "refs/tags/";
 const PEELED_SUFFIX: &str = "^{}";
 
 #[must_use]
-pub fn starter() -> String {
+pub(crate) fn starter() -> String {
     format!("{GITHUB}{UPSTREAM_REPOSITORY}.git")
 }
 
-pub fn source_url(source: &str) -> Result<String, PatternInvalid> {
+pub(crate) fn source_url(source: &str) -> Result<String, PatternInvalid> {
     if GITHUB_SHORTHAND.is_match(source)? {
         return Ok(format!("{GITHUB}{source}.git"));
     }
     Ok(source.to_owned())
 }
 
-pub fn releases_page(url: &str) -> Result<Option<String>, PatternInvalid> {
+pub(crate) fn releases_page(url: &str) -> Result<Option<String>, PatternInvalid> {
     let page =
         github_repository(url)?.map(|repository| format!("{GITHUB}{repository}/releases/tag"));
     Ok(page)
 }
 
 #[must_use]
-pub fn latest_tag(ls_remote: &str) -> Option<String> {
+pub(crate) fn latest_tag(ls_remote: &str) -> Option<String> {
     ls_remote
         .lines()
         .filter(|line| !line.ends_with(PEELED_SUFFIX))
@@ -81,7 +81,7 @@ fn chunk_order(left: &str, right: &str) -> Ordering {
     left.len().cmp(&right.len()).then_with(|| left.cmp(right))
 }
 
-pub fn breaking_lines(log: &str) -> Result<String, PatternInvalid> {
+pub(crate) fn breaking_lines(log: &str) -> Result<String, PatternInvalid> {
     let mut breaking = Vec::new();
     for line in log.lines() {
         if BREAKING_LINE.is_match(line)? {
@@ -92,7 +92,7 @@ pub fn breaking_lines(log: &str) -> Result<String, PatternInvalid> {
 }
 
 #[must_use]
-pub fn changelog_lines(diff: &str) -> String {
+pub(crate) fn changelog_lines(diff: &str) -> String {
     let added: Vec<&str> = diff
         .lines()
         .filter(|line| !line.starts_with("+++"))
@@ -103,7 +103,7 @@ pub fn changelog_lines(diff: &str) -> String {
 }
 
 #[must_use]
-pub fn notes(breaking: &str, changelog: &str) -> String {
+pub(crate) fn notes(breaking: &str, changelog: &str) -> String {
     let changelog = if changelog.is_empty() {
         "No CHANGELOG.md entry."
     } else {
@@ -117,7 +117,7 @@ pub fn notes(breaking: &str, changelog: &str) -> String {
 }
 
 #[must_use]
-pub fn pull_request_body(merged: &str, commits: &str, notes: &str) -> String {
+pub(crate) fn pull_request_body(merged: &str, commits: &str, notes: &str) -> String {
     format!(
         "Merges {merged} into this fork. Review the diff before merging it with a merge commit, never a squash.
 
@@ -133,7 +133,7 @@ Upstream commits merged:
     )
 }
 
-pub fn merged_release(url: &str, tag: &str) -> Result<String, PatternInvalid> {
+pub(crate) fn merged_release(url: &str, tag: &str) -> Result<String, PatternInvalid> {
     let merged = match releases_page(url)? {
         Some(releases) => format!("[{tag}]({releases}/{tag})"),
         None => url.to_owned(),

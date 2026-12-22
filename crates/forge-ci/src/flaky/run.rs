@@ -1,14 +1,11 @@
-#![expect(clippy::disallowed_methods)]
-
 use std::ffi::OsString;
-use std::fs;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::path::PathBuf;
 
 use forge_kit::{Coded, Commands, Exit, Invocation, Machine, Streams};
 use serde_json::Number;
 
+use super::infra::{Work, timed, write_record};
 use crate::model::{FlakyRecord, FlakyRun};
 
 const USAGE: &str = "usage: ci-flaky <system> <check> <runs> <out-dir>";
@@ -50,7 +47,7 @@ impl Coded for Error {
     }
 }
 
-fn io_error(action: &'static str) -> impl FnOnce(io::Error) -> Error {
+pub(super) fn io_error(action: &'static str) -> impl FnOnce(io::Error) -> Error {
     move |source| Error::Io { action, source }
 }
 
@@ -124,9 +121,8 @@ fn measure(
         out: results,
     } = request;
     let installable = format!(".#checks.{system}.{check}");
-    let work = tempfile::tempdir().map_err(io_error("create a temporary directory"))?;
-    let log = work.path().join("log");
-    fs::create_dir_all(results).map_err(io_error("create the results directory"))?;
+    let work = Work::new(results)?;
+    let log = work.log();
 
     let _ = writeln!(
         out,
@@ -148,16 +144,14 @@ fn measure(
         runs: Vec::new(),
     };
     for run in 1..=*runs {
-        let start = Instant::now();
-        let streamed = streams
-            .stream(&build(&installable, realised), &log)
-            .map_err(Error::Stream)?;
-        let passed = streamed.succeeded || (realised && logged_only_differs(&log));
+        let (streamed, elapsed) = timed(|| streams.stream(&build(&installable, realised), &log));
+        let streamed = streamed.map_err(Error::Stream)?;
+        let passed = streamed.succeeded || (realised && only_differs(&work.logged()));
         realised |= passed;
 
         record.runs.push(FlakyRun {
             passed,
-            seconds: Number::from(start.elapsed().as_secs()),
+            seconds: Number::from(elapsed.as_secs()),
         });
         let _ = writeln!(
             out,
@@ -166,17 +160,6 @@ fn measure(
     }
 
     write_record(&results.join(format!("{system}-{check}.json")), &record)
-}
-
-fn logged_only_differs(log: &Path) -> bool {
-    fs::read(log).is_ok_and(|bytes| only_differs(&String::from_utf8_lossy(&bytes)))
-}
-
-fn write_record(path: &Path, record: &FlakyRecord) -> Result<(), Error> {
-    let mut text = serde_json::to_string_pretty(record)
-        .map_err(|error| io_error("write the result")(error.into()))?;
-    text.push('\n');
-    fs::write(path, text).map_err(io_error("write the result"))
 }
 
 #[cfg(test)]

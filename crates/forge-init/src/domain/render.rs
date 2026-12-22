@@ -15,13 +15,13 @@ pub(crate) static BLOCK_ITEM: Pattern = Pattern::new(r#"^( *)(# )?"([^"]+)"(.*)$
 pub(crate) static FLAKE: Pattern = Pattern::new(r#"^    (# )?flake = "github:"#);
 
 #[must_use]
-pub fn nix_string(text: &str) -> String {
+pub(crate) fn nix_string(text: &str) -> String {
     text.replace('\\', "\\\\")
         .replace('"', "\\\"")
         .replace("${", "\\${")
 }
 
-pub fn nix_attribute(name: &str) -> Result<String, PatternInvalid> {
+pub(crate) fn nix_attribute(name: &str) -> Result<String, PatternInvalid> {
     if BARE_ATTRIBUTE.is_match(name)? && !KEYWORDS.contains(&name) {
         return Ok(name.to_owned());
     }
@@ -89,7 +89,7 @@ fn chosen<'a>(answers: &'a Answers, block: &str) -> &'a [String] {
     }
 }
 
-pub fn render_host(
+pub(crate) fn render_host(
     template: &str,
     answers: &Answers,
     signer: &str,
@@ -172,7 +172,7 @@ fn rename_person(line: &str, login: &str, login_attribute: &str) -> String {
         .join(&format!("users.{login_attribute}"))
 }
 
-pub fn render_person(template: &str, answers: &Answers) -> Result<String, PatternInvalid> {
+pub(crate) fn render_person(template: &str, answers: &Answers) -> Result<String, PatternInvalid> {
     let login = &answers.login;
     let login_attribute = nix_attribute(login)?;
     let rendered = lines(template).map(|line| {
@@ -195,7 +195,7 @@ pub fn render_person(template: &str, answers: &Answers) -> Result<String, Patter
     Ok(joined(rendered))
 }
 
-pub fn update_kept_example(
+pub(crate) fn update_kept_example(
     text: &str,
     login: &str,
     fork_flake: &str,
@@ -225,7 +225,7 @@ pub fn update_kept_example(
 }
 
 #[must_use]
-pub fn point_readme(text: &str, host: &str, login: &str) -> String {
+pub(crate) fn point_readme(text: &str, host: &str, login: &str) -> String {
     let target = format!("modules/hosts/{host}/default.nix");
     let person = format!("modules/users/{login}/default.nix");
     let pointed = lines(text).map(|line| {

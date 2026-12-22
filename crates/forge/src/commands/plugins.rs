@@ -6,7 +6,7 @@ use forge_plugins as plugins;
 
 use super::finish;
 
-pub fn external_command(dirs: &[PathBuf], args: &[OsString]) -> ExitCode {
+pub(crate) fn external_command(dirs: &[PathBuf], args: &[OsString]) -> ExitCode {
     let Some((name, rest)) = args.split_first() else {
         return ExitCode::FAILURE;
     };

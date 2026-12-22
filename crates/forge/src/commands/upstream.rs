@@ -10,7 +10,7 @@ use forge_upstream::{self as upstream, Context, Error, Parsed, Ports};
 
 use super::finish;
 
-pub fn upstream_command(args: &[OsString]) -> ExitCode {
+pub(crate) fn upstream_command(args: &[OsString]) -> ExitCode {
     finish("forge upstream", run(args))
 }
 

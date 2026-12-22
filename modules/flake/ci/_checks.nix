@@ -65,6 +65,8 @@ let
     rust-fmt = "the Rust code is formatted";
     rust-deny = "every Rust dependency has an allowed license and comes from crates.io";
     rust-audit = "no Rust dependency has a RustSec advisory";
+    rust-machete = "no Rust crate declares a dependency it does not use";
+    forge-reference = "docs/reference/forge.md documents every built-in command of forge, and no other";
     rust-tests = "every Rust test and snapshot passes";
     base-forge = "forge runs a command a host lists with its arguments and exit code, lists it in its help, refuses one of another contract and names an unknown one";
   };

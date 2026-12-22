@@ -204,7 +204,7 @@ mod tests {
     }
 
     fn lsblk() -> PartitionsError {
-        PartitionsError::Lsblk("not found".to_owned())
+        PartitionsError::Refused("not found".to_owned())
     }
 
     fn assert_table<E: Into<Error>>(table: Vec<(E, &str, u8)>) {

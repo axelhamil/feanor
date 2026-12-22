@@ -53,7 +53,7 @@ pub fn run(
         return 0;
     }
 
-    let upgrade = format!("{} {}", state.time, state.to);
+    let upgrade = format!("{} {}", state.time, installed(&state));
     let seen = paths.seen_directory.join("seen");
     if disk
         .read(&seen)
@@ -92,14 +92,14 @@ pub fn run(
     0
 }
 
+fn installed(state: &State) -> &str {
+    state.to.as_deref().unwrap_or_default()
+}
+
 fn body(state: &State, running: &str) -> String {
-    let text = if state.changes.is_empty() {
-        &state.message
-    } else {
-        &state.changes
-    };
+    let text = state.changes.as_ref().unwrap_or(&state.message);
     let text = text.trim_end_matches('\n');
-    if running == state.to {
+    if running == installed(state) {
         return text.to_owned();
     }
     format!("{text}{RESTART}")

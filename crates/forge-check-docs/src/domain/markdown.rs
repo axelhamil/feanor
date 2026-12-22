@@ -6,25 +6,25 @@ use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use crate::domain::model::compile;
 use crate::error::Error;
 
-pub struct Link {
+pub(crate) struct Link {
     pub target: String,
     pub line: usize,
 }
 
-pub struct Markdown {
+pub(crate) struct Markdown {
     html_url: Regex,
     html_anchor: Regex,
 }
 
 impl Markdown {
-    pub fn new() -> Result<Self, Error> {
+    pub(crate) fn new() -> Result<Self, Error> {
         Ok(Self {
             html_url: compile(r#"(?i)(?:^|\s)(href|src|srcset)\s*=\s*(?:"([^"]*)"|'([^']*)')"#)?,
             html_anchor: compile(r#"(?i)(?:^|\s)(?:id|name)\s*=\s*(?:"([^"]*)"|'([^']*)')"#)?,
         })
     }
 
-    pub fn links(&self, text: &str) -> Vec<Link> {
+    pub(crate) fn links(&self, text: &str) -> Vec<Link> {
         let mut links = Vec::new();
         for (event, range) in Parser::new_ext(text, options()).into_offset_iter() {
             match event {
@@ -81,7 +81,7 @@ impl Markdown {
         links
     }
 
-    pub fn anchors(&self, text: &str) -> BTreeSet<String> {
+    pub(crate) fn anchors(&self, text: &str) -> BTreeSet<String> {
         let mut anchors = BTreeSet::new();
         let mut seen: HashMap<String, usize> = HashMap::new();
         let mut heading: Option<String> = None;

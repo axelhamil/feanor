@@ -13,7 +13,7 @@ use forge_kit::{Coded, Console, Exit, Machine, load_settings};
 
 use super::finish;
 
-pub fn install_command(args: &[OsString]) -> ExitCode {
+pub(crate) fn install_command(args: &[OsString]) -> ExitCode {
     finish("forge install", run(args))
 }
 

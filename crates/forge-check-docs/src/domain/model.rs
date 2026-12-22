@@ -1,5 +1,3 @@
-#![expect(clippy::disallowed_methods)]
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -32,6 +30,7 @@ impl Tree {
     }
 }
 
+#[expect(clippy::disallowed_methods)]
 pub(crate) fn compile(pattern: &str) -> Result<fancy_regex::Regex, Error> {
     fancy_regex::Regex::new(pattern).map_err(|source| Error::Pattern {
         pattern: pattern.to_owned(),

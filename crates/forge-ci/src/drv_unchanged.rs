@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use std::io::Write;
 use std::path::Path;
 
-use forge_kit::{Answer, Coded, Commands, Exit, Invocation, Machine};
+use forge_kit::{Answer, Coded, Commands, Exit, Git, Invocation, Machine};
 
 use crate::jobs::{self, EVALUATION_TIMEOUT};
 
@@ -130,9 +130,17 @@ struct Outcome {
 
 struct Guard<'a> {
     commands: &'a dyn Commands,
+    git: Git<'a>,
 }
 
-impl Guard<'_> {
+impl<'a> Guard<'a> {
+    fn new(commands: &'a dyn Commands) -> Self {
+        Self {
+            commands,
+            git: Git::new(commands, "."),
+        }
+    }
+
     fn stdout(&self, invocation: &Invocation) -> Option<String> {
         self.commands
             .run(invocation)
@@ -142,10 +150,12 @@ impl Guard<'_> {
     }
 
     fn git(&self, args: &[&str]) -> Result<String, Error> {
-        let invocation = Invocation::new("git", args).loud();
-        self.stdout(&invocation)
-            .map(|stdout| stdout.trim_end_matches('\n').to_owned())
-            .ok_or_else(|| Error::Failed(invocation.command_line()))
+        self.git
+            .loud(args)
+            .ok()
+            .filter(Answer::succeeded)
+            .map(|answer| answer.line().to_owned())
+            .ok_or_else(|| Error::Failed(format!("git {}", args.join(" "))))
     }
 
     fn nix(&self, args: &[&str]) -> Option<String> {
@@ -307,7 +317,7 @@ pub fn run(
     }
 
     let request = Request::parse(args).ok_or(Error::Usage)?;
-    let guard = Guard { commands: machine };
+    let guard = Guard::new(machine);
     let outcome = guard.check(&request, Policy::of(title))?;
 
     let _ = out.write_all(outcome.markdown.as_bytes());

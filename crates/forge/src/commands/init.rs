@@ -14,7 +14,7 @@ use forge_kit::{Console, Exit, Machine, find_in_path};
 
 use super::finish;
 
-pub fn init_command(args: &[OsString]) -> ExitCode {
+pub(crate) fn init_command(args: &[OsString]) -> ExitCode {
     finish("forge init", run(args))
 }
 

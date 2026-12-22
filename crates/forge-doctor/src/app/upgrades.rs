@@ -52,11 +52,7 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
     }
 
     if state.outcome == Outcome::Upgraded {
-        let changes = if state.changes.is_empty() {
-            &state.message
-        } else {
-            &state.changes
-        };
+        let changes = state.changes.as_ref().unwrap_or(&state.message);
         return report.line(Status::Ok, CHECK, &format!("upgraded {when}: {changes}"));
     }
 

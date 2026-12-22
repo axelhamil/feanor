@@ -10,7 +10,7 @@ use forge_kit::{Exit, Machine, load_settings};
 
 use super::finish;
 
-pub fn auto_upgrade_command() -> ExitCode {
+pub(crate) fn auto_upgrade_command() -> ExitCode {
     finish("forge auto-upgrade", run())
 }
 

@@ -1,13 +1,10 @@
-#![expect(clippy::disallowed_methods)]
-
-use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use forge_kit::{Coded, Commands, Git, Invocation};
 
+use super::infra::{Badges, work_dir};
 use super::{BRANCH, Fetched, GIT_TIMEOUT, fetch_branch};
-use crate::results::json_files;
 
 const ATTEMPTS: u32 = 3;
 const BOT_NAME: &str = "user.name=github-actions[bot]";
@@ -63,44 +60,8 @@ impl Coded for PublishError {
     }
 }
 
-fn io_error(action: &'static str) -> impl FnOnce(io::Error) -> PublishError {
+pub(super) fn io_error(action: &'static str) -> impl FnOnce(io::Error) -> PublishError {
     move |source| PublishError::Io { action, source }
-}
-
-struct Badges {
-    files: Vec<PathBuf>,
-}
-
-impl Badges {
-    fn of(dir: &Path) -> Result<Self, PublishError> {
-        if !dir.is_dir() {
-            return Err(PublishError::NoDir(dir.to_path_buf()));
-        }
-
-        let dir = fs::canonicalize(dir).map_err(io_error("resolve the badges dir"))?;
-        let files = json_files(&dir);
-        if files.is_empty() {
-            return Err(PublishError::NoBadges(dir));
-        }
-        Ok(Self { files })
-    }
-
-    fn names(&self) -> Vec<String> {
-        self.files
-            .iter()
-            .filter_map(|badge| Some(badge.file_name()?.to_string_lossy().into_owned()))
-            .collect()
-    }
-
-    fn copy_to(&self, checkout: &Path) -> Result<(), PublishError> {
-        for badge in &self.files {
-            let Some(name) = badge.file_name() else {
-                continue;
-            };
-            fs::copy(badge, checkout.join(name)).map_err(io_error("copy the badges"))?;
-        }
-        Ok(())
-    }
 }
 
 struct Worktree<'a> {
@@ -196,7 +157,7 @@ pub fn publish(
     err: &mut dyn Write,
 ) -> Result<Published, PublishError> {
     let badges = Badges::of(dir)?;
-    let work = tempfile::tempdir().map_err(io_error("create a temporary directory"))?;
+    let work = work_dir()?;
     let worktree = Worktree::new(commands, repo, work.path().join("badges"));
 
     for attempt in 1..=ATTEMPTS {
@@ -223,6 +184,8 @@ pub fn publish(
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use forge_testkit::FakeMachine;
 
     use super::*;

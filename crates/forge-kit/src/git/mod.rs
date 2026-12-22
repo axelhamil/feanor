@@ -1,7 +1,9 @@
 mod error;
 pub mod remote;
+mod revision;
 
 pub use error::GitError;
+pub use revision::{Revision, RevisionInvalid};
 
 use std::time::Duration;
 
@@ -84,10 +86,34 @@ impl<'a> Git<'a> {
     pub fn remote(&self, args: &[&str], timeout: Duration) -> Result<Answer, RunError> {
         self.run(&Invocation::new("git", args).timeout(timeout).loud())
     }
-    pub fn is_ancestor(&self, ancestor: &str, descendant: &str) -> Result<bool, GitError> {
+
+    pub fn resolve(&self, name: &str) -> Result<Option<Revision>, GitError> {
+        let action = "resolve a revision";
+        let answer = self
+            .quiet(&["rev-parse", "--verify", "-q", name])
+            .map_err(|source| GitError::Run { action, source })?;
+        if answer.code == Some(1) {
+            return Ok(None);
+        }
+        match answer.line().parse() {
+            Ok(revision) if answer.succeeded() => Ok(Some(revision)),
+            _ => Err(GitError::Refused { action, answer }),
+        }
+    }
+
+    pub fn is_ancestor(
+        &self,
+        ancestor: &Revision,
+        descendant: &Revision,
+    ) -> Result<bool, GitError> {
         let action = "compare two commits";
         let answer = self
-            .quiet(&["merge-base", "--is-ancestor", ancestor, descendant])
+            .quiet(&[
+                "merge-base",
+                "--is-ancestor",
+                ancestor.as_str(),
+                descendant.as_str(),
+            ])
             .map_err(|source| GitError::Run { action, source })?;
         match answer.code {
             Some(0) => Ok(true),

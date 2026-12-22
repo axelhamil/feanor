@@ -16,24 +16,27 @@ Rules of the Rust workspace. The crate table is in `docs/explanation/architectur
 |---|---|---|
 | `domain/` | pure rules; time is an argument | IO, environment, clock, a kit port, `app`, `infra` |
 | `app/` | use cases on ports, and `ports.rs` for the ports they declare | a direct system call |
-| `infra/` | the adapter of a port this crate declares, when the kit has none | a rule |
+| `infra/`, or the `infra.rs` of one module (`forge-ci/src/build/infra.rs`) | the adapter of a port this crate declares, or the file IO of that module, when the kit has none | a rule |
 | binary roots: `forge/src/{main.rs,commands/}`, `forge-ci/src/{main.rs,commands/}`, `forge-apps/src/bin/` | environment, adapters, signals, final error, exit code | a rule |
 
 - The consumer declares the port. A port has one production adapter: the kit's `Machine` or the crate's `infra/`. `Machine` is built in a binary root and handed down.
 - What is said on the terminal goes through the `Interactive` port (`Console` in production), which also carries the interrupt: `checkpoint` after each step, `confirm` with the `Confirm` rule of that question. A final result on stdout stays a `Write` the root hands in.
-- `main.rs` picks the subcommand with clap. A command whose usage text and refusals are frozen parses its own words (`parse` in its `domain/`, the slice patterns of `forge-ci`): clap accepts `--`, `--flag=value` and `-hx` where these refuse them, and cannot be told not to. The root hands them the raw arguments, since clap drops a leading `--`.
+- `main.rs` picks the subcommand with clap. A command whose usage text and refusals are frozen parses its own words (`parse` in its `domain/`, the slice patterns of `forge-ci`): clap accepts `--`, `--flag=value` and `-hx` where these refuse them, and cannot be told not to. The root hands them the raw arguments, since clap drops a leading `--`; so no option may come before the subcommand, which a test of `forge/src/main.rs` holds.
 - A constant regex is a `forge_kit::Pattern`, listed in the crate's `patterns.rs` test: a broken one is an error, never a silent miss.
-- Errors are `thiserror` enums, never a `String`. One per capability, `forge_<capability>::Error`, which implements `Coded`: its code is never printed, its suffix picks the exit in `forge-kit/src/error/coded.rs` (`_USAGE` 2, the rest 1), and only an interrupt, a child's code or a stated policy overrides `exit()`. `forge-kit/tests/error_codes.rs` freezes the codes of the kit, the test in `error.rs` those of a capability.
+- Errors are `thiserror` enums, never a `String`. One per capability, `forge_<capability>::Error`, which implements `Coded`: its code is never printed, its suffix picks the exit in `forge-kit/src/error/coded.rs` (`_USAGE` 2, the rest 1), and only an interrupt (`Exit::Signal`), a child's code (`Exit::Child`) or a documented code of its own (`Exit::Stated`) or policy overrides `exit()`. `forge-kit/tests/error_codes.rs` freezes the codes of the kit, the test in `error.rs` those of a capability.
 - A capability's `run` returns `Result<Exit, Error>` and prints no final error: the binary root does, through `report` (`forge-ci` prints the error as is). A stop that must print nothing (an interrupt, a child that already spoke) is an `Ok` of its exit.
 - `Commands::run` fails with a `RunError` when a command did not start, timed out or printed too much; a command that ran and failed is an `Answer`. Where the reason was shown, show the `RunError` too; `unwrap_or_default()` is an answer that did not succeed, for a site that tolerates both.
+- A newtype carries a rule, or the value stays a string. `Revision` is a commit or ref git cannot take for an option: parse it once, where the text comes in.
 - Guard clauses; no `unwrap`, `expect`, `panic!` or indexing outside tests.
 
-## The ratchet
+## The guards
 
 `forge/tests/crate_graph.rs` holds the crate rules, `clippy.toml` bans the system calls, `forge/tests/layering.rs` says where the ban may be lifted.
 
-- Older code still breaks the layers: it is listed in `PENDING` (file IO only: no environment or print is left outside the roots) and `PENDING_DOMAIN` of `layering.rs`. These lists only shrink. Fix new code, never list it; a settled entry left in a list fails the test.
-- Lift a ban with `#![expect(clippy::...)]` at the top of the file, never `allow`: clippy then reports it once nothing needs it.
+- The ban is lifted in the binary roots, the kit's `machine/`, `process/`, `terminal/` and `pattern.rs`, any `infra`, and `forge-ci/src/results.rs`, the one reader of a results dir. Move code there rather than add a place.
+- One exception, `LOOKAROUND_PATTERNS`: two files compile a `fancy_regex` themselves, since `Pattern` has no lookaround and their patterns come from a table. Both turn a broken pattern into a typed error, and lift the ban on that function only.
+- `unreachable_pub` is denied: `pub` is what another crate uses, the rest is `pub(crate)`. `cargo machete` (`rust-machete`) refuses a dependency no code uses.
+- Lift a ban with `expect(clippy::...)`, at the top of the file, never `allow`: clippy then reports it once nothing needs it.
 - Clippy has no test exemption for `disallowed_methods`: a test file allows it at its top, a crate whose unit tests need it has `#![cfg_attr(test, allow(clippy::disallowed_methods))]` in `lib.rs`, which leaves production code checked.
 - A kit value a domain may use goes in `DOMAIN_KIT_VALUES`; a public trait that is not a port in `NOT_PORTS`.
 

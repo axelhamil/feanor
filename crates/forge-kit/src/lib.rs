@@ -13,7 +13,7 @@ mod terminal;
 pub use config::{ConfigError, Settings, load as load_settings};
 pub use error::coded::{Coded, Exit, report};
 pub use error::provider::ProviderFailure;
-pub use git::Git;
+pub use git::{Git, Revision};
 pub use invocation::{Invocation, Output};
 pub use machine::{Machine, TempMounts, find_in_path, is_executable, remove_if_exists};
 pub use os::boot::{BootEntry, boot_entries, generation_went_back};

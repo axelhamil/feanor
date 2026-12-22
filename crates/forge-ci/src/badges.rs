@@ -1,12 +1,13 @@
-#![expect(clippy::disallowed_methods)]
+mod infra;
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::fs;
-use std::io::{self, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use forge_kit::{Coded, Exit, Machine, ProviderFailure};
+
+use infra::{create_dir, list, read_summary, write};
 
 use crate::badges_branch::{self, PublishError, ReadError};
 use crate::model::{
@@ -58,17 +59,6 @@ impl Coded for Error {
     }
 }
 
-fn failed(action: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Error {
-    let path = path.to_path_buf();
-    move |source| {
-        Error::Files(ProviderFailure {
-            action,
-            path,
-            source,
-        })
-    }
-}
-
 pub fn run(
     args: &[OsString],
     environment: &Environment,
@@ -105,7 +95,7 @@ pub fn run(
 
 fn write_badge(path: &Path, badge: &Badge) -> Result<String, Error> {
     let text = serde_json::to_string_pretty(badge).map_err(Error::Serialize)? + "\n";
-    fs::write(path, &text).map_err(failed("write", path))?;
+    write(path, &text)?;
     Ok(text)
 }
 
@@ -235,19 +225,13 @@ impl Run {
 }
 
 fn checks(environment: &Environment, out_dir: &Path, out: &mut dyn Write) -> Result<(), Error> {
-    fs::create_dir_all(out_dir).map_err(failed("create", out_dir))?;
+    create_dir(out_dir)?;
 
     for (name, badge) in Run::of(environment).badges() {
         write_badge(&out_dir.join(name), &badge)?;
     }
 
-    let mut names: Vec<String> = fs::read_dir(out_dir)
-        .map_err(failed("list", out_dir))?
-        .filter_map(Result::ok)
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect();
-    names.sort();
-    for name in names {
+    for name in list(out_dir)? {
         let _ = writeln!(out, "{name}");
     }
     Ok(())
@@ -280,12 +264,8 @@ fn reproducibility_badge(summary: &str) -> Badge {
 }
 
 fn reproducibility(summary: &Path, out_dir: &Path, out: &mut dyn Write) -> Result<(), Error> {
-    fs::create_dir_all(out_dir).map_err(failed("create", out_dir))?;
-    if !summary.is_file() {
-        return Err(Error::NoSummary(summary.to_path_buf()));
-    }
-
-    let text = fs::read_to_string(summary).map_err(failed("read", summary))?;
+    create_dir(out_dir)?;
+    let text = read_summary(summary)?;
     let written = write_badge(
         &out_dir.join("reproducibility.json"),
         &reproducibility_badge(&text),

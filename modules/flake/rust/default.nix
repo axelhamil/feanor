@@ -5,7 +5,12 @@ let
 in
 {
   perSystem =
-    { pkgs, system, ... }:
+    {
+      config,
+      pkgs,
+      system,
+      ...
+    }:
     let
       craneLib = inputs.crane.mkLib pkgs;
 
@@ -30,6 +35,17 @@ in
       };
 
       cargoArtifacts = craneLib.buildDepsOnly commonArgs;
+
+      builtinsMatchReference = pkgs.writeShellApplication {
+        name = "forge-reference";
+        runtimeInputs = [ config.packages.forge ];
+        text = ''
+          names() { sort -u | grep -vx help; }
+          forge --help | sed -n '/^Commands:$/,/^$/s/^  \([a-z0-9-]*\) .*/\1/p' | names >built-in
+          sed -n 's/^| `forge \([a-z0-9-]*\).*/\1/p' "$1" | names >documented
+          diff --label "forge --help" --label docs/reference/forge.md -u built-in documented
+        '';
+      };
     in
     {
       packages.forge = craneLib.buildPackage (
@@ -80,6 +96,20 @@ in
           inherit (commonArgs) src pname version;
           inherit (inputs) advisory-db;
         };
+
+        rust-machete = craneLib.mkCargoDerivation {
+          inherit (commonArgs) src pname version;
+          pnameSuffix = "-machete";
+          cargoArtifacts = null;
+          doInstallCargoArtifacts = false;
+          nativeBuildInputs = [ pkgs.cargo-machete ];
+          buildPhaseCargoCommand = "cargo machete";
+        };
+
+        forge-reference = pkgs.runCommand "forge-reference" { } ''
+          ${lib.getExe builtinsMatchReference} ${../../../docs/reference/forge.md}
+          touch $out
+        '';
 
         rust-tests = craneLib.cargoNextest (
           commonArgs

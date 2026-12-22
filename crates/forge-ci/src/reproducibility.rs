@@ -1,12 +1,13 @@
-#![expect(clippy::disallowed_methods)]
+mod infra;
 
 use std::ffi::OsString;
-use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use forge_kit::{Coded, Commands, Exit, Invocation, Machine, Streams};
+
+use infra::{OUT_PATHS, Work, exists, head, remove, tail};
 
 use crate::jobs::EVALUATION_TIMEOUT;
 use crate::model::{REPRODUCIBILITY_HEADING, REPRODUCIBILITY_INTRO, Verdict};
@@ -68,40 +69,10 @@ fn hosts(commands: &dyn Commands) -> Result<Vec<String>, Error> {
     serde_json::from_str(&answer.stdout).map_err(|_| Error::HostsInvalid(invocation.command_line()))
 }
 
-fn lines_of(file: &Path) -> Vec<String> {
-    let text = fs::read(file)
-        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        .unwrap_or_default();
-    text.lines().map(|line| format!("{line}\n")).collect()
-}
-
-fn tail(log: &Path, lines: usize) -> String {
-    let all = lines_of(log);
-    all.get(all.len().saturating_sub(lines)..)
-        .unwrap_or_default()
-        .concat()
-}
-
-fn head(file: &Path, lines: usize) -> String {
-    let all = lines_of(file);
-    all.get(..all.len().min(lines)).unwrap_or_default().concat()
-}
-
-fn remove(path: &Path) {
-    let Ok(metadata) = fs::symlink_metadata(path) else {
-        return;
-    };
-    let _ = if metadata.is_dir() {
-        fs::remove_dir_all(path)
-    } else {
-        fs::remove_file(path)
-    };
-}
-
 struct Checker<'a> {
     commands: &'a dyn Commands,
     streams: &'a dyn Streams,
-    work: PathBuf,
+    work: Work,
 }
 
 enum Checked {
@@ -113,7 +84,7 @@ enum Checked {
 impl Checker<'_> {
     fn check(&self, host: &str) -> Result<Checked, Error> {
         let installable = format!(".#nixosConfigurations.{host}.config.system.build.toplevel");
-        let build_log = self.work.join("build.log");
+        let build_log = self.work.file("build.log");
         let Some(path) = self.build(&installable, &build_log)? else {
             return Ok(Checked::Failed(
                 Verdict::NotBuilt,
@@ -123,16 +94,16 @@ impl Checker<'_> {
 
         let check = PathBuf::from(format!("{path}.check"));
         remove(&check);
-        if fs::symlink_metadata(&check).is_ok() {
+        if exists(&check) {
             return Ok(Checked::Failed(Verdict::LeftOver(path), String::new()));
         }
 
-        let rebuild_log = self.work.join("rebuild.log");
+        let rebuild_log = self.work.file("rebuild.log");
         if self.rebuild(&installable, &rebuild_log)? {
             return Ok(Checked::Verdict(Verdict::Identical));
         }
 
-        if fs::symlink_metadata(&check).is_err() {
+        if !exists(&check) {
             return Ok(Checked::Failed(
                 Verdict::NotFinished,
                 tail(&rebuild_log, LOG_LINES),
@@ -142,7 +113,7 @@ impl Checker<'_> {
     }
 
     fn build(&self, installable: &str, log: &Path) -> Result<Option<String>, Error> {
-        let out_paths = self.work.join("out-paths");
+        let out_paths = self.work.file(OUT_PATHS);
         let nix_build = Invocation::new(
             "nix",
             &["build", "--no-link", "--print-out-paths", installable],
@@ -157,9 +128,7 @@ impl Checker<'_> {
             return Ok(None);
         }
 
-        let path = fs::read_to_string(&out_paths)
-            .map_err(io_error("read the output path of nix build"))?;
-        Ok(Some(path.trim_end_matches('\n').to_owned()))
+        self.work.out_path().map(Some)
     }
 
     fn rebuild(&self, installable: &str, log: &Path) -> Result<bool, Error> {
@@ -182,7 +151,7 @@ impl Checker<'_> {
     }
 
     fn diff(&self, host: &str, path: &str, check: &Path) -> String {
-        let diff = self.work.join(format!("{host}.diff"));
+        let diff = self.work.file(&format!("{host}.diff"));
         let diffoscope = Invocation::new(
             "diffoscope",
             &[
@@ -214,11 +183,10 @@ fn compare(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<bool, Error> {
-    let work = tempfile::tempdir().map_err(io_error("create a temporary directory"))?;
     let checker = Checker {
         commands,
         streams,
-        work: work.path().to_owned(),
+        work: Work::new()?,
     };
 
     let _ = write!(

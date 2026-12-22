@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
+
 pub mod badges;
 pub mod badges_branch;
 pub mod build;

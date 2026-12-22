@@ -12,7 +12,7 @@ use forge_kit::{Exit, Machine, load_settings};
 use super::finish;
 use crate::Enrollment;
 
-pub fn enroll_command(enrollment: &Enrollment) -> ExitCode {
+pub(crate) fn enroll_command(enrollment: &Enrollment) -> ExitCode {
     let method = match enrollment {
         Enrollment::Tpm2 => Method::Tpm2,
         Enrollment::Fido2 { device } => Method::Fido2 {

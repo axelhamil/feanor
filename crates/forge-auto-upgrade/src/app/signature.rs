@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use forge_kit::{Answer, Git};
+use forge_kit::{Answer, Git, Revision};
 
-pub struct Signers<'a> {
+pub(crate) struct Signers<'a> {
     git: &'a Git<'a>,
     verifying: Git<'a>,
     host: &'a str,
@@ -11,7 +11,7 @@ pub struct Signers<'a> {
 
 impl<'a> Signers<'a> {
     #[must_use]
-    pub fn new(git: &'a Git<'a>, host: &'a str, allowed: &Path) -> Self {
+    pub(crate) fn new(git: &'a Git<'a>, host: &'a str, allowed: &Path) -> Self {
         Self {
             git,
             verifying: git
@@ -23,14 +23,14 @@ impl<'a> Signers<'a> {
     }
 
     #[must_use]
-    pub fn refusal(&self, commit: &str) -> Option<&'static str> {
+    pub(crate) fn refusal(&self, commit: &Revision) -> Option<&'static str> {
         if self
-            .signers_git(&["verify-commit", commit], false)
+            .signers_git(&["verify-commit", commit.as_str()], false)
             .succeeded()
         {
             let subject = self
                 .git
-                .loud(&["log", "-1", "--format=%s", commit])
+                .loud(&["log", "-1", "--format=%s", commit.as_str()])
                 .unwrap_or_default();
             if subject
                 .line()
@@ -41,12 +41,12 @@ impl<'a> Signers<'a> {
             return Some("signed for another host");
         }
 
-        let status = self.signers_git(&["log", "-1", "--format=%G?", commit], true);
+        let status = self.signers_git(&["log", "-1", "--format=%G?", commit.as_str()], true);
         Some(match status.line() {
             "N" => {
                 let raw = self
                     .git
-                    .loud(&["cat-file", "commit", commit])
+                    .loud(&["cat-file", "commit", commit.as_str()])
                     .unwrap_or_default();
                 if raw.line().contains("\ngpgsig ") {
                     "not signed with an SSH key"

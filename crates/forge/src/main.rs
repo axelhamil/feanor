@@ -195,3 +195,13 @@ fn wants_overview() -> bool {
         _ => false,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_option_comes_before_the_subcommand_whose_raw_arguments_are_taken() {
+        assert_eq!(Cli::command().get_arguments().count(), 0);
+    }
+}

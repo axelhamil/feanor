@@ -23,7 +23,7 @@ const USAGE: &str = "Usage: forge dual-boot sync
   install-beside-windows  make room for SYSTEM beside Windows on DISK
 ";
 
-pub fn dual_boot_command(args: &[OsString]) -> ExitCode {
+pub(crate) fn dual_boot_command(args: &[OsString]) -> ExitCode {
     let config_paths = |variable: &str| env::var_os(variable).map(PathBuf::from);
     finish(
         "forge dual-boot",

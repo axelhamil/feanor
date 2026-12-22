@@ -2,12 +2,12 @@ use std::path::Path;
 
 use forge_kit::{Pattern, PatternInvalid};
 
-pub const TEMPLATE: &str = "modules/hosts/example/default.nix";
-pub const EXAMPLE_PERSON: &str = "alice";
-pub const PERSON_TEMPLATE: &str = "modules/users/alice/default.nix";
+pub(crate) const TEMPLATE: &str = "modules/hosts/example/default.nix";
+pub(crate) const EXAMPLE_PERSON: &str = "alice";
+pub(crate) const PERSON_TEMPLATE: &str = "modules/users/alice/default.nix";
 
-pub const SYSTEMS: [&str; 2] = ["x86_64-linux", "aarch64-linux"];
-pub const PROFILES: [&str; 4] = ["desktop", "laptop", "server", "pi"];
+pub(crate) const SYSTEMS: [&str; 2] = ["x86_64-linux", "aarch64-linux"];
+pub(crate) const PROFILES: [&str; 4] = ["desktop", "laptop", "server", "pi"];
 
 pub(crate) static LIST_ITEM: Pattern = Pattern::new(r#"^ *(# )?"([^"]+)"( # (.*))?$"#);
 pub(crate) static LOCALE: Pattern = Pattern::new(r"^[a-z]{2,3}_[A-Z]{2}\.UTF-8$");
@@ -19,7 +19,7 @@ pub(crate) static EMAIL: Pattern =
     Pattern::new(r#"^[^[:space:][:cntrl:]"]+@[^[:space:][:cntrl:]"]+$"#);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Answers {
+pub(crate) struct Answers {
     pub host: String,
     pub system: String,
     pub profile: String,
@@ -37,7 +37,7 @@ pub struct Answers {
 }
 
 #[must_use]
-pub fn words(list: &str) -> Vec<String> {
+pub(crate) fn words(list: &str) -> Vec<String> {
     let mut words: Vec<String> = Vec::new();
     for word in list.split(|c: char| c == ',' || c.is_whitespace()) {
         if !word.is_empty() && !words.iter().any(|seen| seen == word) {
@@ -47,7 +47,10 @@ pub fn words(list: &str) -> Vec<String> {
     words
 }
 
-pub fn list_block(template: &str, block: &str) -> Result<Vec<(String, String)>, PatternInvalid> {
+pub(crate) fn list_block(
+    template: &str,
+    block: &str,
+) -> Result<Vec<(String, String)>, PatternInvalid> {
     let start = format!("{block} = [");
     let mut entries = Vec::new();
     let mut inside = false;
@@ -69,7 +72,7 @@ pub fn list_block(template: &str, block: &str) -> Result<Vec<(String, String)>, 
 }
 
 #[must_use]
-pub fn detected_time_zone(localtime: &Path) -> String {
+pub(crate) fn detected_time_zone(localtime: &Path) -> String {
     let zone = localtime.to_string_lossy();
     match zone.rsplit_once("/zoneinfo/") {
         Some((_, name)) => name.to_owned(),
@@ -77,7 +80,7 @@ pub fn detected_time_zone(localtime: &Path) -> String {
     }
 }
 
-pub fn detected_locale(language: &str) -> Result<String, PatternInvalid> {
+pub(crate) fn detected_locale(language: &str) -> Result<String, PatternInvalid> {
     let language = language.replacen(".utf8", ".UTF-8", 1);
     if LOCALE.is_match(&language)? {
         return Ok(language);
@@ -86,7 +89,7 @@ pub fn detected_locale(language: &str) -> Result<String, PatternInvalid> {
 }
 
 #[must_use]
-pub fn default_features(profile: &str, system: &str, known: &[String]) -> String {
+pub(crate) fn default_features(profile: &str, system: &str, known: &[String]) -> String {
     let mut wanted: Vec<&str> = match profile {
         "desktop" | "laptop" => vec!["disk", "plymouth", "greetd", "nix-ld", "printing"],
         "server" => vec!["disk", "ssh"],
@@ -105,7 +108,7 @@ pub fn default_features(profile: &str, system: &str, known: &[String]) -> String
 }
 
 #[must_use]
-pub fn default_hardware(profile: &str) -> &'static str {
+pub(crate) fn default_hardware(profile: &str) -> &'static str {
     match profile {
         "desktop" | "laptop" => "firmware audio bluetooth",
         "pi" => "raspberry-pi-5",
@@ -114,7 +117,7 @@ pub fn default_hardware(profile: &str) -> &'static str {
 }
 
 #[must_use]
-pub fn default_apps(profile: &str) -> &'static str {
+pub(crate) fn default_apps(profile: &str) -> &'static str {
     match profile {
         "desktop" | "laptop" => {
             "hyprland waybar fuzzel kitty mako lock upgrade-notify direnv firefox"
@@ -156,7 +159,7 @@ pub enum AnswerRejected {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Check {
+pub(crate) enum Check {
     Host,
     System,
     Profile,
@@ -169,7 +172,7 @@ pub enum Check {
 }
 
 impl Check {
-    pub fn rejection(
+    pub(crate) fn rejection(
         self,
         value: &str,
         known_features: &[String],

@@ -1,22 +1,22 @@
 use std::path::Path;
 
 use forge_contracts::auto_upgrade::Outcome;
-use forge_kit::Git;
+use forge_kit::Revision;
 
 use crate::domain::sources::Found;
 
-pub const WAITING: &str = "CI has not validated a version for this host yet; if this lasts, CI has not promoted it: check that the bot App is set up (docs/how-to/ci.md) and that the host's checks pass";
+pub(crate) const WAITING: &str = "CI has not validated a version for this host yet; if this lasts, CI has not promoted it: check that the bot App is set up (docs/how-to/ci.md) and that the host's checks pass";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Revisions<'a> {
+pub(crate) struct Revisions<'a> {
     pub running: &'a str,
     pub next: &'a str,
     pub failed: Option<&'a str>,
-    pub to: &'a str,
+    pub to: &'a Revision,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Decision {
+pub(crate) enum Decision {
     Uncommitted,
     RunningIsCurrent,
     RolledBack,
@@ -25,13 +25,13 @@ pub enum Decision {
     Upgrade,
 }
 
-pub trait History {
-    fn carried(&self, commit: &str) -> Option<String>;
-    fn is_ancestor(&self, ancestor: &str, descendant: &str) -> bool;
+pub(crate) trait History {
+    fn carried(&self, commit: &str) -> Option<Revision>;
+    fn is_ancestor(&self, ancestor: &Revision, descendant: &Revision) -> bool;
 }
 
 #[must_use]
-pub fn settle<'a>(
+pub(crate) fn settle<'a>(
     running: &'a str,
     next: &'a str,
     did_not_start: impl FnOnce() -> bool,
@@ -44,7 +44,7 @@ pub fn settle<'a>(
 }
 
 #[must_use]
-pub fn decide(revisions: &Revisions, history: &dyn History) -> Decision {
+pub(crate) fn decide(revisions: &Revisions, history: &dyn History) -> Decision {
     let Revisions {
         running,
         next,
@@ -56,17 +56,17 @@ pub fn decide(revisions: &Revisions, history: &dyn History) -> Decision {
     if uncommitted(running) || uncommitted(next) {
         return Decision::Uncommitted;
     }
-    if next == to && running == to {
+    if next == to.as_str() && running == to.as_str() {
         return Decision::RunningIsCurrent;
     }
-    if failed.is_some_and(|failed| !failed.is_empty() && failed == to) {
+    if failed.is_some_and(|failed| failed == to.as_str()) {
         return Decision::RolledBack;
     }
-    if next == to {
+    if next == to.as_str() {
         return Decision::InstalledForNextBoot;
     }
 
-    let Some(carried_to) = history.carried(to) else {
+    let Some(carried_to) = history.carried(to.as_str()) else {
         return Decision::NotContained;
     };
     let contained = |revision: &str| {
@@ -81,7 +81,7 @@ pub fn decide(revisions: &Revisions, history: &dyn History) -> Decision {
 }
 
 #[must_use]
-pub fn untrusted(checkout: &Path) -> String {
+pub(crate) fn untrusted(checkout: &Path) -> String {
     format!(
         "the checkout {} must be owned by root or an admin (wheel), writable by no one outside root and wheel, with a plain .git folder, for auto-upgrade to trust its origin remote",
         checkout.display()
@@ -89,7 +89,7 @@ pub fn untrusted(checkout: &Path) -> String {
 }
 
 #[must_use]
-pub fn cleartext(checkout: &Path) -> String {
+pub(crate) fn cleartext(checkout: &Path) -> String {
     format!(
         "the origin remote of {} uses http:// or git://, which is not encrypted: anyone on the network path could choose what this machine builds; set it to an https or ssh URL",
         checkout.display()
@@ -97,7 +97,7 @@ pub fn cleartext(checkout: &Path) -> String {
 }
 
 #[must_use]
-pub fn not_found(found: Found, branch: &str) -> (Outcome, String) {
+pub(crate) fn not_found(found: Found, branch: &str) -> (Outcome, String) {
     match found {
         Found::Refused(refusals) => (
             Outcome::Refused,
@@ -115,7 +115,7 @@ pub fn not_found(found: Found, branch: &str) -> (Outcome, String) {
 }
 
 #[must_use]
-pub fn verdict(
+pub(crate) fn verdict(
     decision: Decision,
     branch: &str,
     short: impl FnOnce() -> String,
@@ -150,35 +150,6 @@ pub fn verdict(
     })
 }
 
-pub struct GitHistory<'a> {
-    pub git: &'a Git<'a>,
-    pub host: &'a str,
-}
-
-impl History for GitHistory<'_> {
-    fn carried(&self, commit: &str) -> Option<String> {
-        let subject = self.git.quiet(&["log", "-1", "--format=%s", commit]).ok()?;
-        if !subject.succeeded() {
-            return None;
-        }
-        let promotion = format!("deploy {}: checks passed for ", self.host);
-        if !subject.line().starts_with(&promotion) {
-            return Some(commit.to_owned());
-        }
-        let parents = self
-            .git
-            .loud(&["rev-list", "--parents", "-n", "1", commit])
-            .ok()?;
-        parents.stdout.split_whitespace().last().map(str::to_owned)
-    }
-
-    fn is_ancestor(&self, ancestor: &str, descendant: &str) -> bool {
-        self.git
-            .quiet(&["merge-base", "--is-ancestor", ancestor, descendant])
-            .is_ok_and(|answer| answer.succeeded())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
@@ -205,12 +176,15 @@ mod tests {
     }
 
     impl History for Graph {
-        fn carried(&self, commit: &str) -> Option<String> {
-            self.carried.get(commit).map(|&carried| carried.to_owned())
+        fn carried(&self, commit: &str) -> Option<Revision> {
+            self.carried
+                .get(commit)
+                .map(|carried| carried.parse().unwrap())
         }
 
-        fn is_ancestor(&self, ancestor: &str, descendant: &str) -> bool {
-            self.ancestors.contains(&(ancestor, descendant))
+        fn is_ancestor(&self, ancestor: &Revision, descendant: &Revision) -> bool {
+            self.ancestors
+                .contains(&(ancestor.as_str(), descendant.as_str()))
         }
     }
 
@@ -226,7 +200,7 @@ mod tests {
                 running,
                 next,
                 failed,
-                to,
+                to: &to.parse().unwrap(),
             },
             graph,
         )

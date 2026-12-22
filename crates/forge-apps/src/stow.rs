@@ -1,15 +1,15 @@
-#![expect(clippy::disallowed_methods)]
+mod infra;
 
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
-use std::fs;
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use forge_kit::{Answer, Coded, Commands, Invocation, RunError};
+
+use infra::{mirrors_home, recorded, replace_link, top_level_directories, write_record};
 
 pub const USAGE: &str =
     "usage: stow-dotfiles prune|check|apply <dotfiles> <target> <state> [--dotfiles] [package...]";
@@ -108,31 +108,6 @@ fn usage(err: &mut impl Write) -> u8 {
     2
 }
 
-fn mirrors_home(directory: &Path) -> bool {
-    let Ok(entries) = fs::read_dir(directory) else {
-        return false;
-    };
-    entries.flatten().any(|entry| {
-        let name = entry.file_name();
-        let name = name.as_bytes();
-        name.starts_with(b".") && name != b".git" && !name.starts_with(b".stow")
-    })
-}
-
-fn top_level_directories(directory: &Path) -> Vec<OsString> {
-    let Ok(entries) = fs::read_dir(directory) else {
-        return Vec::new();
-    };
-    let mut names: Vec<OsString> = entries
-        .flatten()
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-        .map(|entry| entry.file_name())
-        .filter(|name| !name.as_bytes().starts_with(b"."))
-        .collect();
-    names.sort();
-    names
-}
-
 fn state_directory(state: &Path) -> &Path {
     state.parent().unwrap_or(state)
 }
@@ -184,21 +159,14 @@ impl<C: Commands> Stow<'_, C> {
     fn link_mirror(&self) -> Result<PathBuf, Error> {
         let mirror = state_directory(self.state).join("mirror");
         let link = mirror.join("home");
-        let failed = |source| Error::Mirror {
-            path: link.clone(),
-            source,
-        };
-        fs::create_dir_all(&mirror).map_err(failed)?;
-        if fs::symlink_metadata(&link).is_ok_and(|metadata| !metadata.is_dir()) {
-            fs::remove_file(&link).map_err(failed)?;
-        }
-        symlink(self.directory, &link).map_err(failed)?;
+        replace_link(&mirror, &link, self.directory)
+            .map_err(|source| Error::Mirror { path: link, source })?;
         Ok(mirror)
     }
 
     fn prune(&self, packages: &[OsString], err: &mut impl Write) -> u8 {
         let wanted: HashSet<&OsStr> = packages.iter().map(OsString::as_os_str).collect();
-        let previous = fs::read(self.state).unwrap_or_default();
+        let previous = recorded(self.state);
 
         for line in previous.split(|&byte| byte == b'\n') {
             let package = OsStr::from_bytes(line);
@@ -283,19 +251,16 @@ impl<C: Commands> Stow<'_, C> {
     }
 
     fn record(&self, packages: &[OsString]) -> Result<(), Error> {
-        let failed = |source| Error::State {
-            path: self.state.to_path_buf(),
-            source,
-        };
-        let directory = state_directory(self.state);
-        if !directory.as_os_str().is_empty() {
-            fs::create_dir_all(directory).map_err(failed)?;
-        }
         let lines: Vec<u8> = packages
             .iter()
             .flat_map(|package| package.as_bytes().iter().chain(b"\n"))
             .copied()
             .collect();
-        fs::write(self.state, lines).map_err(failed)
+        write_record(state_directory(self.state), self.state, &lines).map_err(|source| {
+            Error::State {
+                path: self.state.to_path_buf(),
+                source,
+            }
+        })
     }
 }

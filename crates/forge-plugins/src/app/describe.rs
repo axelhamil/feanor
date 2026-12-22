@@ -8,10 +8,10 @@ use crate::error::Error;
 use crate::infra::ask::ask;
 use crate::infra::find::Plugin;
 
-pub const DESCRIBE_FLAG: &str = "--forge-describe";
-pub const DESCRIBE_TIMEOUT: Duration = Duration::from_secs(2);
+pub(crate) const DESCRIBE_FLAG: &str = "--forge-describe";
+pub(crate) const DESCRIBE_TIMEOUT: Duration = Duration::from_secs(2);
 
-pub fn describe(plugin: &Plugin, timeout: Duration) -> Result<Description, Error> {
+pub(crate) fn describe(plugin: &Plugin, timeout: Duration) -> Result<Description, Error> {
     let spawn_error = |source| Error::Spawn {
         path: plugin.path.clone(),
         source,

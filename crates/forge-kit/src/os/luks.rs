@@ -5,11 +5,18 @@ use thiserror::Error;
 
 use crate::invocation::Invocation;
 use crate::ports::commands::Commands;
+use crate::process::run_error::RunError;
 
 #[derive(Debug, Error)]
 pub enum LuksError {
+    #[error("cannot read the LUKS header of {device}: {source}")]
+    Dump {
+        device: String,
+        #[source]
+        source: RunError,
+    },
     #[error("cannot read the LUKS header of {device}: {output}")]
-    Dump { device: String, output: String },
+    Refused { device: String, output: String },
     #[error("cannot parse the LUKS header of {device}: {source}")]
     Parse {
         device: String,
@@ -46,18 +53,20 @@ struct RawToken {
 
 impl Header {
     pub fn read(commands: &dyn Commands, device: &str) -> Result<Self, LuksError> {
-        let unreadable = |output: &str| LuksError::Dump {
-            device: device.to_owned(),
-            output: output.trim_end().to_owned(),
-        };
         let answer = commands
             .run(&Invocation::new(
                 "cryptsetup",
                 &["luksDump", "--dump-json-metadata", device],
             ))
-            .map_err(|error| unreadable(&error.to_string()))?;
+            .map_err(|source| LuksError::Dump {
+                device: device.to_owned(),
+                source,
+            })?;
         if !answer.succeeded() {
-            return Err(unreadable(&answer.output()));
+            return Err(LuksError::Refused {
+                device: device.to_owned(),
+                output: answer.output().trim_end().to_owned(),
+            });
         }
 
         let raw: RawHeader =
@@ -116,7 +125,6 @@ impl Header {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::RunError;
     use crate::ports::commands::Answer;
 
     const DEVICE: &str = "/dev/disk/by-partlabel/disk-main-luks";

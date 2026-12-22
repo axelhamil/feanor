@@ -1,3 +1,4 @@
+mod infra;
 mod measure;
 pub mod plan;
 pub mod report;

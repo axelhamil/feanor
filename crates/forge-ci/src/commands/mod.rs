@@ -5,17 +5,17 @@ use std::path::PathBuf;
 
 use forge_ci::{badges, build, flaky, promote, report};
 
-pub fn plan_summary() -> Option<PathBuf> {
+pub(crate) fn plan_summary() -> Option<PathBuf> {
     env::var_os("GITHUB_STEP_SUMMARY")
         .filter(|path| !path.is_empty())
         .map(PathBuf::from)
 }
 
-pub fn pull_request_title() -> Option<String> {
+pub(crate) fn pull_request_title() -> Option<String> {
     filled("PR_TITLE")
 }
 
-pub fn build_environment() -> build::Environment {
+pub(crate) fn build_environment() -> build::Environment {
     build::Environment {
         base_input: filled("BASE_INPUT"),
         base_sha: text("BASE_SHA"),
@@ -24,7 +24,7 @@ pub fn build_environment() -> build::Environment {
     }
 }
 
-pub fn badges_environment() -> badges::Environment {
+pub(crate) fn badges_environment() -> badges::Environment {
     badges::Environment {
         results_dir: results_dir(),
         planned: env::var("PLANNED").ok(),
@@ -35,7 +35,7 @@ pub fn badges_environment() -> badges::Environment {
     }
 }
 
-pub fn report_environment() -> report::Environment {
+pub(crate) fn report_environment() -> report::Environment {
     report::Environment {
         results_dir: results_dir(),
         planned: env::var("PLANNED").ok(),
@@ -49,7 +49,7 @@ pub fn report_environment() -> report::Environment {
     }
 }
 
-pub fn promote_environment() -> promote::Environment {
+pub(crate) fn promote_environment() -> promote::Environment {
     promote::Environment {
         host_checks: env::var("HOST_CHECKS").ok(),
         planned: env::var("PLANNED").ok(),
@@ -59,7 +59,7 @@ pub fn promote_environment() -> promote::Environment {
     }
 }
 
-pub fn flaky_report_environment() -> flaky::report::Environment {
+pub(crate) fn flaky_report_environment() -> flaky::report::Environment {
     flaky::report::Environment {
         matrix: filled("MATRIX"),
         planned: filled("PLANNED"),

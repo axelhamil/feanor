@@ -9,7 +9,7 @@ use rustix::io::Errno;
 use crate::domain::sources::over_https;
 
 #[derive(Debug, thiserror::Error)]
-pub enum InspectError {
+pub(crate) enum InspectError {
     #[error(transparent)]
     Io(#[from] io::Error),
     #[error(transparent)]
@@ -23,7 +23,7 @@ impl From<Errno> for InspectError {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Checkout {
+pub(crate) enum Checkout {
     Absent,
     NoOrigin,
     Origin(String),
@@ -31,7 +31,7 @@ pub enum Checkout {
     Cleartext,
 }
 
-pub fn inspect(
+pub(crate) fn inspect(
     path: &Path,
     directory: &Directory,
     commands: &dyn Commands,

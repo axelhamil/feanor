@@ -1,6 +1,6 @@
 mod decision;
+mod infra;
 mod promoter;
-mod signing;
 
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -13,8 +13,8 @@ use crate::badges_branch::GIT_TIMEOUT;
 use crate::model::{HostChecks, PlannedJob, SkippedJob, json_or_none, statuses};
 use crate::results::check_results;
 use decision::{Decision, decide};
+use infra::Signing;
 use promoter::{Promoter, short};
-use signing::Signing;
 
 const USAGE: &str = "usage: ci-promote <results-dir> <sha>";
 const UNSIGNED: &str = "unsigned: DEPLOY_SIGNING_KEY is not set, so deploy branches point to main's own commits, which hosts with update.signers refuse";
@@ -98,9 +98,14 @@ pub fn run(
     let resolved = git
         .loud(&["rev-parse", "--verify", &commit])
         .unwrap_or_default();
-    if !resolved.succeeded() {
-        return Ok(Exit::Child(resolved.exit_code()));
-    }
+    let Some(sha) = resolved
+        .line()
+        .parse()
+        .ok()
+        .filter(|_| resolved.succeeded())
+    else {
+        return Ok(Exit::Child(resolved.exit_code().max(1)));
+    };
 
     let decisions = Inputs::of(environment)?.decisions(Path::new(results), err);
     let fetched = git
@@ -120,7 +125,6 @@ pub fn run(
         let _ = writeln!(out, "{UNSIGNED}");
     }
 
-    let sha = resolved.line().to_owned();
     let promoter = Promoter {
         git: &git,
         short: short(&git, &sha),

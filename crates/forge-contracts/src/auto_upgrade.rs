@@ -1,4 +1,4 @@
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub const STATE_FILE: &str = "state.json";
 pub const HISTORY_FILE: &str = "history.tsv";
@@ -50,16 +50,38 @@ impl Outcome {
 pub struct State {
     pub time: String,
     pub outcome: Outcome,
-    #[serde(default, deserialize_with = "text")]
-    pub from: String,
-    #[serde(default, deserialize_with = "text")]
-    pub to: String,
-    #[serde(default, deserialize_with = "text")]
-    pub source: String,
+    #[serde(default, with = "empty_as_none")]
+    pub from: Option<String>,
+    #[serde(default, with = "empty_as_none")]
+    pub to: Option<String>,
+    #[serde(default, with = "empty_as_none")]
+    pub source: Option<String>,
     #[serde(default, deserialize_with = "text")]
     pub message: String,
-    #[serde(default, deserialize_with = "text")]
-    pub changes: String,
+    #[serde(default, with = "empty_as_none")]
+    pub changes: Option<String>,
+}
+
+mod empty_as_none {
+    use super::{Deserialize, Deserializer, Serializer, filled};
+
+    #[expect(clippy::ref_option)]
+    pub(super) fn serialize<S: Serializer>(
+        value: &Option<String>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(value.as_deref().unwrap_or_default())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<String>, D::Error> {
+        Ok(Option::<String>::deserialize(deserializer)?.and_then(filled))
+    }
+}
+
+fn filled(text: String) -> Option<String> {
+    Some(text).filter(|text| !text.is_empty())
 }
 
 fn text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
@@ -95,9 +117,9 @@ impl State {
 pub struct HistoryRow {
     pub time: String,
     pub outcome: Outcome,
-    pub from: String,
-    pub to: String,
-    pub source: String,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub source: Option<String>,
 }
 
 impl HistoryRow {
@@ -106,7 +128,7 @@ impl HistoryRow {
         let mut fields = line.split('\t');
         let time = fields.next()?.to_owned();
         let outcome = Outcome::parse(fields.next()?)?;
-        let mut field = || fields.next().unwrap_or_default().to_owned();
+        let mut field = || fields.next().map(str::to_owned).and_then(filled);
         Some(Self {
             time,
             outcome,
@@ -118,13 +140,14 @@ impl HistoryRow {
 
     #[must_use]
     pub fn line(&self) -> String {
+        let field = |value: &Option<String>| value.clone().unwrap_or_default();
         format!(
             "{}\t{}\t{}\t{}\t{}\n",
             self.time,
             self.outcome.as_str(),
-            self.from,
-            self.to,
-            self.source
+            field(&self.from),
+            field(&self.to),
+            field(&self.source)
         )
     }
 }
@@ -137,11 +160,11 @@ mod tests {
         State {
             time: "2026-10-23T04:00:00+02:00".to_owned(),
             outcome: Outcome::UpToDate,
-            from: "a".repeat(40),
-            to: "b".repeat(40),
-            source: "https://github.com/alice/nixos.git".to_owned(),
+            from: Some("a".repeat(40)),
+            to: Some("b".repeat(40)),
+            source: Some("https://github.com/alice/nixos.git".to_owned()),
             message: "deploy/machine is the running commit".to_owned(),
-            changes: String::new(),
+            changes: None,
         }
     }
 
@@ -154,12 +177,29 @@ mod tests {
     fn a_full_state_serializes_to_the_seven_fields() {
         let full = State {
             outcome: Outcome::Upgraded,
-            changes: "nixpkgs: 24.11 -> 25.05".to_owned(),
+            changes: Some("nixpkgs: 24.11 -> 25.05".to_owned()),
             ..state()
         };
 
         insta::assert_snapshot!(serde_json::to_string_pretty(&full).unwrap());
         assert_eq!(State::load(full.json().as_bytes()), Some(full));
+    }
+
+    #[test]
+    fn an_empty_field_reads_as_absent_and_writes_back_empty() {
+        let text = r#"{"time":"t","outcome":"waiting","from":"","to":"b","source":"","message":"","changes":""}"#;
+
+        let state = State::load(text.as_bytes()).unwrap();
+
+        assert_eq!(
+            (state.from.as_deref(), state.to.as_deref()),
+            (None, Some("b"))
+        );
+        assert_eq!(
+            (state.source.as_deref(), state.changes.as_deref()),
+            (None, None)
+        );
+        assert_eq!(serde_json::to_string(&state).unwrap(), text);
     }
 
     #[test]
@@ -169,8 +209,8 @@ mod tests {
                 .unwrap();
 
         assert_eq!(state.outcome, Outcome::Waiting);
-        assert_eq!(state.from, "");
-        assert_eq!(state.changes, "");
+        assert_eq!(state.from, None);
+        assert_eq!(state.changes, None);
     }
 
     #[test]
@@ -201,9 +241,6 @@ mod tests {
         let row = HistoryRow::parse("2026-10-23T04:00:00+02:00\trolled-back").unwrap();
 
         assert_eq!(row.outcome, Outcome::RolledBack);
-        assert_eq!(
-            (row.from.as_str(), row.to.as_str(), row.source.as_str()),
-            ("", "", "")
-        );
+        assert_eq!((row.from, row.to, row.source), (None, None, None));
     }
 }

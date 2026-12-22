@@ -2,7 +2,7 @@
   lib,
   inputs,
   self,
-  accountsOf,
+  accountsToInstall,
 }:
 
 let
@@ -30,7 +30,7 @@ let
           besideWindows = lib.getExe target.config.system.build.installBesideWindows;
           dualBoot = target.options ? dualBoot;
           inherit targetLink;
-          users = accountsOf target;
+          users = accountsToInstall target;
           passphraseFile = target.config.disk.passphraseFile;
           luksName = target.config.disko.devices.disk.main.content.partitions.luks.content.name;
         }

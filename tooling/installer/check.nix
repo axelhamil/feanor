@@ -8,13 +8,16 @@
 
 let
   inherit (import ../../lib/testing { inherit lib; }) testRevision testMachineScript;
-  inherit (import ../host-checks/_queries.nix { inherit lib config; }) installerHostsOn accountsOf;
+  inherit (import ../host-checks/_queries.nix { inherit lib config; })
+    installerHostsOn
+    accountsToInstall
+    ;
   installerSystem = import ./_system.nix {
     inherit
       lib
       inputs
       self
-      accountsOf
+      accountsToInstall
       ;
   };
 
@@ -57,7 +60,7 @@ in
             qemu_img = "${pkgs.qemu_test}/bin/qemu-img"
             iso = "${iso.config.system.build.isoImage}/iso/${iso.config.image.fileName}"
             host_name = ${builtins.toJSON name}
-            users = ${builtins.toJSON (accountsOf nixos)}
+            users = ${builtins.toJSON (accountsToInstall nixos)}
             passphrase_file = ${builtins.toJSON nixos.config.disk.passphraseFile}
 
             ${nixos.config.disk.unlockTestScript}

@@ -1,18 +1,19 @@
 {
   lib,
   inputs,
+  self,
   config,
   ...
 }:
 
 let
-  inherit (import ../../../lib { inherit lib; }) moduleArgs relativeToHome;
+  inherit (import ../../../lib { inherit lib; }) relativeToHome;
 in
 {
   imports = [ inputs.home-manager.nixosModules.home-manager ];
 
   home-manager = {
-    extraSpecialArgs = moduleArgs inputs;
+    extraSpecialArgs = { inherit inputs self; };
     useGlobalPkgs = true;
     useUserPackages = true;
 

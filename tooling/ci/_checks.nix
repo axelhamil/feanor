@@ -49,6 +49,10 @@ let
     feature-auto-upgrade-sources = "a mirror that is not https, ssh or a local path stops the build, and one over ssh warns that it needs a root key and known host";
     example-hosts = "every example host has a line for every profile, feature, hardware module and app the starter ships";
     apps-once = "an app imported by the host, a profile and a person counts once";
+    base-accounts = "in the VM of a host, every normal user logs in with the password `test` alone, however the host sets theirs";
+    installer-accounts = "the installer asks the password of the users who log in with /persist/passwords/<user>, and of no other";
+    other-flake = "another flake imports the modules of this one with the arguments the docs give";
+    state-version = "a host without `system.stateVersion` does not build";
     fork-overrides = "a fork overrides the shipped policy values with plain definitions, a nixos-hardware profile keeps its NVIDIA choice, and firmware and plymouth evaluate on a Raspberry Pi";
     hyprland-alone = "hyprland alone evaluates, warns that no terminal is registered, and binds no key to an app or to audio the host lacks";
     feature-dual-boot = "Windows on its own disk starts from the systemd-boot menu under Secure Boot, with or without BitLocker or its firmware entry, its disk unchanged and readable from NixOS read-only";

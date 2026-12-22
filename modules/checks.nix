@@ -14,6 +14,7 @@
     ./apps/stow/check.nix
     ./apps/upgrade-notify/check.nix
     ./apps/zsh/check.nix
+    ./base/accounts/check.nix
     ./base/doctor/check.nix
     ./base/forge/check.nix
     ./base/journald/check.nix

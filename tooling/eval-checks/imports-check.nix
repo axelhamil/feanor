@@ -92,6 +92,8 @@ let
         (names "modules/default.nix" module || names "modules/checks.nix" module || namedBeside module)
     );
 
+  looseModules = lib.subtractLists indexes (filesIn "modules");
+
   moduleLayers = foldersIn "modules";
 
   indexedRoots = [
@@ -113,6 +115,9 @@ in
         ++ indexedRoots
       )
       // lib.mergeAttrsList (map checkRoot indexedRoots)
+      // lib.genAttrs' looseModules (
+        file: lib.nameValuePair "${file} is loose in modules/: move it to the folder of its tool" false
+      )
       // lib.mergeAttrsList (map checkModules moduleLayers)
       // checkKit "lib";
   };

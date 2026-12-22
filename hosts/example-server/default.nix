@@ -28,7 +28,8 @@
     forge.features.auto-upgrade # daily, the version CI validated: applied at next boot, rolled back if it does not start (docs/explanation/updates.md)
 
     # Hardware: a module of this repository, or any profile of nixos-hardware
-    # (https://github.com/NixOS/nixos-hardware), such as `common-cpu-amd`.
+    # (https://github.com/NixOS/nixos-hardware), such as `common-cpu-amd`: a profile needs `inputs`
+    # on the first line of the module, as in `{ inputs, forge, ... }:`.
     # inputs.nixos-hardware.nixosModules.common-pc-ssd # weekly TRIM
     forge.hardware.firmware # redistributable firmware, CPU microcode and fwupd
     # forge.hardware.audio # PipeWire with ALSA and PulseAudio support, and realtime scheduling

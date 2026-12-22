@@ -26,10 +26,11 @@ let
     ];
   };
 
-  toplevelOf = host: (hostMachine "apps-once" host).system.build.toplevel.drvPath;
+  machineOf = hostMachine "apps-once";
+  toplevelOf = machine: machine.system.build.toplevel.drvPath;
 
-  once = toplevelOf hostApps;
-  twice = toplevelOf {
+  once = machineOf hostApps;
+  twice = machineOf {
     imports = [
       forge.apps.zsh
       hostApps
@@ -40,7 +41,10 @@ in
 {
   evalChecks.apps-once = {
     text = "an app imported by the host, a profile and a person counts once";
-    expect."an app imported again by a profile and a person (hyprland, lock, zsh) changes the system" =
-      once == twice;
+    expect = {
+      "an app imported again by a profile and a person (hyprland, lock, zsh) changes the system" =
+        toplevelOf once == toplevelOf twice;
+      "lock gives no hyprlock PAM service" = once.security.pam.services ? hyprlock;
+    };
   };
 }

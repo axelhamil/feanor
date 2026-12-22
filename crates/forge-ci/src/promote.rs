@@ -28,19 +28,21 @@ enum Decision {
 }
 
 #[must_use]
-pub fn run(args: &[OsString]) -> u8 {
+pub fn run(args: &[OsString], machine: &Machine) -> u8 {
     let [results, sha] = args else {
         eprintln!("{USAGE}");
         return USAGE_ERROR;
     };
 
-    let git = Git::new(&Machine, ".");
-    let resolved = git.loud(&[
-        "rev-parse",
-        "--verify",
-        &format!("{}^{{commit}}", sha.to_string_lossy()),
-    ]);
-    if !resolved.success {
+    let git = Git::new(machine, ".");
+    let resolved = git
+        .loud(&[
+            "rev-parse",
+            "--verify",
+            &format!("{}^{{commit}}", sha.to_string_lossy()),
+        ])
+        .unwrap_or_default();
+    if !resolved.succeeded() {
         return resolved.exit_code();
     }
 
@@ -50,16 +52,15 @@ pub fn run(args: &[OsString]) -> u8 {
     };
 
     let decisions = decide(&inputs, Path::new(results));
-    let fetched = git.fetch(&["-q", "--prune", "origin", DEPLOY_REFS], GIT_TIMEOUT);
-    if !fetched.success {
+    let fetched = git
+        .fetch(&["-q", "--prune", "origin", DEPLOY_REFS], GIT_TIMEOUT)
+        .unwrap_or_default();
+    if !fetched.succeeded() {
         return fetched.exit_code();
     }
 
     let key = env::var_os("DEPLOY_SIGNING_KEY").filter(|key| !key.is_empty());
-    let signing = match key
-        .map(|key| Signing::new(&Machine, &git, &key))
-        .transpose()
-    {
+    let signing = match key.map(|key| Signing::new(machine, &git, &key)).transpose() {
         Ok(signing) => signing,
         Err(error) => {
             eprintln!("ci-promote: cannot write DEPLOY_SIGNING_KEY: {error}");
@@ -164,13 +165,14 @@ fn decision(checks: &[String], statuses: &[JobStatus]) -> Decision {
 
 fn short(git: &Git, commit: &str) -> String {
     git.quiet(&["rev-parse", "--short", commit])
+        .unwrap_or_default()
         .line()
         .to_owned()
 }
 
 fn is_ancestor(git: &Git, ancestor: &str, descendant: &str) -> bool {
     git.quiet(&["merge-base", "--is-ancestor", ancestor, descendant])
-        .success
+        .is_ok_and(|answer| answer.succeeded())
 }
 
 fn subject_prefix(host: &str) -> String {
@@ -179,6 +181,7 @@ fn subject_prefix(host: &str) -> String {
 
 fn is_promotion(git: &Git, host: &str, commit: &str) -> bool {
     git.quiet(&["log", "-1", "--format=%s", commit])
+        .unwrap_or_default()
         .line()
         .starts_with(&subject_prefix(host))
 }
@@ -200,6 +203,7 @@ impl Promoter<'_> {
                 "--verify",
                 &format!("refs/remotes/origin/deploy/{host}"),
             ])
+            .unwrap_or_default()
             .line()
             .to_owned();
         let tip = Some(tip).filter(|tip| !tip.is_empty());
@@ -274,7 +278,8 @@ impl Promoter<'_> {
 
         let parents = self
             .git
-            .quiet(&["rev-list", "--parents", "-n", "1", commit]);
+            .quiet(&["rev-list", "--parents", "-n", "1", commit])
+            .unwrap_or_default();
         parents
             .line()
             .split_whitespace()
@@ -299,10 +304,11 @@ impl Promoter<'_> {
             format!("{}^{{tree}}", self.sha),
         ]);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        let created = self.git.quiet(&args);
-        created
-            .success
-            .then(|| created.line().to_owned())
+        self.git
+            .quiet(&args)
+            .ok()
+            .filter(Answer::succeeded)
+            .map(|created| created.line().to_owned())
             .filter(|target| !target.is_empty())
     }
 
@@ -314,8 +320,9 @@ impl Promoter<'_> {
         args.extend(["origin", &refspec]);
         let pushed = self
             .git
-            .run(&self.git.invocation(&args).timeout(GIT_TIMEOUT));
-        if pushed.success {
+            .run(&self.git.invocation(&args).timeout(GIT_TIMEOUT))
+            .map_err(|error| error.to_string())?;
+        if pushed.succeeded() {
             return Ok(());
         }
         Err(refusal(&pushed))
@@ -323,7 +330,7 @@ impl Promoter<'_> {
 }
 
 fn refusal(pushed: &Answer) -> String {
-    let output = format!("{}{}", pushed.stdout, pushed.stderr);
+    let output = pushed.output();
     let reason = output
         .lines()
         .find(|line| line.starts_with('!'))

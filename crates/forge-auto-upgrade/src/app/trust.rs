@@ -2,7 +2,7 @@ use std::io;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::path::Path;
 
-use forge_kit::{Commands, Directory, Invocation, PatternInvalid};
+use forge_kit::{Answer, Commands, Directory, Invocation, PatternInvalid};
 use rustix::fs::{FileType, Mode, OFlags, Stat, fstat, open, openat};
 use rustix::io::Errno;
 
@@ -90,9 +90,9 @@ fn origin(config: &OwnedFd, commands: &dyn Commands) -> Result<Checkout, Pattern
         )
         .loud(),
     );
-    if !answer.success {
+    let Some(answer) = answer.ok().filter(Answer::succeeded) else {
         return Ok(Checkout::NoOrigin);
-    }
+    };
 
     let url = answer.line();
     if url.starts_with("http://") || url.starts_with("git://") {
@@ -123,7 +123,7 @@ mod tests {
     use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
     use std::path::PathBuf;
 
-    use forge_kit::{Answer, Group, User};
+    use forge_kit::{Group, RunError, User};
     use tempfile::TempDir;
 
     use super::*;
@@ -133,13 +133,14 @@ mod tests {
     struct ReadsTheOpenedConfig;
 
     impl Commands for ReadsTheOpenedConfig {
-        fn run(&self, invocation: &Invocation) -> Answer {
+        fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
             let Ok(text) = fs::read_to_string(&invocation.args[2]) else {
-                return Answer::exited(1);
+                return Ok(Answer::exited(1));
             };
-            text.lines()
+            Ok(text
+                .lines()
                 .find_map(|line| line.trim().strip_prefix("url = "))
-                .map_or_else(|| Answer::exited(1), |url| Answer::ok(&format!("{url}\n")))
+                .map_or_else(|| Answer::exited(1), |url| Answer::ok(&format!("{url}\n"))))
         }
     }
 

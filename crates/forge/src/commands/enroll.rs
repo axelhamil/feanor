@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use forge_enroll as enroll;
+use forge_kit::Machine;
 
+use super::finish;
 use crate::Enrollment;
 
 pub fn enroll_command(method: &Enrollment) -> ExitCode {
@@ -16,5 +18,8 @@ pub fn enroll_command(method: &Enrollment) -> ExitCode {
         },
     };
     let path = env::var_os(enroll::CONFIG_VARIABLE).map(PathBuf::from);
-    ExitCode::from(enroll::run(method, path.as_deref()))
+    finish(
+        &format!("forge enroll {}", method.name()),
+        enroll::run(method, path.as_deref(), &Machine::new(None)),
+    )
 }

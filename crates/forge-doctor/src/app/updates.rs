@@ -2,7 +2,7 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-use forge_kit::Git;
+use forge_kit::{Answer, Git};
 
 use crate::app::run::Context;
 use crate::domain::report::{Report, Status};
@@ -30,13 +30,13 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
         .invocation(&["fetch", "--quiet"])
         .timeout(FETCH_TIMEOUT)
         .discard_output();
-    let fetched = git.run(&fetch).success;
+    let fetched = git.run(&fetch).is_ok_and(|answer| answer.succeeded());
 
     let counts = git.quiet(&["rev-list", "--left-right", "--count", "@{upstream}...HEAD"]);
     let Some((behind, ahead)) = counts
-        .success
-        .then(|| parse_counts(&counts.stdout))
-        .flatten()
+        .ok()
+        .filter(Answer::succeeded)
+        .and_then(|counts| parse_counts(&counts.stdout))
     else {
         return report.hinted(
             Status::Warn,
@@ -55,6 +55,7 @@ pub(crate) fn check(context: &Context, report: &mut Report) -> io::Result<()> {
     }
     if !git
         .quiet(&["status", "--porcelain"])
+        .unwrap_or_default()
         .stdout
         .trim()
         .is_empty()

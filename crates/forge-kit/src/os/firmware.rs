@@ -3,7 +3,9 @@ use crate::ports::commands::Commands;
 
 #[must_use]
 pub fn entry_number(commands: &dyn Commands, label: &str) -> Option<String> {
-    let listing = commands.run(&Invocation::new("efibootmgr", &[]));
+    let listing = commands
+        .run(&Invocation::new("efibootmgr", &[]))
+        .unwrap_or_default();
     listing
         .stdout
         .lines()
@@ -14,7 +16,9 @@ pub fn entry_number(commands: &dyn Commands, label: &str) -> Option<String> {
 
 #[must_use]
 pub fn boot_order(commands: &dyn Commands) -> Vec<String> {
-    let listing = commands.run(&Invocation::new("efibootmgr", &[]));
+    let listing = commands
+        .run(&Invocation::new("efibootmgr", &[]))
+        .unwrap_or_default();
     listing
         .stdout
         .lines()

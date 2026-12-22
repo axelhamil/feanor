@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::path::Path;
 
-use forge_kit::{Commands, Invocation, Machine};
+use forge_kit::{Answer, Commands, Invocation, Machine};
 
 use crate::jobs::{self, EVALUATION_TIMEOUT};
 
@@ -114,8 +114,11 @@ struct Guard<'a> {
 
 impl Guard<'_> {
     fn stdout(&self, invocation: &Invocation) -> Option<String> {
-        let answer = self.commands.run(invocation);
-        answer.success.then_some(answer.stdout)
+        self.commands
+            .run(invocation)
+            .ok()
+            .filter(Answer::succeeded)
+            .map(|answer| answer.stdout)
     }
 
     fn git(&self, args: &[&str]) -> Result<String, DrvError> {
@@ -265,7 +268,7 @@ fn escaped(path: &Path) -> String {
 }
 
 #[must_use]
-pub fn run(args: &[OsString]) -> u8 {
+pub fn run(args: &[OsString], machine: &Machine) -> u8 {
     if matches!(
         args.first().and_then(|arg| arg.to_str()),
         Some("-h" | "--help")
@@ -280,7 +283,7 @@ pub fn run(args: &[OsString]) -> u8 {
     };
 
     let title = env::var(TITLE_ENV).ok().filter(|title| !title.is_empty());
-    let guard = Guard { commands: &Machine };
+    let guard = Guard { commands: machine };
     match guard.check(&request, Policy::of(title.as_deref())) {
         Ok(outcome) => {
             let _ = io::stdout().write_all(outcome.markdown.as_bytes());

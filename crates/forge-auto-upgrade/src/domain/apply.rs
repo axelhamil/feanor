@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use forge_kit::{Commands, Files, Invocation};
+use forge_kit::{Answer, Commands, Files, Invocation};
 
 use crate::settings::{Config, Operation};
 
@@ -70,23 +70,23 @@ pub fn kept_variant(
         target(repo, to),
         config.host
     );
-    let answer = commands.run(
-        &Invocation::new(
-            "nix",
-            &[
-                "eval",
-                "--json",
-                &attribute,
-                "--apply",
-                "builtins.attrNames",
-            ],
+    let answer = commands
+        .run(
+            &Invocation::new(
+                "nix",
+                &[
+                    "eval",
+                    "--json",
+                    &attribute,
+                    "--apply",
+                    "builtins.attrNames",
+                ],
+            )
+            .timeout(EVAL_TIMEOUT)
+            .loud(),
         )
-        .timeout(EVAL_TIMEOUT)
-        .loud(),
-    );
-    if !answer.success {
-        return None;
-    }
+        .ok()
+        .filter(Answer::succeeded)?;
     let variants: Vec<String> = serde_json::from_str(&answer.stdout).ok()?;
     variants
         .iter()
@@ -106,7 +106,9 @@ pub fn classify(log: &str) -> Failure {
 pub fn closure_changes(commands: &dyn Commands, old: &Path, new: &Path) -> String {
     let old = old.display().to_string();
     let new = new.display().to_string();
-    let answer = commands.run(&Invocation::new("nvd", &["diff", &old, &new]).timeout(DIFF_TIMEOUT));
+    let answer = commands
+        .run(&Invocation::new("nvd", &["diff", &old, &new]).timeout(DIFF_TIMEOUT))
+        .unwrap_or_default();
     answer
         .stdout
         .lines()
@@ -120,7 +122,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    use forge_kit::{Answer, Machine};
+    use forge_kit::{Answer, Machine, RunError};
 
     use super::*;
 
@@ -140,12 +142,12 @@ mod tests {
     struct Eval(&'static str);
 
     impl Commands for Eval {
-        fn run(&self, invocation: &Invocation) -> Answer {
+        fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
             assert_eq!(
                 invocation.command_line(),
                 "nix eval --json git+file:///repo?rev=to#nixosConfigurations.machine.config.specialisation --apply builtins.attrNames"
             );
-            Answer::ok(self.0)
+            Ok(Answer::ok(self.0))
         }
     }
 
@@ -173,7 +175,7 @@ mod tests {
 
         let kept = kept_variant(
             &Eval(r#"["gaming","work"]"#),
-            &Machine,
+            &Machine::new(None),
             &switch,
             "/repo",
             "to",
@@ -187,7 +189,7 @@ mod tests {
         assert_eq!(
             kept_variant(
                 &Eval(r#"["work"]"#),
-                &Machine,
+                &Machine::new(None),
                 &switch,
                 "/repo",
                 "to",
@@ -198,7 +200,7 @@ mod tests {
         assert_eq!(
             kept_variant(
                 &Eval(r#"["gaming"]"#),
-                &Machine,
+                &Machine::new(None),
                 &config(Operation::Boot, true),
                 "/repo",
                 "to",

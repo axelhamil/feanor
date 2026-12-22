@@ -5,6 +5,22 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use signal_hook::consts::SIGHUP;
 pub use signal_hook::consts::{SIGINT, SIGTERM};
 
+use crate::error::coded::{Coded, Exit};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("stopped by signal {0}")]
+pub struct Interrupted(pub i32);
+
+impl Coded for Interrupted {
+    fn code(&self) -> &'static str {
+        "SIGNAL_INTERRUPTED"
+    }
+
+    fn exit(&self) -> Exit {
+        Exit::Signal(self.0)
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Flag {
     signal: Arc<AtomicUsize>,
@@ -28,8 +44,9 @@ impl Flag {
         }
     }
 
-    pub fn checkpoint(&self) -> Result<(), i32> {
-        self.raised().map_or(Ok(()), Err)
+    pub fn checkpoint(&self) -> Result<(), Interrupted> {
+        self.raised()
+            .map_or(Ok(()), |signal| Err(Interrupted(signal)))
     }
 
     #[cfg(test)]

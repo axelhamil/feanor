@@ -86,12 +86,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let made = dir.path().join("deploy-key");
 
-        Machine.create_new_dir(&made, 0o700).unwrap();
+        Machine::new(None).create_new_dir(&made, 0o700).unwrap();
 
         let permissions = fs::metadata(&made).unwrap().permissions();
         assert_eq!(permissions.mode() & 0o777, 0o700);
         assert_eq!(
-            Machine
+            Machine::new(None)
                 .create_new_dir(&made, 0o700)
                 .map_err(|error| error.kind()),
             Err(io::ErrorKind::AlreadyExists)

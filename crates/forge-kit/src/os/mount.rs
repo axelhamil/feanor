@@ -81,20 +81,22 @@ impl Mounts for TempMounts<'_> {
     fn mount_read_only(&self, device: &str, options: &str) -> io::Result<ReadOnlyMount<'_>> {
         let dir = self.unique_dir()?;
         let target = dir.display().to_string();
-        let mounted = self
-            .commands
-            .run(&Invocation::new("mount", &["-o", options, device, &target]));
-        if !mounted.success {
+        let mount = Invocation::new("mount", &["-o", options, device, &target]);
+        let refusal = match self.commands.run(&mount) {
+            Ok(mounted) if mounted.succeeded() => None,
+            Ok(mounted) => Some(mounted.stderr.trim().to_owned()),
+            Err(error) => Some(error.to_string()),
+        };
+        if let Some(refusal) = refusal {
             let _ = fs::remove_dir(&dir);
             return Err(io::Error::other(format!(
-                "cannot mount {device}: {}",
-                mounted.stderr.trim()
+                "cannot mount {device}: {refusal}"
             )));
         }
         let commands = self.commands;
         Ok(ReadOnlyMount::new(dir, move |path| {
             let target = path.display().to_string();
-            commands.run(&Invocation::new("umount", &[&target]));
+            let _ = commands.run(&Invocation::new("umount", &[&target]));
             let _ = fs::remove_dir(path);
         }))
     }

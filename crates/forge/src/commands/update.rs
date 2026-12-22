@@ -1,4 +1,4 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr)]
+#![expect(clippy::disallowed_methods)]
 
 use std::env;
 use std::ffi::OsString;
@@ -6,32 +6,27 @@ use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::ExitCode;
 
-use forge_kit::{Git, Machine};
-use forge_update as update;
+use forge_kit::{Exit, Git, Machine};
+use forge_update::{self as update, Error};
+
+use super::finish;
 
 pub fn update_command(args: &[OsString]) -> ExitCode {
-    let Some(flake) = env::var_os(update::FLAKE_VARIABLE) else {
-        eprintln!(
-            "forge update: {} is not set: give this host a `flake` field to update from",
-            update::FLAKE_VARIABLE
-        );
-        return ExitCode::FAILURE;
-    };
+    finish("forge update", run(args))
+}
+
+fn run(args: &[OsString]) -> Result<Exit, Error> {
+    let flake = env::var_os(update::FLAKE_VARIABLE).ok_or(Error::NoFlake)?;
     let plan = update::plan(&flake, Path::is_dir, args);
 
     if let Some(checkout) = &plan.pull {
-        let machine = Machine;
-        let pulled =
-            Git::new(&machine, &checkout.display().to_string()).attached(&["pull", "--ff-only"]);
-        if !pulled.success {
-            if !pulled.stderr.is_empty() {
-                eprintln!("forge update: {}", pulled.stderr);
-            }
-            return ExitCode::from(pulled.exit_code());
+        let machine = Machine::new(None);
+        let git = Git::new(&machine, &checkout.display().to_string());
+        let pulled = git.attached(&["pull", "--ff-only"])?;
+        if !pulled.succeeded() {
+            return Ok(Exit::Child(pulled.exit_code()));
         }
     }
 
-    let error = update::switch(&plan).exec();
-    eprintln!("forge update: cannot run nh: {error}");
-    ExitCode::FAILURE
+    Err(Error::Switch(update::switch(&plan).exec()))
 }

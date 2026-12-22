@@ -52,8 +52,10 @@ impl From<JobsError> for PlanError {
 }
 
 pub(crate) fn tree(commands: &dyn Commands) -> Result<String, String> {
-    let answer = Git::new(commands, ".").quiet(&["rev-parse", "HEAD^{tree}"]);
-    if !answer.success {
+    let answer = Git::new(commands, ".")
+        .quiet(&["rev-parse", "HEAD^{tree}"])
+        .map_err(|error| error.to_string())?;
+    if !answer.succeeded() {
         return Err(answer.stderr.trim().to_owned());
     }
     Ok(answer.line().to_owned())
@@ -116,7 +118,7 @@ fn compact<T: Serialize>(value: &T) -> String {
 }
 
 #[must_use]
-pub fn run(args: &[OsString]) -> u8 {
+pub fn run(args: &[OsString], machine: &Machine) -> u8 {
     match args.first() {
         Some(arg) if arg == "-h" || arg == "--help" => {
             println!("{USAGE}");
@@ -129,7 +131,7 @@ pub fn run(args: &[OsString]) -> u8 {
         _ => {}
     }
 
-    match plan(&Machine, &mut io::stderr()) {
+    match plan(machine, &mut io::stderr()) {
         Ok(plan) => {
             println!("checks={}", compact(&plan.checks));
             println!("all={}", compact(&plan.all));

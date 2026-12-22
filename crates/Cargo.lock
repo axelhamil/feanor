@@ -273,6 +273,7 @@ name = "forge-check-docs"
 version = "0.0.0"
 dependencies = [
  "fancy-regex",
+ "forge-kit",
  "insta",
  "pulldown-cmark",
  "tempfile",
@@ -330,6 +331,7 @@ dependencies = [
  "forge-testkit",
  "serde",
  "tempfile",
+ "thiserror",
 ]
 
 [[package]]
@@ -371,6 +373,7 @@ name = "forge-kit"
 version = "0.0.0"
 dependencies = [
  "forge-testkit",
+ "insta",
  "jiff",
  "regex",
  "rustix",
@@ -407,6 +410,10 @@ dependencies = [
 [[package]]
 name = "forge-update"
 version = "0.0.0"
+dependencies = [
+ "forge-kit",
+ "thiserror",
+]
 
 [[package]]
 name = "forge-upstream"

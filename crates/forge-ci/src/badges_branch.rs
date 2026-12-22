@@ -81,11 +81,13 @@ enum Fetched {
 
 fn fetch_branch(git: &Git) -> Fetched {
     let head = format!("refs/heads/{BRANCH}");
-    let listed = git.run(
-        &git.invocation(&["ls-remote", "--exit-code", "origin", &head])
-            .timeout(GIT_TIMEOUT)
-            .discard_output(),
-    );
+    let listed = git
+        .run(
+            &git.invocation(&["ls-remote", "--exit-code", "origin", &head])
+                .timeout(GIT_TIMEOUT)
+                .discard_output(),
+        )
+        .unwrap_or_default();
     match listed.code {
         Some(0) => {}
         Some(2) => return Fetched::NoBranch,
@@ -96,7 +98,7 @@ fn fetch_branch(git: &Git) -> Fetched {
         &git.invocation(&["fetch", "-q", "--depth", "1", "origin", BRANCH])
             .timeout(GIT_TIMEOUT),
     );
-    if fetched.success {
+    if fetched.is_ok_and(|fetched| fetched.succeeded()) {
         Fetched::Branch
     } else {
         Fetched::Failed
@@ -111,8 +113,10 @@ pub fn read(commands: &dyn Commands, repo: &str, file: &str) -> Result<String, R
         Fetched::Failed => return Err(ReadError::Fetch),
     }
 
-    let shown = git.quiet(&["show", &format!("FETCH_HEAD:{file}")]);
-    if !shown.success {
+    let shown = git
+        .quiet(&["show", &format!("FETCH_HEAD:{file}")])
+        .unwrap_or_default();
+    if !shown.succeeded() {
         return Err(ReadError::NoFile(file.to_owned()));
     }
     Ok(shown.stdout)
@@ -140,7 +144,7 @@ impl Drop for Worktree<'_> {
 }
 
 fn succeed(git: &Git, invocation: &Invocation) -> Result<(), PublishError> {
-    if git.run(invocation).success {
+    if git.run(invocation).is_ok_and(|answer| answer.succeeded()) {
         return Ok(());
     }
     Err(PublishError::Git(invocation.command_line()))
@@ -206,7 +210,10 @@ pub fn publish(
 
         copy(&badges, &checkout)?;
         succeed(&inside, &inside.invocation(&["add", "-A"]).loud())?;
-        if inside.quiet(&["diff", "--cached", "--quiet"]).success {
+        if inside
+            .quiet(&["diff", "--cached", "--quiet"])
+            .is_ok_and(|answer| answer.succeeded())
+        {
             return Ok(Published::Unchanged);
         }
 
@@ -232,7 +239,7 @@ pub fn publish(
                 .timeout(GIT_TIMEOUT)
                 .loud(),
         );
-        if pushed.success {
+        if pushed.is_ok_and(|pushed| pushed.succeeded()) {
             return Ok(Published::Pushed(names));
         }
 
@@ -259,7 +266,7 @@ fn copy(badges: &[PathBuf], checkout: &Path) -> Result<(), PublishError> {
 mod tests {
     use std::cell::RefCell;
 
-    use forge_kit::{Answer, Invocation};
+    use forge_kit::{Answer, Invocation, RunError};
 
     use super::*;
 
@@ -282,17 +289,17 @@ mod tests {
     }
 
     impl Commands for Remote {
-        fn run(&self, invocation: &Invocation) -> Answer {
+        fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
             let line = invocation.command_line();
             self.calls.borrow_mut().push(line.clone());
-            match line.as_str() {
+            Ok(match line.as_str() {
                 "git -C . ls-remote --exit-code origin refs/heads/badges" => {
                     Answer::exited(self.listed)
                 }
                 "git -C . fetch -q --depth 1 origin badges" if self.fetch => Answer::ok(""),
                 "git -C . show FETCH_HEAD:flaky.json" => self.show.clone(),
                 _ => Answer::failed("fatal: unexpected"),
-            }
+            })
         }
     }
 
@@ -406,7 +413,7 @@ mod tests {
             ],
         );
         let repo = clone.to_str().unwrap();
-        let machine = forge_kit::Machine;
+        let machine = forge_kit::Machine::new(None);
 
         fs::write(out.join("checks.json"), "{}\n").unwrap();
         fs::write(out.join("reproducibility.json"), "{}\n").unwrap();

@@ -43,6 +43,21 @@ fn the_read_only_mount_is_released_when_the_copy_fails() {
 }
 
 #[test]
+fn a_mount_that_cannot_run_says_why_and_removes_its_directory() {
+    let root = tempfile::tempdir().unwrap();
+    let commands = FakeMachine::new().missing(Expect::starts_with("mount "), "mount");
+    let mounts = TempMounts::under(&commands, root.path().to_path_buf());
+
+    let error = mounts.mount_read_only("/dev/vdb1", "ro").err().unwrap();
+
+    assert_eq!(
+        error.to_string(),
+        "cannot mount /dev/vdb1: cannot run mount: No such file or directory (os error 2)"
+    );
+    assert_eq!(fs::read_dir(root.path()).unwrap().count(), 0);
+}
+
+#[test]
 fn a_failed_mount_removes_its_directory_and_unmounts_nothing() {
     let root = tempfile::tempdir().unwrap();
     let commands = mounter(true);

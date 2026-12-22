@@ -75,13 +75,13 @@ struct Evidence {
 }
 
 #[must_use]
-pub fn run(args: &[OsString]) -> u8 {
+pub fn run(args: &[OsString], machine: &Machine) -> u8 {
     let Some(request) = parse(args, &Environment::read()) else {
         eprintln!("{USAGE}");
         return 2;
     };
 
-    match build(&Machine, &request) {
+    match build(machine, &request) {
         Ok(true) => 0,
         Ok(false) => 1,
         Err(error) => {

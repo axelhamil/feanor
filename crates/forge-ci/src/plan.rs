@@ -60,7 +60,7 @@ struct Plan {
 }
 
 #[must_use]
-pub fn run(args: &[OsString]) -> u8 {
+pub fn run(args: &[OsString], machine: &Machine) -> u8 {
     let Some(event) = args.first().and_then(|event| event.to_str()) else {
         eprintln!("{USAGE}");
         return 2;
@@ -69,7 +69,7 @@ pub fn run(args: &[OsString]) -> u8 {
     let summary = env::var_os("GITHUB_STEP_SUMMARY")
         .filter(|path| !path.is_empty())
         .map(PathBuf::from);
-    match print_plan(&Machine, event, summary.as_deref(), &mut io::stdout()) {
+    match print_plan(machine, event, summary.as_deref(), &mut io::stdout()) {
         Ok(()) => 0,
         Err(error) => {
             eprintln!("ci-plan: {error}");

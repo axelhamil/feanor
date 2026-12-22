@@ -1,7 +1,7 @@
 use std::mem;
 use std::path::Path;
 
-use forge_kit::Invocation;
+use forge_kit::{Coded, Invocation};
 use zeroize::Zeroizing;
 
 use crate::app::ports::Session;
@@ -47,7 +47,14 @@ pub fn ask_twice(session: &mut Session, prompt: &str) -> Result<Zeroizing<Vec<u8
 pub fn hash(session: &mut Session, password: &[u8]) -> Result<String, Stop> {
     let hashed = session
         .run(&Invocation::new("mkpasswd", &["--method=yescrypt", "--stdin"]).input(password))?;
-    if !hashed.success {
+    let hashed = match hashed {
+        Ok(hashed) => hashed,
+        Err(error) => {
+            session.print(&error.to_string());
+            return Err(Stop::Quit(error.exit().code()));
+        }
+    };
+    if !hashed.succeeded() {
         session.print(&hashed.stderr);
         return Err(Stop::failed(&hashed));
     }

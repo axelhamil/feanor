@@ -75,12 +75,15 @@ pub fn sync(settings: &SyncSettings, ports: &mut Ports) {
 
 fn mounted_esp(ports: &Ports, mount: &Path) -> Option<String> {
     let mount = mount.display().to_string();
-    let found = ports.commands.run(&Invocation::new(
-        "findmnt",
-        &["-nvo", "SOURCE", "--mountpoint", &mount],
-    ));
+    let found = ports
+        .commands
+        .run(&Invocation::new(
+            "findmnt",
+            &["-nvo", "SOURCE", "--mountpoint", &mount],
+        ))
+        .unwrap_or_default();
     let source = found.line().trim();
-    if !found.success || source.is_empty() {
+    if !found.succeeded() || source.is_empty() {
         return None;
     }
     Some(
@@ -195,7 +198,7 @@ fn ensure_entry(
             loader,
         ],
     ));
-    if !created.success {
+    if !created.is_ok_and(|created| created.succeeded()) {
         return None;
     }
     ports.say(&format!("created the firmware entry {label}."));
@@ -233,7 +236,7 @@ fn order_entries(
     let ordered = ports
         .commands
         .run(&Invocation::new("efibootmgr", &["--bootorder", &wanted]));
-    if !ordered.success {
+    if !ordered.is_ok_and(|ordered| ordered.succeeded()) {
         return None;
     }
     ports.say(&format!(

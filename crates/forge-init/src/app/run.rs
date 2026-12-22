@@ -1,4 +1,4 @@
-#![expect(clippy::disallowed_methods, clippy::print_stderr, clippy::print_stdout)]
+#![expect(clippy::disallowed_methods, clippy::print_stdout)]
 
 use std::env;
 use std::ffi::OsString;
@@ -7,18 +7,16 @@ use std::path::{Path, PathBuf};
 use std::process;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use forge_kit::Console;
 use forge_kit::git::remote::UPSTREAM_REPOSITORY;
-use forge_kit::interrupt::{self, Flag};
-use forge_kit::{Machine, PatternInvalid, find_in_path};
+use forge_kit::interrupt::{Flag, Interrupted};
+use forge_kit::{Coded, Console, Exit, Machine, PatternInvalid, find_in_path};
 
 use crate::app::ports::Ports;
 use crate::app::steps;
 use crate::domain::options::{Parsed, USAGE, parse};
+use crate::error::Error;
 
 pub const SUBCOMMAND: &str = "init";
-
-const USAGE_ERROR: u8 = 2;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Environment {
@@ -58,16 +56,22 @@ impl Environment {
 pub enum Stop {
     #[error("{0}")]
     Refused(String),
-    #[error("stopped by signal {0}")]
-    Interrupted(i32),
+    #[error(transparent)]
+    Interrupted(#[from] Interrupted),
 }
 
-impl Stop {
-    #[must_use]
-    pub fn exit_code(&self) -> u8 {
+impl Coded for Stop {
+    fn code(&self) -> &'static str {
         match self {
-            Self::Refused(_) => 1,
-            Self::Interrupted(signal) => interrupt::exit_code(*signal),
+            Self::Refused(_) => "INIT_REFUSED",
+            Self::Interrupted(interrupted) => interrupted.code(),
+        }
+    }
+
+    fn exit(&self) -> Exit {
+        match self {
+            Self::Refused(_) => Exit::of_code(self.code()),
+            Self::Interrupted(interrupted) => interrupted.exit(),
         }
     }
 }
@@ -78,27 +82,16 @@ impl From<PatternInvalid> for Stop {
     }
 }
 
-#[must_use]
-pub fn run(args: &[OsString]) -> u8 {
-    let flags = match parse(args) {
-        Ok(Parsed::Run(flags)) => flags,
-        Ok(Parsed::Help) => {
+pub fn run(args: &[OsString], machine: &Machine) -> Result<Exit, Error> {
+    let flags = match parse(args)? {
+        Parsed::Run(flags) => flags,
+        Parsed::Help => {
             print!("{USAGE}");
-            return 0;
-        }
-        Err(error) => {
-            eprintln!("forge init: {error}");
-            return USAGE_ERROR;
+            return Ok(Exit::Success);
         }
     };
 
-    let interrupt = match Flag::register() {
-        Ok(flag) => flag,
-        Err(error) => {
-            eprintln!("forge init: cannot watch for interrupts: {error}");
-            return 1;
-        }
-    };
+    let interrupt = Flag::register().map_err(Error::Signals)?;
     let mut terminal = Console::stdio(Some(interrupt.clone()));
     let mut stdout = io::stdout();
     let mut stderr = io::stderr();
@@ -107,14 +100,14 @@ pub fn run(args: &[OsString]) -> u8 {
         env::current_dir()
     };
     let mut ports = Ports {
-        commands: &Machine,
-        files: &Machine,
-        storage: &Machine,
+        commands: machine,
+        files: machine,
+        storage: machine,
         terminal: &mut terminal,
         interrupt: &interrupt,
         enter: &enter,
         out: &mut stdout,
         err: &mut stderr,
     };
-    steps::init(&flags, &Environment::current(), &mut ports)
+    Ok(steps::init(&flags, &Environment::current(), &mut ports))
 }

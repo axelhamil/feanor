@@ -1,6 +1,8 @@
 use std::io;
 use std::path::PathBuf;
 
+use forge_kit::Coded;
+
 #[derive(Debug, thiserror::Error)]
 pub enum CheckDocsError {
     #[error("cannot open the root {path}: {source}")]
@@ -27,4 +29,15 @@ pub enum CheckDocsError {
         #[source]
         source: Box<fancy_regex::Error>,
     },
+}
+
+impl Coded for CheckDocsError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Root { .. } => "CHECK_DOCS_ROOT_PROVIDER_FAILURE",
+            Self::Read { .. } => "CHECK_DOCS_READ_PROVIDER_FAILURE",
+            Self::Walk { .. } => "CHECK_DOCS_LIST_PROVIDER_FAILURE",
+            Self::Pattern { .. } => "CHECK_DOCS_PATTERN_INVALID",
+        }
+    }
 }

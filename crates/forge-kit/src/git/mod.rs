@@ -5,6 +5,7 @@ use std::time::Duration;
 use crate::invocation::Invocation;
 use crate::ports::accounts::Owner;
 use crate::ports::commands::{Answer, Commands};
+use crate::process::run_error::RunError;
 
 #[derive(Clone)]
 pub struct Git<'a> {
@@ -54,36 +55,30 @@ impl<'a> Git<'a> {
         invocation
     }
 
-    #[must_use]
-    pub fn run(&self, invocation: &Invocation) -> Answer {
+    pub fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
         self.commands.run(invocation)
     }
 
-    #[must_use]
-    pub fn quiet(&self, args: &[&str]) -> Answer {
+    pub fn quiet(&self, args: &[&str]) -> Result<Answer, RunError> {
         self.run(&self.invocation(args))
     }
 
-    #[must_use]
-    pub fn loud(&self, args: &[&str]) -> Answer {
+    pub fn loud(&self, args: &[&str]) -> Result<Answer, RunError> {
         self.run(&self.invocation(args).loud())
     }
 
-    #[must_use]
-    pub fn attached(&self, args: &[&str]) -> Answer {
+    pub fn attached(&self, args: &[&str]) -> Result<Answer, RunError> {
         self.run(&self.invocation(args).attached())
     }
 
-    #[must_use]
-    pub fn fetch(&self, args: &[&str], timeout: Duration) -> Answer {
+    pub fn fetch(&self, args: &[&str], timeout: Duration) -> Result<Answer, RunError> {
         let args: Vec<&str> = std::iter::once("fetch")
             .chain(args.iter().copied())
             .collect();
         self.run(&self.invocation(&args).timeout(timeout).loud())
     }
 
-    #[must_use]
-    pub fn remote(&self, args: &[&str], timeout: Duration) -> Answer {
+    pub fn remote(&self, args: &[&str], timeout: Duration) -> Result<Answer, RunError> {
         self.run(&Invocation::new("git", args).timeout(timeout).loud())
     }
 }

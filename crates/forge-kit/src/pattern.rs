@@ -1,5 +1,6 @@
 #![expect(clippy::disallowed_methods)]
 
+use crate::error::coded::Coded;
 use std::sync::OnceLock;
 
 use regex::{Captures, Regex};
@@ -41,6 +42,12 @@ impl Pattern {
                 source_text: self.source,
                 error: error.clone(),
             })
+    }
+}
+
+impl Coded for PatternInvalid {
+    fn code(&self) -> &'static str {
+        "PATTERN_INVALID"
     }
 }
 

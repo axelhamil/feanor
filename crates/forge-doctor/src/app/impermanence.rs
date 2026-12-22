@@ -109,7 +109,8 @@ fn tmpfiles_declared(context: &Context) -> Vec<PathBuf> {
     let answer = context
         .system
         .commands
-        .run(&Invocation::new("systemd-tmpfiles", &["--cat-config"]));
+        .run(&Invocation::new("systemd-tmpfiles", &["--cat-config"]))
+        .unwrap_or_default();
 
     answer
         .stdout

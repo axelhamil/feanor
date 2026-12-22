@@ -469,7 +469,7 @@ fn reading_a_repository_without_a_badges_branch_exits_3() {
 fn history_of(sandbox: &Sandbox) -> (Result<FlakyHistory, String>, String) {
     let mut err = Vec::new();
     let repo = sandbox.path("repo");
-    let history = flaky_history(&Machine, repo.to_str().unwrap(), &mut err)
+    let history = flaky_history(&Machine::new(None), repo.to_str().unwrap(), &mut err)
         .map_err(|error| error.to_string());
     (history, String::from_utf8(err).unwrap())
 }

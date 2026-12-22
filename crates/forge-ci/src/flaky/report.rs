@@ -285,7 +285,7 @@ fn write_report(
 }
 
 #[must_use]
-pub fn run(args: &[OsString]) -> u8 {
+pub fn run(args: &[OsString], machine: &Machine) -> u8 {
     if args
         .first()
         .is_some_and(|arg| arg == "-h" || arg == "--help")
@@ -309,7 +309,7 @@ pub fn run(args: &[OsString]) -> u8 {
         .unwrap_or_else(|| "[]".to_owned());
 
     let written = write_report(
-        &Machine,
+        machine,
         &matrix,
         &planned,
         Path::new(results_dir),

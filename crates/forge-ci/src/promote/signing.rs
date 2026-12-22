@@ -31,11 +31,13 @@ impl Signing {
         write_private(&key_path, key)?;
 
         let allowed = dir.path().join("allowed");
-        let public = commands.run(&Invocation::new(
-            "ssh-keygen",
-            &["-y", "-P", "", "-f", &key_path.to_string_lossy()],
-        ));
-        let signers = if public.success {
+        let public = commands
+            .run(&Invocation::new(
+                "ssh-keygen",
+                &["-y", "-P", "", "-f", &key_path.to_string_lossy()],
+            ))
+            .unwrap_or_default();
+        let signers = if public.succeeded() {
             format!("deploy namespaces=\"git\" {}\n", public.line())
         } else {
             String::new()
@@ -48,7 +50,10 @@ impl Signing {
             "-c".to_owned(),
             format!("user.signingKey={}", key_path.display()),
         ];
-        if !git.quiet(&["config", "user.email"]).success {
+        if !git
+            .quiet(&["config", "user.email"])
+            .is_ok_and(|answer| answer.succeeded())
+        {
             config.extend(
                 ["-c", FALLBACK_NAME, "-c", FALLBACK_EMAIL]
                     .iter()
@@ -83,7 +88,7 @@ impl Signing {
             ])
             .discard_output(),
         );
-        verified.success && is_promotion(git, host, commit)
+        verified.is_ok_and(|verified| verified.succeeded()) && is_promotion(git, host, commit)
     }
 }
 

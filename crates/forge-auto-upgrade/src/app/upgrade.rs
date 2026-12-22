@@ -182,7 +182,12 @@ fn attempt(run: &mut Run, overrides: &Overrides) -> Result<Outcome, Error> {
         keep(&git, "current", &running);
         keep(&git, "next", next);
     }
-    let short = || git.loud(&["rev-parse", "--short", &to]).line().to_owned();
+    let short = || {
+        git.loud(&["rev-parse", "--short", &to])
+            .unwrap_or_default()
+            .line()
+            .to_owned()
+    };
     if let Some((outcome, message)) = decision::verdict(decision, &branch, short) {
         return run.finish(outcome, &message);
     }
@@ -211,7 +216,7 @@ fn init_repo(ports: &Ports, repo: &Path) -> Result<(), Error> {
     let init = ports
         .commands
         .run(&Invocation::new("git", &["init", "--quiet", "--bare", &fresh_arg]).loud());
-    if !init.success {
+    if !init.is_ok_and(|init| init.succeeded()) {
         return Err(Error::Git(format!("init {}", repo.display())));
     }
     fs::rename(&fresh, repo).map_err(|source| Error::Io {
@@ -311,6 +316,7 @@ fn revision_of(commands: &dyn Commands, system: &Path) -> String {
     let program = program.display().to_string();
     commands
         .run(&Invocation::new(&program, &["--configuration-revision"]))
+        .unwrap_or_default()
         .line()
         .to_owned()
 }
@@ -437,7 +443,7 @@ mod tests {
                 streams: self,
                 clock: &self.fake,
                 accounts: &self.fake,
-                files: &forge_kit::Machine,
+                files: &forge_kit::Machine::new(None),
             };
             let paths = Paths {
                 current_system: self.dir.path().join("current-system"),

@@ -1,9 +1,10 @@
 #![expect(clippy::disallowed_methods)]
 
+pub mod run_error;
+
 use std::io::{self, Read, Write};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
-use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -26,6 +27,12 @@ pub struct Captured {
     pub overflowed: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    pub timeout: Duration,
+    pub output: u64,
+}
+
 struct Output {
     bytes: Vec<u8>,
     overflowed: bool,
@@ -39,48 +46,55 @@ pub enum Stderr {
     Shown,
 }
 
-static STOPPING: OnceLock<Flag> = OnceLock::new();
+#[derive(Debug, Clone)]
+pub struct Stopping {
+    flag: Option<Flag>,
+    die: fn(i32),
+}
 
-pub fn stop_children_on_signals() -> io::Result<()> {
-    if STOPPING.get().is_some() {
-        return Ok(());
+impl Stopping {
+    #[must_use]
+    pub fn on(flag: Option<Flag>) -> Self {
+        Self { flag, die }
     }
-    let _ = STOPPING.set(Flag::register()?);
-    Ok(())
+
+    #[cfg(test)]
+    pub(crate) fn with_die(flag: Option<Flag>, die: fn(i32)) -> Self {
+        Self { flag, die }
+    }
+
+    fn signal(&self) -> Option<i32> {
+        self.flag.as_ref().and_then(Flag::raised)
+    }
+
+    pub fn die_if_stopping(&self) {
+        if let Some(signal) = self.signal() {
+            (self.die)(signal);
+        }
+    }
 }
 
-fn stopping() -> Option<i32> {
-    STOPPING.get().and_then(Flag::raised)
-}
-
-pub fn die_if_stopping() {
-    let Some(signal) = stopping() else {
-        return;
-    };
+fn die(signal: i32) {
     let _ = signal_hook::low_level::emulate_default_handler(signal);
     std::process::exit(i32::from(interrupt::exit_code(signal)));
 }
 
 pub fn run_within(command: &mut Command, timeout: Duration) -> io::Result<Option<Captured>> {
-    run_with_input(command, None, timeout)
-}
-
-pub fn run_with_input(
-    command: &mut Command,
-    input: Option<&[u8]>,
-    timeout: Duration,
-) -> io::Result<Option<Captured>> {
-    run_capped(command, input, timeout, OUTPUT_LIMIT, Stderr::Kept)
+    let limits = Limits {
+        timeout,
+        output: OUTPUT_LIMIT,
+    };
+    run_capped(command, None, limits, Stderr::Kept, &Stopping::on(None))
 }
 
 pub fn run_capped(
     command: &mut Command,
     input: Option<&[u8]>,
-    timeout: Duration,
-    limit: u64,
+    limits: Limits,
     stderr: Stderr,
+    stopping: &Stopping,
 ) -> io::Result<Option<Captured>> {
-    let deadline = Instant::now() + timeout;
+    let deadline = Instant::now() + limits.timeout;
     let stdin = if input.is_some() {
         Stdio::piped()
     } else {
@@ -94,10 +108,10 @@ pub fn run_capped(
         .spawn()?;
     write_input(child.stdin.take(), input);
 
-    let stdout = read_capped(child.stdout.take(), limit, Stderr::Kept);
-    let stderr = read_capped(child.stderr.take(), limit, stderr);
+    let stdout = read_capped(child.stdout.take(), limits.output, Stderr::Kept);
+    let stderr = read_capped(child.stderr.take(), limits.output, stderr);
 
-    let Some(status) = finish(&mut child, deadline)? else {
+    let Some(status) = finish(&mut child, deadline, stopping)? else {
         return Ok(None);
     };
 
@@ -113,7 +127,11 @@ pub fn run_capped(
     }))
 }
 
-pub fn status_within(command: &mut Command, timeout: Duration) -> io::Result<Option<ExitStatus>> {
+pub fn status_within(
+    command: &mut Command,
+    timeout: Duration,
+    stopping: &Stopping,
+) -> io::Result<Option<ExitStatus>> {
     let deadline = Instant::now() + timeout;
     let mut child = command
         .process_group(0)
@@ -121,19 +139,23 @@ pub fn status_within(command: &mut Command, timeout: Duration) -> io::Result<Opt
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()?;
-    finish(&mut child, deadline)
+    finish(&mut child, deadline, stopping)
 }
 
-fn finish(child: &mut Child, deadline: Instant) -> io::Result<Option<ExitStatus>> {
+fn finish(
+    child: &mut Child,
+    deadline: Instant,
+    stopping: &Stopping,
+) -> io::Result<Option<ExitStatus>> {
     let group = Pid::from_child(child);
-    let exited = exits_before(group, deadline, Wait::UntilStopping)?;
+    let exited = exits_before(group, deadline, Some(stopping))?;
     if !exited {
         signal_group(group, Signal::TERM)?;
-        exits_before(group, Instant::now() + GRACE, Wait::Through)?;
+        exits_before(group, Instant::now() + GRACE, None)?;
     }
     signal_group(group, Signal::KILL)?;
     let status = child.wait()?;
-    die_if_stopping();
+    stopping.die_if_stopping();
     Ok(exited.then_some(status))
 }
 
@@ -213,19 +235,14 @@ fn receive(reader: &Reader, deadline: Instant) -> io::Result<Option<Output>> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Wait {
-    UntilStopping,
-    Through,
-}
-
-fn exits_before(child: Pid, deadline: Instant, wait: Wait) -> io::Result<bool> {
+fn exits_before(child: Pid, deadline: Instant, stopping: Option<&Stopping>) -> io::Result<bool> {
     let options = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT | WaitIdOptions::NOHANG;
     loop {
         if waitid(WaitId::Pid(child), options)?.is_some() {
             return Ok(true);
         }
-        if Instant::now() >= deadline || (wait == Wait::UntilStopping && stopping().is_some()) {
+        let stopped = stopping.and_then(Stopping::signal).is_some();
+        if Instant::now() >= deadline || stopped {
             return Ok(false);
         }
         thread::sleep(POLL_INTERVAL);
@@ -304,10 +321,15 @@ mod tests {
 
     #[test]
     fn the_input_reaches_the_child_on_its_stdin() {
-        let captured = run_with_input(
+        let captured = run_capped(
             Command::new("sh").args(["-c", "read -r line; echo \"got $line\""]),
             Some(b"secret\n"),
-            Duration::from_secs(5),
+            Limits {
+                timeout: Duration::from_secs(5),
+                output: OUTPUT_LIMIT,
+            },
+            Stderr::Kept,
+            &Stopping::on(None),
         )
         .unwrap()
         .unwrap();
@@ -320,9 +342,12 @@ mod tests {
         let captured = run_capped(
             &mut Command::new("yes"),
             None,
-            Duration::from_secs(10),
-            3 * 1024 * 1024,
+            Limits {
+                timeout: Duration::from_secs(10),
+                output: 3 * 1024 * 1024,
+            },
             Stderr::Kept,
+            &Stopping::on(None),
         )
         .unwrap()
         .unwrap();

@@ -8,3 +8,13 @@ pub mod install;
 pub mod plugins;
 pub mod update;
 pub mod upstream;
+
+use std::io;
+use std::process::ExitCode;
+
+use forge_kit::{Coded, Exit, report};
+
+fn finish(prefix: &str, done: Result<Exit, impl Coded>) -> ExitCode {
+    done.unwrap_or_else(|error| report(prefix, &error, &mut io::stderr()))
+        .into()
+}

@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 
+use crate::error::coded::Coded;
+
 pub trait Settings: DeserializeOwned {
     const VARIABLE: &'static str;
     const UNSET_HINT: &'static str;
@@ -30,6 +32,16 @@ pub enum ConfigError {
         #[source]
         source: serde_json::Error,
     },
+}
+
+impl Coded for ConfigError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Unset { .. } => "SETTINGS_PATH_NOT_FOUND",
+            Self::Read { .. } => "SETTINGS_READ_PROVIDER_FAILURE",
+            Self::Invalid { .. } => "SETTINGS_CONFIG_INVALID",
+        }
+    }
 }
 
 pub fn load<T: Settings>(path: Option<&Path>) -> Result<T, ConfigError> {

@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 
 use forge_kit::os::mount::ReadOnlyMount;
 use forge_kit::{
-    Accounts, Answer, Clock, Commands, Directory, Files, Invocation, Mounts, Owner, Sizes, Storage,
+    Accounts, Answer, Clock, Commands, Directory, Files, Invocation, Mounts, Owner, RunError,
+    Sizes, Storage,
 };
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -13,20 +14,23 @@ use jiff::tz::TimeZone;
 use crate::expect::Expect;
 use crate::files::{Change, Tree, efi_variable};
 
+const MISSING: i32 = 2;
+
+type Reply = Box<dyn Fn() -> Result<Answer, RunError>>;
 type Effect = Box<dyn Fn(&FakeMachine, &Invocation)>;
 
 struct Script {
     expect: Expect,
-    answers: Vec<Answer>,
+    replies: Vec<Reply>,
     played: Cell<usize>,
 }
 
 impl Script {
-    fn next(&self) -> Option<Answer> {
-        let last = self.answers.len().checked_sub(1)?;
+    fn next(&self) -> Option<Result<Answer, RunError>> {
+        let last = self.replies.len().checked_sub(1)?;
         let turn = self.played.get();
         self.played.set(turn + 1);
-        self.answers.get(turn.min(last)).cloned()
+        self.replies.get(turn.min(last)).map(|reply| reply())
     }
 }
 
@@ -57,13 +61,33 @@ impl FakeMachine {
     }
 
     pub fn answers(
-        mut self,
+        self,
         expect: impl Into<Expect>,
         answers: impl IntoIterator<Item = Answer>,
     ) -> Self {
+        let replies = answers
+            .into_iter()
+            .map(|answer| Box::new(move || Ok(answer.clone())) as Reply)
+            .collect();
+        self.script(expect, replies)
+    }
+
+    pub fn fails(self, expect: impl Into<Expect>, error: impl Fn() -> RunError + 'static) -> Self {
+        self.script(expect, vec![Box::new(move || Err(error()))])
+    }
+
+    pub fn missing(self, expect: impl Into<Expect>, program: &str) -> Self {
+        let program = program.to_owned();
+        self.fails(expect, move || RunError::Spawn {
+            program: program.clone(),
+            source: io::Error::from_raw_os_error(MISSING),
+        })
+    }
+
+    fn script(mut self, expect: impl Into<Expect>, replies: Vec<Reply>) -> Self {
         self.scripts.push(Script {
             expect: expect.into(),
-            answers: answers.into_iter().collect(),
+            replies,
             played: Cell::new(0),
         });
         self
@@ -205,17 +229,19 @@ impl FakeMachine {
 }
 
 impl Commands for FakeMachine {
-    fn run(&self, invocation: &Invocation) -> Answer {
+    fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
         let line = self.log(invocation);
         self.scripts
             .iter()
             .rev()
             .find(|script| script.expect.matches(&line))
             .and_then(Script::next)
-            .or_else(|| self.fallback.clone())
-            .unwrap_or_else(|| Answer {
-                stderr: format!("no fake answer for {line}"),
-                ..Answer::exited(127)
+            .or_else(|| self.fallback.clone().map(Ok))
+            .unwrap_or_else(|| {
+                Ok(Answer {
+                    stderr: format!("no fake answer for {line}"),
+                    ..Answer::exited(127)
+                })
             })
     }
 }
@@ -388,7 +414,9 @@ mod tests {
 
     fn run(machine: &FakeMachine, line: &str) -> Answer {
         let words: Vec<&str> = line.split(' ').collect();
-        machine.run(&Invocation::new(words[0], &words[1..]))
+        machine
+            .run(&Invocation::new(words[0], &words[1..]))
+            .unwrap()
     }
 
     #[test]
@@ -421,7 +449,7 @@ mod tests {
         assert_eq!(answer.stderr, "no fake answer for lsblk -J");
 
         let quiet = FakeMachine::new().otherwise(Answer::ok(""));
-        assert!(run(&quiet, "lsblk -J").success);
+        assert!(run(&quiet, "lsblk -J").succeeded());
     }
 
     #[test]
@@ -434,6 +462,19 @@ mod tests {
 
         assert_eq!(run(&machine, "sleep 9").code, Some(130));
         assert_eq!(flag.raised(), Some(2));
+    }
+
+    #[test]
+    fn a_command_that_fails_to_run_is_an_error_at_every_call() {
+        let machine = FakeMachine::new().missing("nvd diff", "nvd");
+        let nvd = Invocation::new("nvd", &["diff"]);
+
+        for _ in 0..2 {
+            assert!(matches!(
+                machine.run(&nvd),
+                Err(RunError::Spawn { program, .. }) if program == "nvd"
+            ));
+        }
     }
 
     #[test]

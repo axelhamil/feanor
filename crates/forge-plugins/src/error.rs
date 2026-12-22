@@ -4,7 +4,7 @@ use std::process::ExitStatus;
 use std::time::Duration;
 
 use forge_contracts::plugin::CONTRACT;
-use forge_kit::process;
+use forge_kit::{Coded, process};
 
 use crate::app::describe::DESCRIBE_FLAG;
 
@@ -43,4 +43,21 @@ pub enum PluginError {
         "{path} follows forge contract {found}, and this forge follows contract {CONTRACT}: update the command or forge"
     )]
     Contract { path: PathBuf, found: u64 },
+}
+
+impl Coded for PluginError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Unknown(_) => "PLUGIN_NOT_FOUND",
+            Self::InvalidName(_) => "PLUGIN_NAME_INVALID",
+            Self::DescribeTimedOut { .. } | Self::DescribeFailed { .. } => {
+                "PLUGIN_DESCRIBE_UNAVAILABLE"
+            }
+            Self::Spawn { .. } => "PLUGIN_SPAWN_PROVIDER_FAILURE",
+            Self::DescribeTooLong { .. } | Self::InvalidDescription { .. } => {
+                "PLUGIN_DESCRIPTION_INVALID"
+            }
+            Self::Contract { .. } => "PLUGIN_CONTRACT_REFUSED",
+        }
+    }
 }

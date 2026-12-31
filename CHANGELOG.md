@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.2](https://github.com/axelhamil/feanor/compare/v0.3.1...v0.3.2) (2026-12-31)
+
+
+### Bug fixes
+
+* **crates:** pass clippy on rust 1.100 ([#173](https://github.com/axelhamil/feanor/issues/173)) ([11ad8b3](https://github.com/axelhamil/feanor/commit/11ad8b36c99d61e043c48ac2cf6f427a9a8afe58))
+* **installer:** type with the keyboard of the installed host ([#180](https://github.com/axelhamil/feanor/issues/180)) ([06da6d7](https://github.com/axelhamil/feanor/commit/06da6d7a00c74d8258ad97330eadeca933cc3418))
+
 ## [0.3.1](https://github.com/axelhamil/feanor/compare/v0.3.0...v0.3.1) (2026-12-22)
 
 

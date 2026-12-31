@@ -1,0 +1,20 @@
+[package]
+name = "feanor-apps"
+description = "The programs of Fëanor apps: stow-dotfiles and upgrade-notify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+feanor-contracts = { path = "../feanor-contracts" }
+feanor-kit = { path = "../feanor-kit" }
+thiserror = "2"
+
+[dev-dependencies]
+feanor-testkit = { path = "../feanor-testkit" }
+insta = "1"
+tempfile = "3"
+
+[lints]
+workspace = true

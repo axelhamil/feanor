@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs forge; }) appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; }) appCheck;
 in
 {
   perSystem = appCheck "neovim" {

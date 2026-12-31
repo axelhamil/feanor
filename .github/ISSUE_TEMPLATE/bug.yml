@@ -27,5 +27,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: The output of the command, or of `forge doctor` on an installed machine. Remove anything private.
+      description: The output of the command, or of `feanor doctor` on an installed machine. Remove anything private.
       render: text

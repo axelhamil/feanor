@@ -12,23 +12,23 @@ A host turns it on with the `desktop` profile and these imports:
 
 ```nix
 imports = [
-  forge.profiles.desktop
+  feanor.profiles.desktop
 
-  forge.features.greetd
-  forge.features.plymouth
-  forge.features.printing
+  feanor.features.greetd
+  feanor.features.plymouth
+  feanor.features.printing
 
-  forge.hardware.firmware
-  forge.hardware.audio
-  forge.hardware.bluetooth
+  feanor.hardware.firmware
+  feanor.hardware.audio
+  feanor.hardware.bluetooth
 
-  forge.apps.hyprland
-  forge.apps.waybar
-  forge.apps.fuzzel
-  forge.apps.kitty
-  forge.apps.mako
-  forge.apps.lock
-  forge.apps.upgrade-notify
+  feanor.apps.hyprland
+  feanor.apps.waybar
+  feanor.apps.fuzzel
+  feanor.apps.kitty
+  feanor.apps.mako
+  feanor.apps.lock
+  feanor.apps.upgrade-notify
 ];
 ```
 

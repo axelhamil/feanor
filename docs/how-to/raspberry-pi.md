@@ -6,7 +6,7 @@ This page takes a Pi from a host file to a flashed card, then keeps it up to dat
 
 ## Use it
 
-A Pi host is a module like any other, with `nixpkgs.hostPlatform = "aarch64-linux"`, and imports `forge.profiles.pi`, `forge.hardware.raspberry-pi-5` (or `raspberry-pi-4`), `forge.features.ssh` and a person. `nix run .#init -- --system aarch64-linux` writes one. Give your person an SSH key in `users/<you>/default.nix`: a Pi starts headless, and SSH refuses passwords.
+A Pi host is a module like any other, with `nixpkgs.hostPlatform = "aarch64-linux"`, and imports `feanor.profiles.pi`, `feanor.hardware.raspberry-pi-5` (or `raspberry-pi-4`), `feanor.features.ssh` and a person. `nix run .#init -- --system aarch64-linux` writes one. Give your person an SSH key in `users/<you>/default.nix`: a Pi starts headless, and SSH refuses passwords.
 
 ```nix
 users.users.<you>.openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAA... you@laptop" ];
@@ -47,7 +47,7 @@ ssh <you>@<address>
 systemctl is-system-running
 ```
 
-**It worked when** SSH logs you in with your key and `systemctl is-system-running` prints `running`. `degraded` names failed units: `systemctl --failed` lists them, and `sudo forge doctor` says more ([doctor.md](doctor.md)).
+**It worked when** SSH logs you in with your key and `systemctl is-system-running` prints `running`. `degraded` names failed units: `systemctl --failed` lists them, and `sudo feanor doctor` says more ([doctor.md](doctor.md)).
 
 ## Boot from NVMe
 

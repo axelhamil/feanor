@@ -1,0 +1,8 @@
+---
+source: feanor/tests/surface.rs
+expression: "feanor(&[\"nothere\"], &[])"
+---
+exit: 1
+--- stdout
+--- stderr
+feanor: unknown command `nothere`: it is no built-in, and no feanor-nothere is in FEANOR_COMMANDS_PATH or PATH

@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs forge; }) profileCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; }) profileCheck;
 in
 {
   perSystem = profileCheck "pi" {

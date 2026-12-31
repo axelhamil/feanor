@@ -1,28 +1,28 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../lib/testing { inherit lib inputs forge; }) hostMachine;
+  inherit (import ../../lib/testing { inherit lib inputs feanor; }) hostMachine;
 
   hostApps.imports = [
-    forge.apps.hyprland
-    forge.apps.lock
-    forge.apps.zsh
+    feanor.apps.hyprland
+    feanor.apps.lock
+    feanor.apps.zsh
   ];
 
   personApps = {
     imports = [
-      forge.apps.lock.system
-      forge.apps.zsh.system
+      feanor.apps.lock.system
+      feanor.apps.zsh.system
     ];
     home-manager.users.tester.imports = [
-      forge.apps.hyprland.home
-      forge.apps.lock.home
-      forge.apps.zsh.home
+      feanor.apps.hyprland.home
+      feanor.apps.lock.home
+      feanor.apps.zsh.home
     ];
   };
 
@@ -32,7 +32,7 @@ let
   once = machineOf hostApps;
   twice = machineOf {
     imports = [
-      forge.apps.zsh
+      feanor.apps.zsh
       hostApps
       personApps
     ];

@@ -1,0 +1,8 @@
+---
+source: feanor-ci/tests/surface.rs
+expression: "feanor_ci(&[\"reproducibility\", \"--bogus\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+usage: reproducibility [<host>...]

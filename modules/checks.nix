@@ -16,7 +16,7 @@
     ./apps/zsh/check.nix
     ./base/accounts/check.nix
     ./base/doctor/check.nix
-    ./base/forge/check.nix
+    ./base/feanor/check.nix
     ./base/journald/check.nix
     ./base/nix/check.nix
     ./base/resolved/check.nix

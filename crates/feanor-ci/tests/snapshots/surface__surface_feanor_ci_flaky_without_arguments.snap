@@ -1,0 +1,8 @@
+---
+source: feanor-ci/tests/surface.rs
+expression: "feanor_ci(&[\"flaky\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+usage: ci-flaky <system> <check> <runs> <out-dir>

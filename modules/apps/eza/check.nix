@@ -1,21 +1,21 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs forge; }) appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; }) appCheck;
 in
 {
   perSystem = appCheck "eza" {
     machine =
       { pkgs, ... }:
       {
-        imports = [ forge.apps.zsh.system ];
+        imports = [ feanor.apps.zsh.system ];
         users.users.tester.shell = pkgs.zsh;
-        home-manager.users.tester.imports = [ forge.apps.zsh.home ];
+        home-manager.users.tester.imports = [ feanor.apps.zsh.home ];
       };
     testScripts = [
       ../../../lib/testing/as-tester.py

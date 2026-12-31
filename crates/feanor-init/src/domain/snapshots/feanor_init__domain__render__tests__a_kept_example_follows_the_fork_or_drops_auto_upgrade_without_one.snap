@@ -1,0 +1,52 @@
+---
+source: feanor-init/src/domain/render.rs
+expression: "format!(\"{}\\n{}\", update_example(PI, \"bob\", FORK, SIGNER).unwrap(),\nupdate_example(SERVER, \"alice\", \"\", SIGNER).unwrap())"
+---
+{ feanor, ... }:
+
+{
+  imports = [
+    feanor.profiles.pi # server tuned for a Raspberry Pi
+    feanor.features.ssh # key-only SSH server
+    # feanor.features.auto-upgrade # daily, no automatic rollback on a Pi
+    feanor.hardware.raspberry-pi-5 # Raspberry Pi 5
+    feanor.users.bob
+  ];
+
+  nixpkgs.hostPlatform = "aarch64-linux";
+
+  time.timeZone = "UTC"; # such as "Europe/Paris"
+  i18n.defaultLocale = "en_US.UTF-8"; # such as "fr_FR.UTF-8"
+  services.xserver.xkb.layout = "us"; # such as "fr"
+  console.keyMap = "us"; # such as "fr"
+
+  # update.flake = "github:bob/my-nixos";
+  update.signers = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy"
+  ]; # keys signing deploy/<host>; init writes yours
+}
+
+{ feanor, ... }:
+
+{
+  imports = [
+    feanor.profiles.server # headless, tuned
+    feanor.features.disk # LUKS and btrfs, `/` wiped at every boot
+    feanor.features.wipe-home # an empty /home at every boot, needs disk (docs/how-to/wipe-home.md)
+    # feanor.features.auto-upgrade # daily, the version CI validated
+    feanor.users.alice
+  ];
+
+  nixpkgs.hostPlatform = "x86_64-linux";
+
+  time.timeZone = "UTC"; # such as "Europe/Paris"
+  i18n.defaultLocale = "en_US.UTF-8"; # such as "fr_FR.UTF-8"
+  services.xserver.xkb.layout = "us"; # such as "fr"
+  console.keyMap = "us"; # such as "fr"
+
+  # update.flake = "github:alice/nixos";
+  # update.mirrors = [ "https://codeberg.org/alice/nixos.git" ]; # other copies of your fork
+  update.signers = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy"
+  ]; # keys signing deploy/<host>; init writes yours
+}

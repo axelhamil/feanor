@@ -1,6 +1,6 @@
 # Performance
 
-What each profile tunes, and what every host gets anyway. The host imports its role, `forge.profiles.<name>`; nothing here needs a setting.
+What each profile tunes, and what every host gets anyway. The host imports its role, `feanor.profiles.<name>`; nothing here needs a setting.
 
 A profile brings only what its role needs: firmware, audio and Bluetooth are hardware modules (`firmware`, `audio`, `bluetooth`) and printing is the `printing` feature ([services.md](services.md#printing-printing-opt-in)), each imported by the host.
 

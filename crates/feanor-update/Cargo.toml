@@ -1,0 +1,14 @@
+[package]
+name = "feanor-update"
+description = "feanor update: pull the host's flake checkout, then switch with nh"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+feanor-kit = { path = "../feanor-kit" }
+thiserror = "2"
+
+[lints]
+workspace = true

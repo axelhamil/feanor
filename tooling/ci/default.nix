@@ -6,7 +6,7 @@ let
     aarch64-linux = "ubuntu-24.04-arm";
   };
 
-  inherit (import ../../lib { inherit lib; }) forgeCommand;
+  inherit (import ../../lib { inherit lib; }) feanorCommand;
   inherit (import ../host-checks/_queries.nix { inherit lib config; }) hostsOn;
 
   outsideBuild = [
@@ -98,7 +98,7 @@ in
     { pkgs, self', ... }:
     {
       packages =
-        lib.mapAttrs (forgeCommand pkgs self'.packages.forge-ci) {
+        lib.mapAttrs (feanorCommand pkgs self'.packages.feanor-ci) {
           ci-plan = {
             command = "plan";
             runtimeInputs = [

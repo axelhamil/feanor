@@ -72,11 +72,11 @@
     inputs:
     let
       inherit (inputs.nixpkgs) lib;
-      inherit (import ./lib { inherit lib; }) forgeModules mkHost;
+      inherit (import ./lib { inherit lib; }) feanorModules mkHost;
 
       hosts = import ./hosts;
 
-      forge = forgeModules {
+      feanor = feanorModules {
         modules = import ./modules;
         users = import ./users;
       };
@@ -84,7 +84,7 @@
     inputs.flake-parts.lib.mkFlake
       {
         inherit inputs;
-        specialArgs = { inherit forge hosts; };
+        specialArgs = { inherit feanor hosts; };
       }
       {
         imports = [
@@ -92,6 +92,6 @@
           ./modules/checks.nix
         ];
 
-        flake.nixosConfigurations = lib.mapAttrs (mkHost inputs forge) hosts;
+        flake.nixosConfigurations = lib.mapAttrs (mkHost inputs feanor) hosts;
       };
 }

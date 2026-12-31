@@ -1,8 +1,0 @@
----
-source: forge-ci/tests/surface.rs
-expression: "forge_ci(&[\"promote\"])"
----
-exit: 2
---- stdout
---- stderr
-usage: ci-promote <results-dir> <sha>

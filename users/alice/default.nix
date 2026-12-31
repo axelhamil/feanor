@@ -1,12 +1,12 @@
 # One person, one file: a plain NixOS module with their account and what follows them on every
-# machine. A host gives them an account by importing `forge.users.alice`, whose name is its line
+# machine. A host gives them an account by importing `feanor.users.alice`, whose name is its line
 # in users/default.nix.
-{ forge, pkgs, ... }:
+{ feanor, pkgs, ... }:
 
 {
   # The system part of the apps below that have one.
   imports = [
-    forge.apps.zsh.system # zsh, allowed as a login shell
+    feanor.apps.zsh.system # zsh, allowed as a login shell
   ];
 
   users.users.alice = {
@@ -25,7 +25,7 @@
     openssh.authorizedKeys.keys = [ ]; # such as "ssh-ed25519 AAAA... alice@laptop"
 
     # Security keys that log alice in and run sudo without a password on hosts with `fido2`,
-    # one line of `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge` each (docs/how-to/fido2.md).
+    # one line of `pamu2fcfg -n -o pam://feanor -i pam://feanor` each (docs/how-to/fido2.md).
     # u2fKeys = [ ":owBYz...,pSJ7...,es256,+presence" ];
   };
 
@@ -33,17 +33,17 @@
   home-manager.users.alice = {
     # Apps with their config, modules/apps/<name>. Each app stands alone and brings no other.
     imports = [
-      forge.apps.zsh.home # zsh with suggestions, syntax highlighting and a shared history (docs/reference/apps.md)
-      forge.apps.starship.home # the starship prompt in plain-text symbols (docs/reference/apps.md)
-      forge.apps.git.home # git with the settings git's own developers use (docs/reference/apps.md)
-      forge.apps.delta.home # delta, a pager for git diffs and blame (docs/reference/apps.md)
-      forge.apps.neovim.home # neovim as $EDITOR, with the compiler, tree-sitter, ripgrep and fd most configs expect (docs/reference/apps.md)
-      forge.apps.fzf.home # fuzzy finder on Ctrl+T, Ctrl+R, Alt+C, listed by fd so .gitignore is respected (docs/reference/apps.md)
-      forge.apps.zoxide.home # `z` jumps to a directory you visited (docs/reference/apps.md)
-      forge.apps.eza.home # file listings with git status, as ll, la, lt (docs/reference/apps.md)
-      forge.apps.bat.home # bat, a `cat` with syntax highlighting (docs/reference/apps.md)
-      forge.apps.btop.home # a resource monitor (docs/reference/apps.md)
-      # forge.apps.stow.home # links your dotfiles repository, ~/dotfiles by default, into your home at each switch (docs/reference/apps.md)
+      feanor.apps.zsh.home # zsh with suggestions, syntax highlighting and a shared history (docs/reference/apps.md)
+      feanor.apps.starship.home # the starship prompt in plain-text symbols (docs/reference/apps.md)
+      feanor.apps.git.home # git with the settings git's own developers use (docs/reference/apps.md)
+      feanor.apps.delta.home # delta, a pager for git diffs and blame (docs/reference/apps.md)
+      feanor.apps.neovim.home # neovim as $EDITOR, with the compiler, tree-sitter, ripgrep and fd most configs expect (docs/reference/apps.md)
+      feanor.apps.fzf.home # fuzzy finder on Ctrl+T, Ctrl+R, Alt+C, listed by fd so .gitignore is respected (docs/reference/apps.md)
+      feanor.apps.zoxide.home # `z` jumps to a directory you visited (docs/reference/apps.md)
+      feanor.apps.eza.home # file listings with git status, as ll, la, lt (docs/reference/apps.md)
+      feanor.apps.bat.home # bat, a `cat` with syntax highlighting (docs/reference/apps.md)
+      feanor.apps.btop.home # a resource monitor (docs/reference/apps.md)
+      # feanor.apps.stow.home # links your dotfiles repository, ~/dotfiles by default, into your home at each switch (docs/reference/apps.md)
     ];
 
     # Any other nixpkgs package.

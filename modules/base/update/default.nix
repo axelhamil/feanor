@@ -40,7 +40,7 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "/home/<user>/nixos";
-      description = "Where the machine updates from: a git checkout on the machine, which `forge update` pulls then switches to, or a flake reference such as `github:<owner>/<repo>`. The `auto-upgrade` feature pulls the `deploy/<host>` branch of that fork (of the checkout's `origin` remote, whose URL follows the rule of `update.mirrors`). A checkout is kept across boots on a wiped `/`, and in a wiped home.";
+      description = "Where the machine updates from: a git checkout on the machine, which `feanor update` pulls then switches to, or a flake reference such as `github:<owner>/<repo>`. The `auto-upgrade` feature pulls the `deploy/<host>` branch of that fork (of the checkout's `origin` remote, whose URL follows the rule of `update.mirrors`). A checkout is kept across boots on a wiped `/`, and in a wiped home.";
     };
 
     mirrors = lib.mkOption {
@@ -59,7 +59,7 @@ in
       );
       default = [ ];
       example = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOfTheDeploySecret deploy" ];
-      description = "SSH public keys that sign the deploy commits CI promotes (the secret `DEPLOY_SIGNING_KEY`, which `nix run .#init` generates). When set, `auto-upgrade` applies a `deploy/<host>` commit only when it carries a valid signature from one of them, and skips a source that serves anything else. Empty, it trusts whatever its sources serve, and `forge doctor` warns.";
+      description = "SSH public keys that sign the deploy commits CI promotes (the secret `DEPLOY_SIGNING_KEY`, which `nix run .#init` generates). When set, `auto-upgrade` applies a `deploy/<host>` commit only when it carries a valid signature from one of them, and skips a source that serves anything else. Empty, it trusts whatever its sources serve, and `feanor doctor` warns.";
     };
   };
 
@@ -103,7 +103,7 @@ in
       default = "auto-upgrade";
       internal = true;
       readOnly = true;
-      description = "Folder under `/var/lib` where `auto-upgrade` keeps its repository, state, history and lock, and `forge doctor` reads them.";
+      description = "Folder under `/var/lib` where `auto-upgrade` keeps its repository, state, history and lock, and `feanor doctor` reads them.";
     };
   };
 
@@ -131,8 +131,8 @@ in
 
           programs.nh.flake = flake;
 
-          forge.environment.FORGE_UPDATE_FLAKE = flake;
-          forge.runtimeInputs = [
+          feanor.environment.FEANOR_UPDATE_FLAKE = flake;
+          feanor.runtimeInputs = [
             pkgs.git
             config.programs.nh.package
           ];

@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs forge; }) featureCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; }) featureCheck;
 in
 {
   perSystem = featureCheck "plymouth" {

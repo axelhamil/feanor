@@ -1,6 +1,6 @@
 # Start `/home` empty at every boot
 
-A host with `disk` that imports `forge.features.wipe-home` forgets `/home` like `/`: every boot starts from an empty home, and only the paths you declared come back. A fresh home at every boot shows you which files you actually use.
+A host with `disk` that imports `feanor.features.wipe-home` forgets `/home` like `/`: every boot starts from an empty home, and only the paths you declared come back. A fresh home at every boot shows you which files you actually use.
 
 > [!WARNING]
 > Anything in a home that you did not declare is gone at the next boot, kept only in a snapshot that a later boot deletes after 7 days, unless it is one of the 2 most recent. On a home in use, follow [Turn it on for a home in use](#turn-it-on-for-a-home-in-use).
@@ -11,8 +11,8 @@ This page shows what happens at boot, how to declare what you keep, how to find 
 
 ```nix
 imports = [
-  forge.features.disk
-  forge.features.wipe-home
+  feanor.features.disk
+  feanor.features.wipe-home
 ];
 ```
 
@@ -31,7 +31,7 @@ Declared paths live in `/persist/home/<you>` and are bind-mounted into your home
 |---|---|
 | `base` | `~/.ssh` and `~/.gnupg`, mode `0700`, in every home |
 | `gh` | `~/.config/gh`, mode `0700` |
-| `forge update` | the checkout in the host's `update.flake`, when it is a path in `/home/<you>/` (do not list it again) |
+| `feanor update` | the checkout in the host's `update.flake`, when it is a path in `/home/<you>/` (do not list it again) |
 | `zsh` | `~/.local/state/zsh` |
 | `zoxide` | `~/.local/share/zoxide` |
 | `neovim` | `~/.local/share/nvim`, `~/.local/state/nvim` |

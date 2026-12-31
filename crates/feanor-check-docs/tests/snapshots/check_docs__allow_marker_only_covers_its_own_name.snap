@@ -1,0 +1,6 @@
+---
+source: feanor-check-docs/tests/check_docs.rs
+expression: fixture.report()
+---
+docs/how-to/guide.md:7: names "nixos-starter", which a fork does not have (or mark the line with <!-- docs-check: allow nixos-starter -->) [forbidden docs/how-to/guide.md nixos-starter]
+check-docs: 1 problem(s); a known violation waiting for its fix goes in tooling/docs/pending.txt as "<rule> <what>"

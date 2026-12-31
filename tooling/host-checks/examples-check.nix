@@ -1,7 +1,7 @@
 {
   lib,
   hosts,
-  forge,
+  feanor,
   ...
 }:
 
@@ -10,7 +10,7 @@ let
 
   shipped =
     lib.concatMap
-      (namespace: map (name: "forge.${namespace}.${name}") (lib.attrNames forge.${namespace}))
+      (namespace: map (name: "feanor.${namespace}.${name}") (lib.attrNames feanor.${namespace}))
       [
         "profiles"
         "features"
@@ -38,7 +38,7 @@ in
     example-hosts = {
       text = lib.concatLines (lib.attrNames exampleHosts);
       expect.${
-        "every example host has a line `forge.<namespace>.<name> # description`, enabled or commented out, for every profile, feature, hardware module and app:\n"
+        "every example host has a line `feanor.<namespace>.<name> # description`, enabled or commented out, for every profile, feature, hardware module and app:\n"
         + lib.concatStringsSep "\n" missing
       } =
         missing == [ ];

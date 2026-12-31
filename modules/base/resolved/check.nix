@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs forge; }) baseCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; }) baseCheck;
 in
 {
   perSystem = baseCheck "resolved" {

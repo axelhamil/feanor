@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../lib/testing { inherit lib inputs forge; }) hostMachine;
+  inherit (import ../../lib/testing { inherit lib inputs feanor; }) hostMachine;
 
   nixos = hostMachine "facter-fixture" {
     hardware.facter.reportPath = "${inputs.nixpkgs}/nixos/tests/facter/facter.json";

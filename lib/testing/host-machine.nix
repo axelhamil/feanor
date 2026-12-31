@@ -1,7 +1,7 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
 }:
 
 let
@@ -23,7 +23,7 @@ in
 {
   hostMachine =
     name: host:
-    (mkHost inputs forge name {
+    (mkHost inputs feanor name {
       imports = [
         bootable
         host

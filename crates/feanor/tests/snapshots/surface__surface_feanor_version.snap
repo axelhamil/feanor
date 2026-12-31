@@ -1,0 +1,8 @@
+---
+source: feanor/tests/surface.rs
+expression: "feanor(&[\"--version\"], &[])"
+---
+exit: 0
+--- stdout
+feanor 0.0.0
+--- stderr

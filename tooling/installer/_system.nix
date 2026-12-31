@@ -6,7 +6,7 @@
 }:
 
 let
-  inherit (import ../../lib { inherit lib; }) wrapForge;
+  inherit (import ../../lib { inherit lib; }) wrapFeanor;
 
   targetLink = "/run/install-host/disk";
 
@@ -22,7 +22,7 @@ let
       name = target.config.networking.hostName;
       chosenDisk = target.extendModules { modules = [ { disk.device = targetLink; } ]; };
 
-      installConfig = pkgs.writeText "forge-install.json" (
+      installConfig = pkgs.writeText "feanor-install.json" (
         builtins.toJSON {
           hostName = name;
           system = "${target.config.system.build.toplevel}";
@@ -36,9 +36,9 @@ let
         }
       );
 
-      unwrapped = self.packages.${pkgs.stdenv.hostPlatform.system}.forge;
+      unwrapped = self.packages.${pkgs.stdenv.hostPlatform.system}.feanor;
 
-      forge = wrapForge pkgs unwrapped {
+      feanor = wrapFeanor pkgs unwrapped {
         runtimeInputs = [
           pkgs.coreutils
           pkgs.util-linux
@@ -47,17 +47,17 @@ let
           pkgs.nixos-facter
           config.system.build.nixos-install
         ];
-        environment.FORGE_INSTALL_CONFIG = "${installConfig}";
+        environment.FEANOR_INSTALL_CONFIG = "${installConfig}";
       };
     in
     {
-      environment.systemPackages = [ forge ];
+      environment.systemPackages = [ feanor ];
 
       console.keyMap = target.config.console.keyMap;
 
       programs.bash.loginShellInit = ''
         if [ "$(tty)" = /dev/tty1 ] && [ "$(id -u)" -ne 0 ]; then
-          forge install || echo "Run forge install to start again."
+          feanor install || echo "Run feanor install to start again."
         fi
       '';
 

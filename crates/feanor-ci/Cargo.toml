@@ -1,0 +1,27 @@
+[package]
+name = "feanor-ci"
+description = "The CI of a Fëanor flake: plan, build, report, promote, badges, flaky and reproducibility runs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
+fancy-regex = "0.19"
+feanor-contracts = { path = "../feanor-contracts" }
+feanor-kit = { path = "../feanor-kit" }
+rustix = { version = "1", features = ["fs", "process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+walkdir = "2"
+
+[dev-dependencies]
+feanor-testkit = { path = "../feanor-testkit" }
+insta = "1"
+
+[lints]
+workspace = true

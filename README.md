@@ -71,7 +71,7 @@ Why it is different:
 ## Philosophy
 
 - **Proven before trusted.** CI builds every machine of your fork and boots it in a VM before any of them applies a change. A machine with `disk` is also installed on a blank encrypted disk, and goes back to the previous generation (system version) when a new one fails to boot.
-- **Fëanor ships mechanisms, your fork chooses policy.** The forge gives you the checks of every host, impermanence (a `/` wiped at every boot), `forge doctor` and `forge update`. Your desktop, terminal, editor or kernel is an import you write, never imposed. [More on this rule](docs/explanation/architecture.md#the-forge-rule).
+- **Fëanor ships mechanisms, your fork chooses policy.** The forge gives you the checks of every host, impermanence (a `/` wiped at every boot), `feanor doctor` and `feanor update`. Your desktop, terminal, editor or kernel is an import you write, never imposed. [More on this rule](docs/explanation/architecture.md#the-forge-rule).
 - **Your fork is sovereign.** After `nix run .#init` it is your distro. You take upstream's releases when you choose, with `nix run .#upstream`. Nothing reaches your machines without passing your own CI.
 - **Read it top to bottom.** One file per machine, a plain NixOS module whose `imports` name everything it uses, and one folder per tool. A mistyped name stops the build.
 - **Nothing brings anything else.** An app keeps only what it cannot work without. Your terminal, launcher, bar or lock screen is always a line you wrote.
@@ -81,24 +81,24 @@ Why it is different:
 
 ```nix
 # hosts/my-laptop/default.nix
-{ inputs, forge, ... }:
+{ inputs, feanor, ... }:
 
 {
   imports = [
-    forge.profiles.laptop
-    forge.features.disk # LUKS and btrfs, `/` wiped at every boot
-    forge.features.secure-boot
-    forge.features.greetd
+    feanor.profiles.laptop
+    feanor.features.disk # LUKS and btrfs, `/` wiped at every boot
+    feanor.features.secure-boot
+    feanor.features.greetd
 
     inputs.nixos-hardware.nixosModules.framework-13-7040-amd
-    forge.hardware.firmware
-    forge.hardware.audio
+    feanor.hardware.firmware
+    feanor.hardware.audio
 
-    forge.apps.hyprland
-    forge.apps.kitty
-    forge.apps.firefox
+    feanor.apps.hyprland
+    feanor.apps.kitty
+    feanor.apps.firefox
 
-    forge.users.alice
+    feanor.users.alice
   ];
 
   nixpkgs.hostPlatform = "x86_64-linux";
@@ -110,19 +110,19 @@ Why it is different:
 The words this README uses:
 
 - A **host** is one machine: a NixOS module in `hosts/<name>`, named in `hosts/default.nix`. That name is the machine's host name.
-- `forge` holds every module of the repository by name: `forge.features.disk` is `modules/features/disk`. Importing one turns it on.
+- `feanor` holds every module of the repository by name: `feanor.features.disk` is `modules/features/disk`. Importing one turns it on.
 - A **profile** is a role (`desktop`, `laptop`, `server` or `pi`), which sets the kernel, power and memory tuning.
 - **Features** are system modules, such as the encrypted `disk` or `secure-boot`; **hardware** modules bring drivers and firmware, next to the profiles of [nixos-hardware](https://github.com/NixOS/nixos-hardware).
 - **Apps** are what users run, each with its config.
-- A **person** is a module of `users/<name>`, and `forge.users.<name>` in a host gives that person an account there.
+- A **person** is a module of `users/<name>`, and `feanor.users.<name>` in a host gives that person an account there.
 
-`forge.users.alice` above is the module of `users/alice/default.nix`: account, SSH keys, shell, apps and her own home-manager config. Every machine that imports her gets the same person.
+`feanor.users.alice` above is the module of `users/alice/default.nix`: account, SSH keys, shell, apps and her own home-manager config. Every machine that imports her gets the same person.
 
 ```nix
-{ forge, pkgs, ... }:
+{ feanor, pkgs, ... }:
 
 {
-  imports = [ forge.apps.zsh.system ];
+  imports = [ feanor.apps.zsh.system ];
 
   users.users.alice = {
     isNormalUser = true;
@@ -133,9 +133,9 @@ The words this README uses:
 
   home-manager.users.alice = {
     imports = [
-      forge.apps.zsh.home
-      forge.apps.git.home
-      forge.apps.neovim.home
+      feanor.apps.zsh.home
+      feanor.apps.git.home
+      feanor.apps.neovim.home
     ];
     home.packages = [ pkgs.ripgrep ];
   };
@@ -223,7 +223,7 @@ Fork it, run `nix run .#init`, [turn CI on](docs/how-to/ci.md#turn-ci-on-in-your
 |---|---|
 | **Disk** | [disko](https://github.com/nix-community/disko) layout with LUKS and btrfs, `/` wiped at every boot with [impermanence](https://github.com/nix-community/impermanence), hourly btrbk snapshots, opt-in empty `/home` at every boot, opt-in hibernation to an encrypted swap file. [install](docs/tutorials/install.md), [wipe-home](docs/how-to/wipe-home.md), [hibernate](docs/how-to/hibernate.md) |
 | **Boot** | opt-in Secure Boot with [lanzaboote](https://github.com/nix-community/lanzaboote); the disk then unlocks with the TPM2, enrolled on its own, passphrase kept as a fallback; opt-in FIDO2 security key to log in, run `sudo` and unlock the disk. [install](docs/tutorials/install.md), [fido2](docs/how-to/fido2.md) |
-| **Variants** | `specialisation.<name>` adds features, apps and hardware to a host as a boot menu entry, switched to without a reboot by `forge update -s <name>`; `steam`, `gamemode` and `mangohud` for a gaming one. [specialisations](docs/how-to/specialisations.md) |
+| **Variants** | `specialisation.<name>` adds features, apps and hardware to a host as a boot menu entry, switched to without a reboot by `feanor update -s <name>`; `steam`, `gamemode` and `mangohud` for a gaming one. [specialisations](docs/how-to/specialisations.md) |
 | **Dual boot** | opt-in Windows in the systemd-boot menu, started by the firmware so Secure Boot and BitLocker stay intact, on its own disk or beside NixOS on the same disk, readable from NixOS read-only. [dual-boot](docs/how-to/dual-boot.md) |
 | **Install** | `nix build .#installer-<host>` makes an offline ISO of your host: pick a disk, type a passphrase and the passwords, reboot. [install](docs/tutorials/install.md) |
 | **Shell** | zsh, starship, git, delta, neovim, fzf, zoxide, eza, bat, btop through home-manager in the XDG layout, each its own app; your dotfiles with [stow](https://www.gnu.org/software/stow/). [apps](docs/reference/apps.md) |
@@ -231,31 +231,31 @@ Fork it, run `nix run .#init`, [turn CI on](docs/how-to/ci.md#turn-ci-on-in-your
 | **Performance** | `desktop`, `laptop`, `server` and `pi` profiles (kernel, sched-ext, power, zram, oomd), each bringing only what its role needs. [performance](docs/reference/performance.md) |
 | **Hardware** | firmware with CPU microcode, PipeWire, Bluetooth, NVIDIA, AMD and Intel GPUs, any [nixos-hardware](https://github.com/NixOS/nixos-hardware) profile, Raspberry Pi 4 and 5. [raspberry-pi](docs/how-to/raspberry-pi.md) |
 | **Services and dev** | systemd-resolved, key-only SSH, driverless printing, [sops-nix](https://github.com/Mic92/sops-nix) secrets, [nh](https://github.com/nix-community/nh), offline `nix-locate`, rootless Docker, libvirt, nix-ld, direnv. [services](docs/reference/services.md), [dev](docs/reference/dev.md) |
-| **Updates** | a weekly lock PR, upstream's releases merged when you choose, `forge update` on a desktop, `auto-upgrade` daily on its own with only what CI validated for that machine (and, with `update.signers`, signed for it), and a desktop notification of what changed. [updates](docs/explanation/updates.md) |
-| **Doctor** | `sudo forge doctor` checks Secure Boot, the TPM2 token, snapshots, failed units, disk space, your checkout, the last auto-upgrade, signed deploys and rollbacks, and lists what the next boot erases from `/`. [doctor](docs/how-to/doctor.md) |
+| **Updates** | a weekly lock PR, upstream's releases merged when you choose, `feanor update` on a desktop, `auto-upgrade` daily on its own with only what CI validated for that machine (and, with `update.signers`, signed for it), and a desktop notification of what changed. [updates](docs/explanation/updates.md) |
+| **Doctor** | `sudo feanor doctor` checks Secure Boot, the TPM2 token, snapshots, failed units, disk space, your checkout, the last auto-upgrade, signed deploys and rollbacks, and lists what the next boot erases from `/`. [doctor](docs/how-to/doctor.md) |
 | **CI** | every host builds and boots in a VM, the install is tested on a blank disk, each PR gets a package diff, only what the cache lacks is built ([above](#what-ci-proves)). [ci](docs/how-to/ci.md) |
 
 ## Make it yours
 
 | Line of a host | What it does |
 |---|---|
-| `forge.profiles.<name>` | the role: `desktop`, `laptop`, `server` or `pi` |
-| `forge.features.<name>` | a system module: `disk` (the encrypted layout, on the disk picked at install), `secure-boot`, `fido2`, `wipe-home`, `hibernate`, `dual-boot`, `greetd`, `plymouth`, `printing`, `ssh`, `secrets`, `docker`, `libvirt`, `nix-ld`, `auto-upgrade`, yours |
-| `forge.apps.<name>` | an app of `modules/apps/<name>` with its config, for every user: `hyprland`, `direnv`, `firefox`, `stow`, ... |
-| `forge.hardware.<name>` | drivers and firmware: `firmware`, `audio`, `bluetooth`, `nvidia`, `amd-gpu`, `raspberry-pi-5`, ... |
+| `feanor.profiles.<name>` | the role: `desktop`, `laptop`, `server` or `pi` |
+| `feanor.features.<name>` | a system module: `disk` (the encrypted layout, on the disk picked at install), `secure-boot`, `fido2`, `wipe-home`, `hibernate`, `dual-boot`, `greetd`, `plymouth`, `printing`, `ssh`, `secrets`, `docker`, `libvirt`, `nix-ld`, `auto-upgrade`, yours |
+| `feanor.apps.<name>` | an app of `modules/apps/<name>` with its config, for every user: `hyprland`, `direnv`, `firefox`, `stow`, ... |
+| `feanor.hardware.<name>` | drivers and firmware: `firmware`, `audio`, `bluetooth`, `nvidia`, `amd-gpu`, `raspberry-pi-5`, ... |
 | `inputs.nixos-hardware.nixosModules.<name>` | a nixos-hardware profile |
-| `forge.users.<name>` | an account for the person of `users/<name>` |
+| `feanor.users.<name>` | an account for the person of `users/<name>` |
 | `environment.systemPackages` | any nixpkgs package, for every user |
 | `hardware.facter.reportPath` | the hardware report the installer saves in `/persist/facter.json`, copied next to the host file: `./facter.json` |
 | `update.flake` | where the machine updates from: your checkout or `github:<you>/<fork>` |
 | anything else | a plain NixOS option |
 
-A person (`users/<name>`) sets their account in `users.users.<name>`, and in `home-manager.users.<name>` their apps (`forge.apps.<name>.home`), packages and own config, on every machine that imports them.
+A person (`users/<name>`) sets their account in `users.users.<name>`, and in `home-manager.users.<name>` their apps (`feanor.apps.<name>.home`), packages and own config, on every machine that imports them.
 
 > [!NOTE]
 > A mistyped name stops the evaluation (Nix says `attribute 'dsk' missing` and often suggests the right one), so a typo never builds a machine without what you asked for. An unfree package you add yourself needs its name in `nixpkgs.config.allowUnfreePackages`.
 
-**Add a feature.** Write a plain NixOS module in `modules/features/<name>/default.nix`, add its line to `features` in [`modules/default.nix`](modules/default.nix) and import `forge.features.<name>` in your host. Another desktop, Plasma or GNOME, plugs in as an app, a sibling of `hyprland`.
+**Add a feature.** Write a plain NixOS module in `modules/features/<name>/default.nix`, add its line to `features` in [`modules/default.nix`](modules/default.nix) and import `feanor.features.<name>` in your host. Another desktop, Plasma or GNOME, plugs in as an app, a sibling of `hyprland`.
 
 ```nix
 { pkgs, ... }:
@@ -265,7 +265,7 @@ A person (`users/<name>`) sets their account in `users.users.<name>`, and in `ho
 }
 ```
 
-**Add an app with its config** ([docs/reference/apps.md](docs/reference/apps.md)). Write its home-manager module in `modules/apps/<name>/home.nix`, its NixOS module in `system.nix` if it needs one, add its line to `apps` in `modules/default.nix` and import `forge.apps.<name>`. An app brings no other app; it reads their home-manager options to fit with them when they are there. A `check.nix` with `appCheck` (`lib/testing`), listed in `modules/checks.nix`, gives it a VM test, `app-<name>`. [`modules/apps/firefox`](modules/apps/firefox/home.nix) is the model to copy.
+**Add an app with its config** ([docs/reference/apps.md](docs/reference/apps.md)). Write its home-manager module in `modules/apps/<name>/home.nix`, its NixOS module in `system.nix` if it needs one, add its line to `apps` in `modules/default.nix` and import `feanor.apps.<name>`. An app brings no other app; it reads their home-manager options to fit with them when they are there. A `check.nix` with `appCheck` (`lib/testing`), listed in `modules/checks.nix`, gives it a VM test, `app-<name>`. [`modules/apps/firefox`](modules/apps/firefox/home.nix) is the model to copy.
 
 ```nix
 {
@@ -286,7 +286,7 @@ hosts/         one folder per machine: its imports, its options, an optional tes
 users/         one folder per person: account, SSH and security keys, apps, home config
 modules/       what a machine can run, listed by name in default.nix, its tests in checks.nix
 ├── base/      on every host: nix, home-manager, accounts, impermanence, resolved, journald,
-│              doctor, update, forge
+│              doctor, update, feanor
 ├── profiles/  the role of a machine: desktop, laptop, server, pi
 ├── features/  disk, wipe-home, hibernate, secure-boot, fido2, dual-boot, ssh, secrets,
 │              auto-upgrade, docker, libvirt, nix-ld, greetd, plymouth, printing
@@ -298,7 +298,7 @@ lib/           functions the modules share: defaults, home persistence, mkHost
 └── testing/   functions of the tests: module checks, test machines, disk tests
 tooling/       checks of the hosts, CI scripts, installer ISO, init, upstream, formatter,
                dev shell, build of crates/
-crates/        the forge command and the CI programs, in Rust
+crates/        the feanor command and the CI programs, in Rust
 ```
 
 ## Docs

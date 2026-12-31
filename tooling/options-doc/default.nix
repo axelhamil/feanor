@@ -1,19 +1,19 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../lib/testing { inherit lib inputs forge; }) layerMachine;
+  inherit (import ../../lib/testing { inherit lib inputs feanor; }) layerMachine;
   inherit (import ./_reference.nix { inherit lib; }) referenceOf;
 
   everyModule = lib.concatMap lib.attrValues [
-    forge.profiles
-    forge.features
-    forge.hardware
-    forge.apps
+    feanor.profiles
+    feanor.features
+    feanor.hardware
+    feanor.apps
   ];
 
   reference = referenceOf {

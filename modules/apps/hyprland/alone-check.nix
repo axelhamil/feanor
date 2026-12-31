@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs forge; }) hostMachine;
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; }) hostMachine;
 
   machineOf = hostMachine "hyprland-alone";
 
@@ -18,18 +18,18 @@ let
 
   hasTerminalWarning = machine: lib.any (lib.hasInfix "no default terminal") (warningsOf machine);
 
-  alone = machineOf forge.apps.hyprland;
+  alone = machineOf feanor.apps.hyprland;
   silent = machineOf {
-    imports = [ forge.apps.hyprland ];
+    imports = [ feanor.apps.hyprland ];
     services.pipewire.enable = false;
   };
   desktop = machineOf {
     imports = [
-      forge.apps.hyprland
-      forge.apps.kitty
-      forge.apps.fuzzel
-      forge.apps.lock
-      forge.hardware.audio
+      feanor.apps.hyprland
+      feanor.apps.kitty
+      feanor.apps.fuzzel
+      feanor.apps.lock
+      feanor.hardware.audio
     ];
   };
 

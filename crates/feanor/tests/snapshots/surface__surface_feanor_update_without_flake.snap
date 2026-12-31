@@ -1,0 +1,8 @@
+---
+source: feanor/tests/surface.rs
+expression: "feanor(&[\"update\"], &[])"
+---
+exit: 1
+--- stdout
+--- stderr
+feanor update: FEANOR_UPDATE_FLAKE is not set: set update.flake in this host to say where it updates from

@@ -6,7 +6,7 @@ In short:
 
 1. Every Monday your fork gets a PR with new inputs, and you merge upstream's releases when you choose.
 2. CI proves every change on every host.
-3. Each machine then pulls your fork: by hand with `forge update`, or on its own with `auto-upgrade`.
+3. Each machine then pulls your fork: by hand with `feanor update`, or on its own with `auto-upgrade`.
 
 A **generation** is one built version of the system; the boot menu lists the recent ones, so you can always boot the previous one.
 
@@ -45,7 +45,7 @@ What it does, step by step:
 4. On yes, creates that branch from `origin/main` and merges the tag with a merge commit. It never starts from the branch you are on, so unreleased work on `develop` stays out.
 5. Pushes it to `origin` and opens a PR against `main` with `gh` when it is logged in. Otherwise it prints the `gh pr create --repo <owner>/<repo>` command to run. The PR body lists the upstream commits it merges (`git log --oneline` from `origin/main` to the tag), then the breaking changes and the changelog.
 
-Upstream is the argument (a git URL or a GitHub `owner/repo`), else your `upstream` remote, else the repository written in `crates/forge-kit/src/git/remote.rs` (`UPSTREAM_REPOSITORY`).
+Upstream is the argument (a git URL or a GitHub `owner/repo`), else your `upstream` remote, else the repository written in `crates/feanor-kit/src/git/remote.rs` (`UPSTREAM_REPOSITORY`).
 
 It never merges into `main` on its own: upstream's code reaches your machines only once you have read the diff. Adapt your hosts on the branch if needed and wait for `ci-ok`. Then merge with a merge commit, never a squash, so the next merge starts from there.
 
@@ -148,7 +148,7 @@ in
 
 ### Migrate your own host and person
 
-A host and a person were entries of a registry (`configurations.nixos.<host>` and `users.<person>`, lists of names). They are plain NixOS modules now, which import what they use from `forge`. A host that read:
+A host and a person were entries of a registry (`configurations.nixos.<host>` and `users.<person>`, lists of names). They are plain NixOS modules now, which import what they use from `feanor`. A host that read:
 
 ```nix
 # modules/hosts/my-laptop/default.nix, before
@@ -175,17 +175,17 @@ becomes:
 
 ```nix
 # hosts/my-laptop/default.nix, after
-{ inputs, forge, pkgs, ... }:
+{ inputs, feanor, pkgs, ... }:
 
 {
   imports = [
-    forge.profiles.laptop
-    forge.features.disk
-    forge.features.auto-upgrade
-    forge.hardware.audio
+    feanor.profiles.laptop
+    feanor.features.disk
+    feanor.features.auto-upgrade
+    feanor.hardware.audio
     inputs.nixos-hardware.nixosModules.common-pc-ssd
-    forge.apps.firefox
-    forge.users.<you>
+    feanor.apps.firefox
+    feanor.users.<you>
   ];
 
   nixpkgs.hostPlatform = "x86_64-linux";
@@ -218,10 +218,10 @@ becomes:
 
 ```nix
 # users/<you>/default.nix, after
-{ forge, pkgs, ... }:
+{ feanor, pkgs, ... }:
 
 {
-  imports = [ forge.apps.zsh.system ];
+  imports = [ feanor.apps.zsh.system ];
 
   users.users.<you> = {
     isNormalUser = true;
@@ -233,8 +233,8 @@ becomes:
 
   home-manager.users.<you> = {
     imports = [
-      forge.apps.zsh.home
-      forge.apps.git.home
+      feanor.apps.zsh.home
+      feanor.apps.git.home
     ];
     home.packages = [ pkgs.ripgrep ];
     programs.git.settings = {
@@ -252,18 +252,18 @@ Name both in their index, as a set of names and paths: `my-laptop = ./my-laptop;
 |---|---|
 | `system` | `nixpkgs.hostPlatform` |
 | `stateVersion` | `system.stateVersion` |
-| `profile`, `features` | `forge.profiles.<name>`, `forge.features.<name>` in `imports` |
-| `hardware` | `forge.hardware.<name>`, or `inputs.nixos-hardware.nixosModules.<name>` |
-| `apps` | `forge.apps.<name>`; a nixpkgs package goes in `environment.systemPackages` |
+| `profile`, `features` | `feanor.profiles.<name>`, `feanor.features.<name>` in `imports` |
+| `hardware` | `feanor.hardware.<name>`, or `inputs.nixos-hardware.nixosModules.<name>` |
+| `apps` | `feanor.apps.<name>`; a nixpkgs package goes in `environment.systemPackages` |
 | an unfree package named in `apps` | also its name in `nixpkgs.config.allowUnfreePackages` |
 | `flake`, `mirrors`, `signers` | `update.flake`, `update.mirrors`, `update.signers` |
 | `timeZone`, `locale` | `time.timeZone`, `i18n.defaultLocale` |
 | `keyboard` | `services.xserver.xkb.layout` and `console.keyMap` |
 | `facter` | `hardware.facter.reportPath` |
 | `specialisations.<name>` | `specialisation.<name>.configuration`, with its own `imports` |
-| `users.<you>` | `forge.users.<you>` in `imports` |
+| `users.<you>` | `feanor.users.<you>` in `imports` |
 | `users.<you>.admin`, `groups` | `users.users.<you>.extraGroups`, with `"wheel"` for an admin |
-| `users.<you>.apps` | `home-manager.users.<you>.imports = [ forge.apps.<name>.home ];`, and `forge.apps.<name>.system` in `imports` if the app has one |
+| `users.<you>.apps` | `home-manager.users.<you>.imports = [ feanor.apps.<name>.home ];`, and `feanor.apps.<name>.system` in `imports` if the app has one |
 | `module` | its content, straight in the host |
 | `testScript` | a `test.py` next to the host file |
 | `installer.testedHosts` | `disk.testInstaller = true;` in the host |
@@ -274,7 +274,7 @@ Name both in their index, as a set of names and paths: `my-laptop = ./my-laptop;
 | `email` | `programs.git.settings.user.email` |
 | `sshKeys` | `users.users.<you>.openssh.authorizedKeys.keys` |
 | `u2fKeys` | `users.users.<you>.u2fKeys` |
-| `apps` | `forge.apps.<name>.home` in `home-manager.users.<you>.imports`; a package in `home.packages` |
+| `apps` | `feanor.apps.<name>.home` in `home-manager.users.<you>.imports`; a package in `home.packages` |
 | `module` | `home-manager.users.<you>` |
 
 Three things the registry did on its own are yours to write: `isNormalUser = true;`, sudo (`extraGroups = [ "wheel" ];`, which every person got unless `admin = false`), and the login shell (`shell = pkgs.zsh;`, no longer deduced from the `zsh` app). The rest stays automatic: the password in `/persist/passwords/<you>`, the `networkmanager` group and the home-manager state version. Every normal user joins `networkmanager`, not only people: declare a service account with `isSystemUser = true;`.
@@ -299,11 +299,11 @@ How a change of yours reaches the machine you sit at, then the others:
 1. **Edit** your checkout (the host's `update.flake`, such as `~/nixos`). Tracked files are read as they are on disk, committed or not. A new file must be `git add`ed first, or the flake does not see it.
 2. **Try** it with `nh os test`. It builds and switches the running system, but the boot menu keeps its default, so a reboot comes back to what you had.
 3. **Switch** with `nh os switch`. The change is live with no reboot, and the boot menu now starts it by default. Reboot only for a new kernel, initrd, disk encryption or boot loader.
-4. **Commit and push**, so your other machines follow with `forge update` or `auto-upgrade`, and CI proves the change on every host.
+4. **Commit and push**, so your other machines follow with `feanor update` or `auto-upgrade`, and CI proves the change on every host.
 
-`forge update` pulls your fork first (`git pull --ff-only`). It stops when an incoming commit touches a file you edited, so use it once your edits are committed.
+`feanor update` pulls your fork first (`git pull --ff-only`). It stops when an incoming commit touches a file you edited, so use it once your edits are committed.
 
-Every `nh os switch` or `forge update` leaves a generation in the boot menu: pick the previous one at boot to undo a change that breaks the machine. `nh os test` leaves none: a reboot returns to the current default.
+Every `nh os switch` or `feanor update` leaves a generation in the boot menu: pick the previous one at boot to undo a change that breaks the machine. `nh os test` leaves none: a reboot returns to the current default.
 
 ## A machine follows your fork
 
@@ -313,7 +313,7 @@ Tell the host where it updates from:
 update.flake = "/home/<you>/nixos";
 ```
 
-**A checkout on the machine** (desktops, laptops): run `forge update`. It pulls your fork with `git pull --ff-only`, refusing a checkout that has diverged. Then it runs `nh os switch`, which builds, shows the package diff and switches. Extra arguments go to nh (`forge update --ask`). `nh os switch` alone works too, since `update.flake` is also its default.
+**A checkout on the machine** (desktops, laptops): run `feanor update`. It pulls your fork with `git pull --ff-only`, refusing a checkout that has diverged. Then it runs `nh os switch`, which builds, shows the package diff and switches. Extra arguments go to nh (`feanor update --ask`). `nh os switch` alone works too, since `update.flake` is also its default.
 
 The checkout survives a reboot on its own:
 
@@ -327,7 +327,7 @@ Do not list it again in your own `home.persistence` or `environment.persistence`
 - is written without `.`, `..` or a trailing `/`;
 - is not `/`, `/home`, `/nix`, `/persist` or your home itself.
 
-**A flake reference** (servers, Raspberry Pi): set `update.flake = "github:<owner>/<repo>"` and run `forge update`. It builds your fork's `main` with no checkout to pull.
+**A flake reference** (servers, Raspberry Pi): set `update.flake = "github:<owner>/<repo>"` and run `feanor update`. It builds your fork's `main` with no checkout to pull.
 
 ## A machine upgrades on its own
 
@@ -336,7 +336,7 @@ Add the `auto-upgrade` feature to a host to have it follow the version CI valida
 ### The flow
 
 1. **CI picks the version.** Once every check of a host passes on `main`, CI moves the `deploy/<host>` branch of your fork to that commit, with the token of the bot App ([ci.md](../how-to/ci.md#validated-versions-per-machine)). Without the App, no `deploy/<host>` branch ever exists and the machine stays `waiting`.
-2. **The machine fetches it daily.** Every day from 04:00, randomized over 45 minutes, `auto-upgrade.service` runs `forge auto-upgrade`, which fetches that branch and builds it; run it by hand as root to try it now ([forge.md](../reference/forge.md)). A machine that was off catches up at its next start, and a run started while another one is still going stops without changing anything.
+2. **The machine fetches it daily.** Every day from 04:00, randomized over 45 minutes, `auto-upgrade.service` runs `feanor auto-upgrade`, which fetches that branch and builds it; run it by hand as root to try it now ([feanor.md](../reference/feanor.md)). A machine that was off catches up at its next start, and a run started while another one is still going stops without changing anything.
 3. **It installs it for the next boot.** It applies the new version with `nixos-rebuild boot`: the machine keeps running what it runs, and starts the new version at the next reboot. Set `autoUpgrade.operation = "switch"` in the host to start it right away.
 4. **A bad version rolls back.** On a host with `disk`, a new version that does not start is abandoned on its own after 3 tries ([install.md](../tutorials/install.md#going-back-to-the-previous-generation)).
 
@@ -390,7 +390,7 @@ The last run is in `/var/lib/auto-upgrade/state.json`: outcome, from and to comm
 
 ### Signed deploy commits
 
-Whoever can push `deploy/<host>` to one of the machine's sources decides what it builds as root: a leaked bot token, a mirror's forge, or its `MIRROR_TOKEN`. With `update.signers` set, a machine applies only a commit CI signed for it:
+Whoever can push `deploy/<host>` to one of the machine's sources decides what it builds as root: a leaked bot token, a mirror's feanor, or its `MIRROR_TOKEN`. With `update.signers` set, a machine applies only a commit CI signed for it:
 
 ```nix
 update = {
@@ -428,20 +428,20 @@ The history check above compares the commits of `main` that promotions carry: th
 
 - an older signed promotion replayed by a source is refused;
 - a deploy branch deleted or reset by hand, then promoted again from a later commit of `main`, is applied;
-- a source that keeps serving an old signed commit leaves the machine `up-to-date` on it, and `forge doctor` warns once the last success is more than 14 days old.
+- a source that keeps serving an old signed commit leaves the machine `up-to-date` on it, and `feanor doctor` warns once the last success is more than 14 days old.
 
-Without `update.signers`, the machine applies whatever its sources serve, signed or not, and `forge doctor` shows a `Signed deploys` warning at every run.
+Without `update.signers`, the machine applies whatever its sources serve, signed or not, and `feanor doctor` shows a `Signed deploys` warning at every run.
 
 To change the key, add the new public key to `update.signers` and let the machines upgrade once, still signed by the old key. Then replace the secret and remove the old key from `update.signers`. A machine learns its keys only from its own configuration: revoke a leaked key by rebuilding each machine with the key removed, not from CI.
 
 ### Know what it did
 
-`sudo forge doctor` reads that state ([doctor.md](../how-to/doctor.md)):
+`sudo feanor doctor` reads that state ([doctor.md](../how-to/doctor.md)):
 
 - its `Upgrades` line says when the last run upgraded and what it changed, or since when the machine is up to date;
 - it warns with the reason when the last run was `refused`, `unreachable`, `waiting`, `failed` or `rolled-back`, or when the last success is more than 14 days old;
 - its `Boot` line warns when the newest generation spent its tries and the machine runs an older one;
-- `forge doctor --history` prints the last 10 runs.
+- `feanor doctor --history` prints the last 10 runs.
 
 The `upgrade-notify` app shows a desktop notification for each upgrade, for a user who has it (from the host or from their person). Its user service runs when a graphical session starts:
 

@@ -1,6 +1,6 @@
 # Design: guided install and agents
 
-Status: accepted, 2026-12-31. The lots at the end say what is left.
+Status: accepted, 2026-12-31. The lots at the end say what is left. Lots 1 and 2 are shipped.
 
 ## Why
 
@@ -22,7 +22,7 @@ The installer ISO carries one host already built: its language, keyboard and use
 2. **`feanor` replaces `forge` everywhere**: the command, the crates and the Nix argument (`feanor.apps.git`). One word per concept, and ForgeCode, one of the agents, already installs a `forge` command. No fork exists yet, so there is no alias and no migration path, only a `!` commit.
 3. **Secure Boot is off by default** and is a question of the install.
 4. **The host ISO stays**, for forks that reinstall offline.
-5. **No desktop is a default.** Fëanor gives the bricks: Hyprland, Plasma, GNOME and COSMIC are modules of equal rank, and the install asks. Nothing else may depend on Hyprland.
+5. **Without a choice, the machine opens a terminal, not a desktop.** After the login, `cage`, a compositor that shows a single app, runs kitty full screen with tmux in it; a machine without graphics gets tmux on the console. Hyprland, Plasma, GNOME and COSMIC are modules of equal rank that replace it. Nothing else may depend on Hyprland.
 6. **A fork gets its own guided ISO.** The ISO carries the repository it was built from. Upstream's holds the bricks only; a fork's holds its hosts, its modules and its choices, so it installs the fork's distro.
 
 ## The install, step by step
@@ -34,7 +34,7 @@ The installer ISO carries one host already built: its language, keyboard and use
 | 3 | Network | skipped when a cable already works, else Wi-Fi |
 | 4 | Time zone | proposed from the language and country, never from an IP lookup |
 | 5 | You and the machine | full name, login, password, machine name |
-| 6 | Desktop | Hyprland, Plasma, GNOME, COSMIC or none; none is ticked at first |
+| 6 | Desktop | terminal only (the default), Hyprland, Plasma, GNOME or COSMIC |
 | 7 | Options | Secure Boot, Windows beside, NVIDIA when the card is found; all off |
 | 8 | AI agents | several can be ticked, one is the default; none is ticked at first |
 | 9 | Disk and passphrase | shows model, size and what is on it |
@@ -60,7 +60,7 @@ One app, `feanor.apps.agents`, with a catalogue file. The host names the ones it
 
 - **Source:** [`numtide/llm-agents.nix`](https://github.com/numtide/llm-agents.nix), rebuilt every day, except Cursor, which comes from nixpkgs. Its binary cache is added only on a machine that uses an agent, and the installer says so: it is one more party the machine trusts. Numtide packages them; the vendors do not.
 - Its proprietary packages do not all carry the `free = false` mark, so the catalogue holds the licence and the installer shows it.
-- **`feanor agent`** opens the default agent in the machine repository; `feanor agent <name>` opens another. It is an entry of the application menu on every desktop, and a key binding on Hyprland.
+- **`feanor agent`** opens the default agent in the machine repository; `feanor agent <name>` opens another. It is typed in the terminal session, an entry of the application menu on every desktop, and a key binding on Hyprland.
 - Login happens in the agent at its first launch. The installer never asks for a key.
 - **Agents work without asking, except for what is critical.** They read, edit the machine repository, build and test freely, each through its own automatic mode, recorded in the catalogue. They stop and ask before:
   - applying a change to the system: one confirmation for the whole change, with its difference, through the `sudo` password;
@@ -108,7 +108,7 @@ The release notes open with the install steps. GitHub refuses a file of 2 GiB or
 |---|---|---|
 | 1 | Installer keyboard follows the host, Secure Boot off in the example | `installer-keyboard` |
 | 2 | `forge` becomes `feanor` | all checks, and no `forge` left outside the changelog and past designs |
-| 3 | Desktops: Plasma, GNOME and COSMIC beside Hyprland | each one starts a session in a VM |
+| 3 | Terminal session by default; Plasma, GNOME and COSMIC beside Hyprland | each one starts a session in a VM, and the terminal session opens a shell in tmux |
 | 4 | Guided ISO | a VM answers the questions in French and in English, installs on a blank disk and boots, with a local binary cache standing in for Internet |
 | 5 | ISO in the releases, and on each push of a fork | a real release, downloaded, verified and booted; a throwaway fork with its own host installs from its own ISO |
 | 6 | Agents and `feanor agent` | every catalogue entry builds and starts |

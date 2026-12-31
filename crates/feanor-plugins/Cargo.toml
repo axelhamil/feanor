@@ -1,0 +1,19 @@
+[package]
+name = "feanor-plugins"
+description = "The feanor-<name> commands a fork adds: discovery, description, exec and their doctor checks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+feanor-contracts = { path = "../feanor-contracts" }
+feanor-kit = { path = "../feanor-kit" }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

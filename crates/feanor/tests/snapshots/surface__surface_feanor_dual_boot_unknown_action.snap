@@ -1,0 +1,12 @@
+---
+source: feanor/tests/surface.rs
+expression: "feanor(&[\"dual-boot\", \"bogus\"], &[])"
+---
+exit: 2
+--- stdout
+--- stderr
+Usage: feanor dual-boot sync
+       feanor dual-boot install-beside-windows DISK SYSTEM
+
+  sync                    copy the Windows boot manager of another disk onto this ESP and put NixOS then Windows first in the firmware boot order
+  install-beside-windows  make room for SYSTEM beside Windows on DISK

@@ -9,7 +9,7 @@ let
   inherit (lib) mkOption types;
 
   cfg = config.fido2;
-  relyingParty = "pam://nixos-forge";
+  relyingParty = "pam://feanor";
 
   mappings = lib.concatLines (
     lib.mapAttrsToList (
@@ -25,13 +25,13 @@ in
       example = {
         "<user>" = [ ":owBYz...,pSJ7...,es256,+presence" ];
       };
-      description = "Security keys that log each user in and run `sudo` without a password, as printed by `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge`. Filled from the `users.users.<name>.u2fKeys` of each account.";
+      description = "Security keys that log each user in and run `sudo` without a password, as printed by `pamu2fcfg -n -o pam://feanor -i pam://feanor`. Filled from the `users.users.<name>.u2fKeys` of each account.";
     };
 
     unlockLuks = mkOption {
       type = types.bool;
       default = false;
-      description = "Unlock every LUKS volume of `boot.initrd.luks.devices` with a security key enrolled by `forge enroll fido2`. Set it only once every such volume has a key enrolled: systemd-cryptsetup stops the boot on a volume without one.";
+      description = "Unlock every LUKS volume of `boot.initrd.luks.devices` with a security key enrolled by `feanor enroll fido2`. Set it only once every such volume has a key enrolled: systemd-cryptsetup stops the boot on a volume without one.";
     };
   };
 
@@ -61,6 +61,6 @@ in
 
     environment.systemPackages = [ pkgs.pam_u2f ];
 
-    forge.runtimeInputs = [ config.systemd.package ];
+    feanor.runtimeInputs = [ config.systemd.package ];
   };
 }

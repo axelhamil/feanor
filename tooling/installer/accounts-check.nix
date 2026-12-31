@@ -2,12 +2,12 @@
   lib,
   inputs,
   config,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../lib/testing { inherit lib inputs forge; }) hostMachine;
+  inherit (import ../../lib/testing { inherit lib inputs feanor; }) hostMachine;
   inherit (import ../host-checks/_queries.nix { inherit lib config; }) accountsToInstall;
 
   machine = hostMachine "installer-accounts" {

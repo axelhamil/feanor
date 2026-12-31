@@ -1,0 +1,54 @@
+---
+source: feanor-init/src/domain/render.rs
+expression: "format!(\"{}\\n{}\", render_host(PI, &answers, \"\", SIGNER).unwrap(),\nrender_person(PERSON, &answers).unwrap())"
+---
+{ feanor, ... }:
+
+{
+  imports = [
+    feanor.profiles.pi # server tuned for a Raspberry Pi
+    feanor.features.ssh # key-only SSH server
+    # feanor.features.auto-upgrade # daily, no automatic rollback on a Pi
+    feanor.hardware.raspberry-pi-5 # Raspberry Pi 5
+    feanor.users.bob
+  ];
+
+  nixpkgs.hostPlatform = "aarch64-linux";
+
+  time.timeZone = "Europe/Paris"; # such as "Europe/Paris"
+  i18n.defaultLocale = "fr_FR.UTF-8"; # such as "fr_FR.UTF-8"
+  services.xserver.xkb.layout = "fr"; # such as "fr"
+  console.keyMap = "fr"; # such as "fr"
+
+  # update.flake = "github:bob/nixos";
+  update.signers = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy"
+  ]; # keys signing deploy/<host>; init writes yours
+}
+
+# One person, one file. A host gives them an account by importing `feanor.users.bob`.
+{ feanor, pkgs, ... }:
+
+{
+  imports = [ feanor.apps.zsh.system ];
+
+  users.users.bob = {
+    isNormalUser = true;
+    description = "Bob \"the\" Builder \${x}";
+    extraGroups = [ "wheel" ];
+    shell = pkgs.zsh;
+    openssh.authorizedKeys.keys = [ ]; # such as "ssh-ed25519 AAAA... bob@laptop"
+  };
+
+  home-manager.users.bob = {
+    imports = [
+      feanor.apps.zsh.home # zsh with suggestions
+      feanor.apps.git.home # git
+    ];
+
+    programs.git.settings.user = {
+      name = "Bob \"the\" Builder \${x}";
+      # email = "bob@example.org";
+    };
+  };
+}

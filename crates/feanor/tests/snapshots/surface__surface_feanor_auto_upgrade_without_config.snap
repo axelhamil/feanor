@@ -1,0 +1,8 @@
+---
+source: feanor/tests/surface.rs
+expression: "feanor(&[\"auto-upgrade\"], &[])"
+---
+exit: 1
+--- stdout
+--- stderr
+feanor auto-upgrade: FEANOR_AUTO_UPGRADE_CONFIG is not set: this host does not import the auto-upgrade feature

@@ -71,7 +71,7 @@ Python defining `unlock_disk(machine)` and `test_passphrase` for a test that boo
 
 ### `doctor.ephemeralPaths`
 
-Paths on / whose loss at boot is expected: `forge doctor` leaves what they hold out of the files lost at the next boot. Modules add to the list.
+Paths on / whose loss at boot is expected: `feanor doctor` leaves what they hold out of the files lost at the next boot. Modules add to the list.
 
 - Type: `list of string`
 - Default: `[ ]`
@@ -104,11 +104,22 @@ Windows partition (`C:`) to mount read-only at `dualBoot.windowsMount` when firs
 - Example: `"/dev/disk/by-uuid/0123456789ABCDEF"`
 - Declared in [`modules/features/dual-boot`](../../modules/features/dual-boot)
 
+## `feanor.*`
+
+### `feanor.commands`
+
+Packages whose `bin/feanor-<name>` programs run as `feanor <name>`, found through `FEANOR_COMMANDS_PATH` before `PATH`, without rebuilding feanor. Each one follows the contract of docs/reference/feanor.md.
+
+- Type: `list of package`
+- Default: `[ ]`
+- Example: `[ pkgs.feanor-backup ]`
+- Declared in [`modules/base/feanor`](../../modules/base/feanor)
+
 ## `fido2.*`
 
 ### `fido2.u2fKeys`
 
-Security keys that log each user in and run `sudo` without a password, as printed by `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge`. Filled from the `users.users.<name>.u2fKeys` of each account.
+Security keys that log each user in and run `sudo` without a password, as printed by `pamu2fcfg -n -o pam://feanor -i pam://feanor`. Filled from the `users.users.<name>.u2fKeys` of each account.
 
 - Type: `attribute set of list of string matching the pattern :?[^:\n]+`
 - Default: `{ }`
@@ -126,22 +137,11 @@ Security keys that log each user in and run `sudo` without a password, as printe
 
 ### `fido2.unlockLuks`
 
-Unlock every LUKS volume of `boot.initrd.luks.devices` with a security key enrolled by `forge enroll fido2`. Set it only once every such volume has a key enrolled: systemd-cryptsetup stops the boot on a volume without one.
+Unlock every LUKS volume of `boot.initrd.luks.devices` with a security key enrolled by `feanor enroll fido2`. Set it only once every such volume has a key enrolled: systemd-cryptsetup stops the boot on a volume without one.
 
 - Type: `boolean`
 - Default: `false`
 - Declared in [`modules/features/fido2`](../../modules/features/fido2)
-
-## `forge.*`
-
-### `forge.commands`
-
-Packages whose `bin/forge-<name>` programs run as `forge <name>`, found through `FORGE_COMMANDS_PATH` before `PATH`, without rebuilding forge. Each one follows the contract of docs/reference/forge.md.
-
-- Type: `list of package`
-- Default: `[ ]`
-- Example: `[ pkgs.forge-backup ]`
-- Declared in [`modules/base/forge`](../../modules/base/forge)
 
 ## `greetd.*`
 
@@ -195,7 +195,7 @@ Whether /home starts empty at every boot. Set by importing `wipe-home`.
 
 ### `update.flake`
 
-Where the machine updates from: a git checkout on the machine, which `forge update` pulls then switches to, or a flake reference such as `github:<owner>/<repo>`. The `auto-upgrade` feature pulls the `deploy/<host>` branch of that fork (of the checkout's `origin` remote, whose URL follows the rule of `update.mirrors`). A checkout is kept across boots on a wiped `/`, and in a wiped home.
+Where the machine updates from: a git checkout on the machine, which `feanor update` pulls then switches to, or a flake reference such as `github:<owner>/<repo>`. The `auto-upgrade` feature pulls the `deploy/<host>` branch of that fork (of the checkout's `origin` remote, whose URL follows the rule of `update.mirrors`). A checkout is kept across boots on a wiped `/`, and in a wiped home.
 
 - Type: `null or string`
 - Default: `null`
@@ -220,7 +220,7 @@ Extra git URLs of the fork, tried in order when the first one is unreachable: `h
 
 ### `update.signers`
 
-SSH public keys that sign the deploy commits CI promotes (the secret `DEPLOY_SIGNING_KEY`, which `nix run .#init` generates). When set, `auto-upgrade` applies a `deploy/<host>` commit only when it carries a valid signature from one of them, and skips a source that serves anything else. Empty, it trusts whatever its sources serve, and `forge doctor` warns.
+SSH public keys that sign the deploy commits CI promotes (the secret `DEPLOY_SIGNING_KEY`, which `nix run .#init` generates). When set, `auto-upgrade` applies a `deploy/<host>` commit only when it carries a valid signature from one of them, and skips a source that serves anything else. Empty, it trusts whatever its sources serve, and `feanor doctor` warns.
 
 - Type: `list of SSH public key (an ssh-*, ecdsa-* or sk-* type, the base64 key, an optional comment)`
 - Default: `[ ]`
@@ -238,7 +238,7 @@ SSH public keys that sign the deploy commits CI promotes (the secret `DEPLOY_SIG
 
 ### `users.users.<name>.u2fKeys`
 
-Security keys that log the user in and run `sudo` without a password on a host with the `fido2` feature, one line of `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge` each. Without a key plugged in, the password still works.
+Security keys that log the user in and run `sudo` without a password on a host with the `fido2` feature, one line of `pamu2fcfg -n -o pam://feanor -i pam://feanor` each. Without a key plugged in, the password still works.
 
 - Type: `list of string matching the pattern :?[^:\n]+`
 - Default: `[ ]`

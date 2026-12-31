@@ -19,11 +19,11 @@ in
         fileset = lib.fileset.unions [
           (craneLib.fileset.commonCargoSources root)
           (lib.fileset.fileFilter (file: file.hasExt "snap") root)
-          (root + "/forge-contracts/mirror-urls.json")
-          (root + "/forge-contracts/tests/fixtures")
-          (root + "/forge-init/tests/fixtures")
-          (root + "/forge-ci/tests/fixtures")
-          (root + "/forge-ci/src/report/causes.tsv")
+          (root + "/feanor-contracts/mirror-urls.json")
+          (root + "/feanor-contracts/tests/fixtures")
+          (root + "/feanor-init/tests/fixtures")
+          (root + "/feanor-ci/tests/fixtures")
+          (root + "/feanor-ci/src/report/causes.tsv")
           (root + "/deny.toml")
           (root + "/clippy.toml")
         ];
@@ -31,7 +31,7 @@ in
 
       commonArgs = {
         inherit src;
-        pname = "forge";
+        pname = "feanor";
         version = "0.0.0";
         strictDeps = true;
       };
@@ -39,44 +39,44 @@ in
       cargoArtifacts = craneLib.buildDepsOnly commonArgs;
 
       builtinsMatchReference = pkgs.writeShellApplication {
-        name = "forge-reference";
-        runtimeInputs = [ config.packages.forge ];
+        name = "feanor-reference";
+        runtimeInputs = [ config.packages.feanor ];
         text = ''
           names() { sort -u | grep -vx help; }
-          forge --help | sed -n '/^Commands:$/,/^$/s/^  \([a-z0-9-]*\) .*/\1/p' | names >built-in
-          sed -n 's/^| `forge \([a-z0-9-]*\).*/\1/p' "$1" | names >documented
-          diff --label "forge --help" --label docs/reference/forge.md -u built-in documented
+          feanor --help | sed -n '/^Commands:$/,/^$/s/^  \([a-z0-9-]*\) .*/\1/p' | names >built-in
+          sed -n 's/^| `feanor \([a-z0-9-]*\).*/\1/p' "$1" | names >documented
+          diff --label "feanor --help" --label docs/reference/feanor.md -u built-in documented
         '';
       };
     in
     {
-      packages.forge = craneLib.buildPackage (
+      packages.feanor = craneLib.buildPackage (
         commonArgs
         // {
           inherit cargoArtifacts;
-          cargoExtraArgs = "--locked -p forge";
+          cargoExtraArgs = "--locked -p feanor";
           doCheck = false;
-          meta.mainProgram = "forge";
+          meta.mainProgram = "feanor";
         }
       );
 
-      packages.forge-ci = craneLib.buildPackage (
+      packages.feanor-ci = craneLib.buildPackage (
         commonArgs
         // {
           inherit cargoArtifacts;
-          pname = "forge-ci";
-          cargoExtraArgs = "--locked -p forge-ci";
+          pname = "feanor-ci";
+          cargoExtraArgs = "--locked -p feanor-ci";
           doCheck = false;
-          meta.mainProgram = "forge-ci";
+          meta.mainProgram = "feanor-ci";
         }
       );
 
-      packages.forge-apps = craneLib.buildPackage (
+      packages.feanor-apps = craneLib.buildPackage (
         commonArgs
         // {
           inherit cargoArtifacts;
-          pname = "forge-apps";
-          cargoExtraArgs = "--locked -p forge-apps";
+          pname = "feanor-apps";
+          cargoExtraArgs = "--locked -p feanor-apps";
           doCheck = false;
         }
       );
@@ -108,8 +108,8 @@ in
           buildPhaseCargoCommand = "cargo machete";
         };
 
-        forge-reference = pkgs.runCommand "forge-reference" { } ''
-          ${lib.getExe builtinsMatchReference} ${../../docs/reference/forge.md}
+        feanor-reference = pkgs.runCommand "feanor-reference" { } ''
+          ${lib.getExe builtinsMatchReference} ${../../docs/reference/feanor.md}
           touch $out
         '';
 

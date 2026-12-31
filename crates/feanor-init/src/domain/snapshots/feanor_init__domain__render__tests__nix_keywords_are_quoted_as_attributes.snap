@@ -1,0 +1,78 @@
+---
+source: feanor-init/src/domain/render.rs
+expression: "format!(\"{}\\n{}\\n{}\", render_host(HOST, &answers, \"\", SIGNER).unwrap(),\nrender_person(PERSON, &answers).unwrap(), point_readme(README, \"rec\", \"in\"))"
+---
+# One machine, one file, named by its line in hosts/default.nix.
+{ inputs, feanor, ... }:
+
+{
+  imports = [
+    feanor.profiles.desktop # NetworkManager, latest kernel
+    # feanor.profiles.laptop # desktop with a power-aware scheduler
+
+    feanor.features.disk # LUKS and btrfs, `/` wiped at every boot
+    # feanor.features.wipe-home # an empty /home at every boot, needs disk (docs/how-to/wipe-home.md)
+    # feanor.features.fido2 # a security key logs in and runs sudo
+    feanor.features.auto-upgrade # daily, the version CI validated
+
+    inputs.nixos-hardware.nixosModules.common-pc-ssd # weekly TRIM
+    feanor.hardware.nvidia # NVIDIA GPU with the open kernel module
+
+    # Shell tools usually go in the person's file (users/in).
+    feanor.apps.firefox # Firefox with telemetry off
+    # feanor.apps.zsh # zsh with suggestions
+
+    feanor.users."in"
+  ];
+
+  nixpkgs.hostPlatform = "x86_64-linux";
+  system.stateVersion = "26.05";
+
+  time.timeZone = "Europe/Paris"; # such as "UTC"
+  i18n.defaultLocale = "fr_FR.UTF-8"; # such as "en_US.UTF-8"
+  services.xserver.xkb.layout = "fr"; # such as "us"
+  console.keyMap = "fr"; # such as "us"
+
+  update.flake = "/home/in/nixos";
+  # update.mirrors = [ "https://codeberg.org/in/nixos.git" ]; # other copies of your fork
+  update.signers = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake deploy"
+  ]; # keys signing deploy/<host>; init writes yours
+
+  # users.users."in".extraGroups = [ "libvirtd" ]; # one more group
+}
+
+# One person, one file. A host gives them an account by importing `feanor.users."in"`.
+{ feanor, pkgs, ... }:
+
+{
+  imports = [ feanor.apps.zsh.system ];
+
+  users.users."in" = {
+    isNormalUser = true;
+    description = "Bob \"the\" Builder \${x}";
+    extraGroups = [ "wheel" ];
+    shell = pkgs.zsh;
+    openssh.authorizedKeys.keys = [ ]; # such as "ssh-ed25519 AAAA... in@laptop"
+  };
+
+  home-manager.users."in" = {
+    imports = [
+      feanor.apps.zsh.home # zsh with suggestions
+      feanor.apps.git.home # git
+    ];
+
+    programs.git.settings.user = {
+      name = "Bob \"the\" Builder \${x}";
+      email = "bob@example.net";
+    };
+  };
+}
+
+# A fork
+
+Your [`rec`](hosts/rec/default.nix) host has one line for every profile, feature, hardware module and app upstream shipped when you ran `nix run .#init`, commented out when the example does not use it. Read it top to bottom and keep what you like.
+
+1. Run `nix run .#init`, which:
+   - writes your host, [`hosts/rec/default.nix`](hosts/rec/default.nix), from the example host and your person, [`users/in/default.nix`](users/in/default.nix), from the example person;
+   - removes the examples.

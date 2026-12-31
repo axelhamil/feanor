@@ -1,16 +1,16 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs forge; }) appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; }) appCheck;
 in
 {
   perSystem = appCheck "delta" {
-    machine.home-manager.users.tester.imports = [ forge.apps.git.home ];
+    machine.home-manager.users.tester.imports = [ feanor.apps.git.home ];
     testScripts = [
       ../../../lib/testing/as-tester.py
       ./test.py

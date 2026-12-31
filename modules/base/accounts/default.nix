@@ -21,7 +21,7 @@ let
         type = types.listOf (types.strMatching ":?[^:\n]+");
         default = [ ];
         example = [ ":owBYz...,pSJ7...,es256,+presence" ];
-        description = "Security keys that log the user in and run `sudo` without a password on a host with the `fido2` feature, one line of `pamu2fcfg -n -o pam://nixos-forge -i pam://nixos-forge` each. Without a key plugged in, the password still works.";
+        description = "Security keys that log the user in and run `sudo` without a password on a host with the `fido2` feature, one line of `pamu2fcfg -n -o pam://feanor -i pam://feanor` each. Without a key plugged in, the password still works.";
       };
 
       config = lib.mkIf config.isNormalUser {

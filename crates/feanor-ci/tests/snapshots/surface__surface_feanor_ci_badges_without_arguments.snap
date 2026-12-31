@@ -1,0 +1,11 @@
+---
+source: feanor-ci/tests/surface.rs
+expression: "feanor_ci(&[\"badges\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+usage: ci-badges checks <out-dir>
+       ci-badges reproducibility <summary.md> <out-dir>
+       ci-badges publish <dir>
+       ci-badges read <file>

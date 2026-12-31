@@ -11,7 +11,7 @@ let
   espMount = config.boot.loader.efi.efiSysMountPoint;
   lanzaboote = options.boot ? lanzaboote;
 
-  syncWindows = "${config.forge.package}/bin/forge dual-boot sync";
+  syncWindows = "${config.feanor.package}/bin/feanor dual-boot sync";
 
   readOnlyDefaults = "uid=$UID,gid=$GID,ro";
 in
@@ -44,11 +44,11 @@ in
         "ntfs:ntfs_defaults" = "${readOnlyDefaults},windows_names";
       };
 
-      forge.runtimeInputs = [
+      feanor.runtimeInputs = [
         pkgs.efibootmgr
         pkgs.util-linux
       ];
-      forge.environment.FORGE_DUAL_BOOT_CONFIG = "${pkgs.writeText "dual-boot.json" (
+      feanor.environment.FEANOR_DUAL_BOOT_CONFIG = "${pkgs.writeText "dual-boot.json" (
         builtins.toJSON { inherit espMount; }
       )}";
 

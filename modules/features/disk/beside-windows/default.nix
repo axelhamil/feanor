@@ -8,7 +8,7 @@
 }:
 
 let
-  inherit (import ../../../../lib { inherit lib; }) wrapForge;
+  inherit (import ../../../../lib { inherit lib; }) wrapFeanor;
 
   partitions = config.disko.devices.disk.main.content.partitions;
 
@@ -27,10 +27,10 @@ let
     };
   } pkgs;
 
-  forge = self.packages.${pkgs.stdenv.hostPlatform.system}.forge;
+  feanor = self.packages.${pkgs.stdenv.hostPlatform.system}.feanor;
 in
 {
-  system.build.installBesideWindows = wrapForge pkgs forge {
+  system.build.installBesideWindows = wrapFeanor pkgs feanor {
     runtimeInputs = [
       pkgs.coreutils
       pkgs.gptfdisk
@@ -39,7 +39,7 @@ in
       config.systemd.package
       config.nix.package
     ];
-    environment.FORGE_BESIDE_WINDOWS_CONFIG = "${pkgs.writeText "beside-windows.json" (
+    environment.FEANOR_BESIDE_WINDOWS_CONFIG = "${pkgs.writeText "beside-windows.json" (
       builtins.toJSON {
         formatMount = lib.getExe formatMount;
         espDevice = partitions.ESP.content.device;

@@ -1,5 +1,5 @@
 encrypted = "/run/current-system/specialisation/encrypted"
-relying_party = "pam://nixos-forge"
+relying_party = "pam://feanor"
 
 machine.wait_for_unit("multi-user.target")
 machine.succeed("grep -qx 'alice:KeyHandle,UserKey,es256,+presence' /etc/u2f-mappings")
@@ -15,7 +15,7 @@ machine.succeed("echo -n secretsecret | cryptsetup luksFormat -q --iter-time=1 /
 machine.succeed("echo -n secretsecret | cryptsetup luksOpen -q /dev/vdb cryptroot")
 machine.succeed("mkfs.ext4 -q /dev/mapper/cryptroot")
 machine.succeed("cryptsetup close cryptroot")
-machine.succeed("PASSWORD=secretsecret forge enroll fido2 /dev/vdb")
+machine.succeed("PASSWORD=secretsecret feanor enroll fido2 /dev/vdb")
 machine.succeed(f"{encrypted}/bin/switch-to-configuration boot")
 machine.succeed("sync")
 machine.crash()

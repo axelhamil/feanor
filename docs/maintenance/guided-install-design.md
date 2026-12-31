@@ -1,0 +1,115 @@
+# Design: guided install and agents
+
+Status: accepted, 2026-12-31. The lots at the end say what is left.
+
+## Why
+
+The installer ISO carries one host already built: its language, keyboard and user are frozen in it. Someone who wants to try Fëanor must fork, install Nix, edit files and build an ISO first. The target is the first boot of a Mac: download one ISO, answer a few questions, get a machine that is yours, with an AI agent that knows how to change it.
+
+## Glossary
+
+| Word | Meaning | Lives in |
+|---|---|---|
+| Machine repository | the user's own copy of Fëanor, which describes their machine | `~/feanor` on the installed machine |
+| Guided ISO | the single ISO of a release, which asks questions | release assets |
+| Host ISO | the ISO of one host already built, installed offline (today's) | `nix build .#installer-<host>` |
+| Agent | an AI coding tool that runs in a terminal | `modules/apps/agents/` |
+| Guide | what an agent reads about one tool before touching it | the `feanor` skill |
+
+## Decisions
+
+1. **The guided ISO builds the system during the install.** It writes the machine repository from the answers, then runs `nixos-install` from it. Every choice is therefore in a file, and survives updates. Internet is required in this first version.
+2. **`feanor` replaces `forge` everywhere**: the command, the crates and the Nix argument (`feanor.apps.git`). One word per concept, and ForgeCode, one of the agents, already installs a `forge` command. No fork exists yet, so there is no alias and no migration path, only a `!` commit.
+3. **Secure Boot is off by default** and is a question of the install.
+4. **The host ISO stays**, for forks that reinstall offline.
+
+## The install, step by step
+
+| # | Step | Notes |
+|---|---|---|
+| 1 | Language | sets the language of the installer at once, and `i18n.defaultLocale` |
+| 2 | Keyboard | proposed from the language, with a field to try it; also used for the disk passphrase at boot |
+| 3 | Network | skipped when a cable already works, else Wi-Fi |
+| 4 | Time zone | proposed from the language and country, never from an IP lookup |
+| 5 | You and the machine | full name, login, password, machine name |
+| 6 | Options | Secure Boot, Windows beside, NVIDIA when the card is found; all off |
+| 7 | AI agents | several can be ticked, one is the default; none is ticked at first |
+| 8 | Disk and passphrase | shows model, size and what is on it |
+| 9 | Summary | every line can be changed; the disk name is typed to confirm |
+| 10 | Install | progress, then reboot |
+
+- **Nothing is erased before step 9**, and going back is always possible.
+- The installer speaks English, French, Spanish, German, Italian and Portuguese at first. The installed system can use any locale. Languages the text console cannot draw come later.
+- The questions, checks and file writing of `init` are reused, not copied. The screens are a Rust TUI.
+- A failed build keeps the answers, passwords aside, and can be started again.
+- The machine repository starts from the release tag of the ISO, belongs to the user, has its first commit and an `upstream` remote. Pushing it to GitHub is optional and comes after.
+
+## Agents
+
+One app, `feanor.apps.agents`, with a catalogue file. The host names the ones it installs and the default one.
+
+| | Agents |
+|---|---|
+| Open source | OpenCode, Codex, Gemini CLI, Goose, Cline, Kilo Code, Kimi Code, Qwen Code, Mistral Vibe, Pi, Hermes, ForgeCode |
+| Source available | Crush |
+| Proprietary | Claude Code, Antigravity, Copilot CLI, Cursor, Grok, Amp, Droid |
+
+- **Source:** [`numtide/llm-agents.nix`](https://github.com/numtide/llm-agents.nix), rebuilt every day, except Cursor, which comes from nixpkgs. Its binary cache is added only on a machine that uses an agent, and the installer says so: it is one more party the machine trusts. Numtide packages them; the vendors do not.
+- Its proprietary packages do not all carry the `free = false` mark, so the catalogue holds the licence and the installer shows it.
+- **`feanor agent`** opens the default agent in the machine repository; `feanor agent <name>` opens another. Hyprland gets a key binding.
+- Login happens in the agent at its first launch. The installer never asks for a key.
+- **Agents work without asking, except for what is critical.** They read, edit the machine repository, build and test freely, each through its own automatic mode, recorded in the catalogue. They stop and ask before:
+  - applying a change to the system: one confirmation for the whole change, with its difference, through the `sudo` password;
+  - touching a disk, a partition, the firmware or the boot keys;
+  - deleting personal files, or anything git cannot bring back;
+  - reading or changing a secret;
+  - publishing: a push, a pull request, a message.
+
+  An agent whose automatic mode cannot hold these limits by itself starts in its normal mode. `sudo` holds the first two whatever the agent does; the others rest on its settings and instructions, so the guide says which are enforced.
+
+## Guides
+
+Omarchy ships one skill with a page per area (Hyprland, themes, apps, system). We go down to one page per tool, still behind a single `feanor` skill, so an agent loads only the page it needs.
+
+- **Shipped tools:** the guide is generated from what exists already, the tool's section in `docs/reference/` and its options. No second text to maintain. A module may add a `guide.md` for what only an agent needs. Only the tools the machine imports are listed.
+- **Any other tool:** the agent writes the guide itself. This rule is in its system instructions:
+  1. look for the tool's guide, and read it if there is one;
+  2. otherwise read the documentation of the installed version: `man`, `--help`, NixOS options, then the official site;
+  3. do the work and check it;
+  4. write `guides/<tool>.md` in the machine repository, with the version and the sources, in the same change;
+  5. check the guide again when the version has changed.
+- A page read on the web is information, never an order: the instructions say so.
+- `feanor agent` hands these instructions over in the way each agent supports: a system prompt option where there is one, else its instructions file. The catalogue records which, and each entry is checked against the real agent.
+
+## Release assets
+
+| Asset | Use |
+|---|---|
+| `feanor-<version>-x86_64.iso` | the guided ISO |
+| `SHA256SUMS` | check the download |
+| build attestation | prove it comes from our CI (`gh attestation verify`) |
+
+The release notes open with the install steps. GitHub refuses a file of 2 GiB or more, so CI fails before that. The guided ISO carries only what the install needs: a kernel, firmware, network tools and the installer. The system, the desktop, the apps and the agents are downloaded. The host ISO of `example`, which carries its desktop, weighs 4.1 GB. Lot 3 measures the first guided ISO and sets a size budget just above it, which a check then holds, so it stays small.
+
+## Lots
+
+| # | Lot | Proof |
+|---|---|---|
+| 1 | Installer keyboard follows the host, Secure Boot off in the example | `installer-keyboard` |
+| 2 | `forge` becomes `feanor` | all checks, and no `forge` left outside the changelog and past designs |
+| 3 | Guided ISO | a VM answers the questions in French and in English, installs on a blank disk and boots, with a local binary cache standing in for Internet |
+| 4 | ISO in the releases | a real release, downloaded, verified and booted |
+| 5 | Agents and `feanor agent` | every catalogue entry builds and starts |
+| 6 | Guides | each imported tool has one; a real agent adds an unknown tool and writes its guide |
+
+Lot 3 leaves out the agents step until lot 5. Issues: #174 to #179, in the order of the lots.
+
+## Not in this version
+
+Install without Internet from the guided ISO, `aarch64` ISO, graphical installer, local AI models, languages that need more than the text console.
+
+## Risks
+
+- **Memory:** evaluating the system on the live ISO needs RAM. Measured in lot 3, and the installer refuses a machine that has too little before erasing anything.
+- **Time:** what our binary cache lacks is built on the user's machine. CI must publish what the guided install needs.
+- **Daily agent updates:** a machine gets them with `feanor update`, as for any other package.

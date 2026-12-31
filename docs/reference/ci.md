@@ -78,6 +78,7 @@ Every VM test has a time budget, its `globalTimeout`, about 3 times its longest 
 | `state-version` | always, on `x86_64-linux` | a host without `system.stateVersion` does not build, and the message names the option |
 | `base-accounts` | always, on `x86_64-linux` | in the VM of a host, `test` is the only password of every normal user, however the host sets theirs |
 | `installer-accounts` | always, on `x86_64-linux` | the installer asks the password of the users who log in with `/persist/passwords/<user>`, and of no other |
+| `installer-keyboard` | always, on `x86_64-linux` | the installer of each host with `disk` types with that host's `console.keyMap`, so the passphrase typed at the install opens the disk at boot |
 | `other-flake` | always, on `x86_64-linux` | a `nixosSystem` written as [Modules for other flakes](../explanation/architecture.md#modules-for-other-flakes) says evaluates `base` with the `stow` and `upgrade-notify` apps |
 | `fork-overrides` | always, on `x86_64-linux` | plain definitions in a host override the default policy values of the shipped modules without `mkForce`, `nvidia` with a nixos-hardware profile keeps that profile's NVIDIA choice, and a Raspberry Pi with `firmware` and `plymouth` evaluates |
 | `hyprland-alone` | always, on `x86_64-linux` | `hyprland` alone evaluates and binds no key to an app or to audio the host lacks; with `kitty`, `fuzzel`, `lock` and the `audio` hardware module it binds them all |

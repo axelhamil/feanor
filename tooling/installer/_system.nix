@@ -53,6 +53,8 @@ let
     {
       environment.systemPackages = [ forge ];
 
+      console.keyMap = target.config.console.keyMap;
+
       programs.bash.loginShellInit = ''
         if [ "$(tty)" = /dev/tty1 ] && [ "$(id -u)" -ne 0 ]; then
           forge install || echo "Run forge install to start again."

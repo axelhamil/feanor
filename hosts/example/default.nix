@@ -14,7 +14,7 @@
 
     # What the machine does.
     forge.features.disk # LUKS and btrfs, `/` wiped at every boot, hourly snapshots; the disk is picked at install (docs/tutorials/install.md)
-    forge.features.secure-boot # lanzaboote with its own keys enrolled at first boot, then the TPM2 unlocks the disk (docs/tutorials/install.md)
+    # forge.features.secure-boot # lanzaboote with its own keys enrolled at first boot, then the TPM2 unlocks the disk (docs/tutorials/install.md)
     # forge.features.fido2 # a security key logs in and runs sudo without a password and, once enrolled, unlocks the disk (docs/how-to/fido2.md)
     forge.features.wipe-home # an empty /home at every boot, needs disk (docs/how-to/wipe-home.md)
     # forge.features.hibernate # hibernation to an encrypted swap file, suspend-then-hibernate on lid close; needs disk (docs/how-to/hibernate.md)

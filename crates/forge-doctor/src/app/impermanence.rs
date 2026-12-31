@@ -130,8 +130,7 @@ fn activation_owned(context: &Context) -> HashSet<PathBuf> {
         .system
         .files
         .read(Path::new("/etc/.clean"))
-        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        .unwrap_or_default();
+        .map_or_default(|bytes| String::from_utf8_lossy(&bytes).into_owned());
 
     clean
         .lines()

@@ -250,8 +250,7 @@ impl Forge {
     fn parents(&self, commit: &str) -> String {
         let line = self.git(&["rev-list", "--parents", "-n", "1", commit]);
         line.split_once(' ')
-            .map(|(_, parents)| parents.to_owned())
-            .unwrap_or_default()
+            .map_or_default(|(_, parents)| parents.to_owned())
     }
 
     fn subject(&self, commit: &str) -> String {

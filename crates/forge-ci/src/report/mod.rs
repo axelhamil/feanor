@@ -107,15 +107,12 @@ impl Inputs {
         let base_boot = results::text(&dir.join("base/boot-time.json"));
         Self {
             planned: json_or_none::<Vec<Value>>(environment.planned.as_deref()).map(readable),
-            skipped: json_or_none(environment.skipped.as_deref())
-                .map(readable)
-                .unwrap_or_default(),
+            skipped: json_or_none(environment.skipped.as_deref()).map_or_default(readable),
             hosts: json_or_none(environment.host_checks.as_deref()).unwrap_or_default(),
             descriptions: json_or_none(environment.descriptions.as_deref()).unwrap_or_default(),
             base_boot: json_or_none(base_boot.as_deref())
                 .as_ref()
-                .map(boots_of)
-                .unwrap_or_default(),
+                .map_or_default(boots_of),
             results: results::load(dir).values,
             perf: results::perf(dir),
             cache_unreachable: environment.cache_outcome == "failure",

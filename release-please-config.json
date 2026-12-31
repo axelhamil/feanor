@@ -4,10 +4,9 @@
   "include-component-in-tag": false,
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": true,
-  "prerelease": true,
   "initial-version": "0.1.0",
   "pull-request-title-pattern": "chore: release ${version}",
-  "pull-request-header": "Merging this PR publishes the release below as a GitHub pre-release.",
+  "pull-request-header": "Merging this PR publishes the release below on GitHub.",
   "pull-request-footer": "Forks: `nix run .#upstream` opens the PR that merges this release, and the `sync-upstream` workflow runs it every Monday ([docs/explanation/updates.md](https://github.com/axelhamil/feanor/blob/main/docs/explanation/updates.md#your-fork-follows-upstream)). Read the breaking changes first: each one says how to migrate.",
   "changelog-sections": [
     { "type": "feat", "section": "Features" },

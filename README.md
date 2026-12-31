@@ -10,7 +10,7 @@
 <p align="center">Build your own NixOS distro. Fork it, customize everything, and CI tests every machine before it reaches you: build, VM boot, install on a blank disk.</p>
 
 > [!WARNING]
-> **Work in progress.** Fëanor is in `0.x`. Every release is a pre-release, and options, names and commands may still change. Read the [CHANGELOG](CHANGELOG.md) before you merge upstream into your fork.
+> **Work in progress.** Fëanor is in `0.x`: options, names and commands may still change. Read the [CHANGELOG](CHANGELOG.md) before you merge upstream into your fork.
 
 <div align="center">
 
@@ -46,7 +46,7 @@
   <tr>
     <td>Project</td>
     <td>
-      <a href="https://github.com/axelhamil/feanor/releases"><img alt="latest release" src="https://img.shields.io/github/v/release/axelhamil/feanor?include_prereleases&sort=semver&style=flat-square&color=6B7A90&label=release"></a>
+      <a href="https://github.com/axelhamil/feanor/releases"><img alt="latest release" src="https://img.shields.io/github/v/release/axelhamil/feanor?sort=semver&style=flat-square&color=6B7A90&label=release"></a>
       <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/axelhamil/feanor?style=flat-square&color=6B7A90"></a>
       <a href="https://www.conventionalcommits.org"><img alt="Conventional Commits" src="https://img.shields.io/badge/Conventional%20Commits-1.0.0-6B7A90?style=flat-square&logo=conventionalcommits&logoColor=white"></a>
       <a href="https://github.com/googleapis/release-please"><img alt="release-please" src="https://img.shields.io/badge/release--please-6B7A90?style=flat-square"></a>
@@ -328,7 +328,7 @@ crates/        the forge command and the CI programs, in Rust
 
 ## Releases
 
-Versions come from Conventional Commits through [release-please](https://github.com/googleapis/release-please). Fëanor is in alpha. It stays in `0.x`, every release is a pre-release, and your fork takes each one when you run `nix run .#upstream` ([docs/explanation/updates.md](docs/explanation/updates.md#your-fork-follows-upstream)). Shipped lots and their CI guardrails are in [ROADMAP.md](ROADMAP.md).
+Versions come from Conventional Commits through [release-please](https://github.com/googleapis/release-please). Fëanor is in alpha. It stays in `0.x`, and your fork takes each one when you run `nix run .#upstream` ([docs/explanation/updates.md](docs/explanation/updates.md#your-fork-follows-upstream)). Shipped lots and their CI guardrails are in [ROADMAP.md](ROADMAP.md).
 
 ## License
 

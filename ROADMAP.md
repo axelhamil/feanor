@@ -88,6 +88,7 @@ One line per lot; [CHANGELOG.md](CHANGELOG.md) has the details of each release.
 | **77. Layout and boundaries**: five roots with one role each, `hosts/`, `users/`, `modules/`, `lib/` and `tooling/`, whose imports go one way; one `AGENTS.md` per root; `docs/explanation/architecture.md` follows a machine from `flake.nix` to its checks. Rows above name the paths of their time | `boundaries` (names each import that breaks a rule), `imports`, `vm-launchers`, `docs`; `drv-unchanged` (Nix part alone) |
 | **78. The keyboard of the installer**: the installer types with the layout of the host it installs, so the disk passphrase opens the disk at boot; Secure Boot is a choice, off in the example | `installer-keyboard` |
 | **79. One name, `feanor`**: the command, the crates and the Nix argument take the name of the project, in place of `forge` | `rust-tests`, `docs` |
+| **80. Terminal session and desktops**: a machine opens kitty and tmux full screen when nothing is chosen; Plasma, GNOME and COSMIC are apps beside Hyprland | `app-terminal-session`, `app-plasma`, `app-gnome`, `app-cosmic` |
 
 ## Planned
 
@@ -95,7 +96,6 @@ The guided install, in order ([design](docs/maintenance/guided-install-design.md
 
 | Lot | Guardrail |
 |---|---|
-| **Terminal session and desktops** (#181): kitty and tmux full screen when nothing is chosen; Plasma, GNOME and COSMIC beside Hyprland | a session test each |
 | **Guided installer** (#176): one ISO that asks its questions, writes the machine repository and builds the system | an install from the answers, in a VM |
 | **Published ISO** (#177): with each release, and on each push of a fork | the size budget, and an install from a published ISO |
 | **AI agents** (#178): a catalogue of 20, opened by `feanor agent` | each entry builds and starts |

@@ -1,17 +1,21 @@
 {
   imports = [
+    ./apps/cosmic/check.nix
     ./apps/delta/check.nix
     ./apps/eza/check.nix
     ./apps/firefox/check.nix
     ./apps/fzf/check.nix
     ./apps/gh/check.nix
     ./apps/git/check.nix
+    ./apps/gnome/check.nix
     ./apps/hyprland/alone-check.nix
     ./apps/hyprland/check.nix
     ./apps/neovim/check.nix
     ./apps/nix-index/check.nix
+    ./apps/plasma/check.nix
     ./apps/starship/check.nix
     ./apps/stow/check.nix
+    ./apps/terminal-session/check.nix
     ./apps/upgrade-notify/check.nix
     ./apps/zsh/check.nix
     ./base/accounts/check.nix

@@ -1,12 +1,40 @@
 # Desktop
 
-Two features and a handful of apps turn a host into a graphical machine: a text login screen, a boot splash, and Hyprland with a bar, a launcher, a terminal, notifications and a lock screen.
+Without a desktop, a machine opens one full screen terminal after the login. A desktop is an import: Hyprland, Plasma, GNOME or COSMIC, none of them a default.
 
 This page shows how to import them, what each one brings, the keybinds and how to make it look like yours.
 
-Each piece is its own module with its tool's own look, and you import every one you want: Hyprland without kitty is the kitty line left out. Another desktop plugs in as a sibling of `hyprland`.
+Each piece is its own module with its tool's own look, and you import every one you want: Hyprland without kitty is the kitty line left out.
 
-## Use it
+## The terminal session
+
+What a machine starts when nothing else is chosen: after the login, [cage](https://github.com/cage-kiosk/cage), a compositor that shows a single app, runs the terminal full screen with tmux in it.
+
+```nix
+imports = [
+  feanor.features.greetd
+  feanor.apps.terminal-session
+  feanor.apps.kitty
+  feanor.apps.tmux
+];
+```
+
+- The terminal is the default of `xdg-terminal-exec`, kitty here. Without `tmux`, it runs your shell.
+- A machine without a graphics device opens tmux on the text console.
+- Leaving the shell, or detaching from tmux, goes back to the login screen; tmux keeps running after a detach.
+- It shows one app at a time. To use a browser beside the terminal, import a desktop: it takes over at the login.
+
+## Other desktops
+
+| App | Login screen | Good to know |
+|---|---|---|
+| `plasma` | `greetd` when imported, else Plasma's | its settings are many files of `~/.config`: leave `wipe-home` off, or persist the ones you want |
+| `gnome` | its own, GDM, which also locks the screen; the build refuses `greetd` | settings and keyrings are kept with `wipe-home` |
+| `cosmic` | `greetd` when imported, else COSMIC's | settings are kept with `wipe-home` |
+
+Each one is nixpkgs' own module with nothing removed or themed.
+
+## Hyprland
 
 A host turns it on with the `desktop` profile and these imports:
 

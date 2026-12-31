@@ -97,7 +97,7 @@ The release notes open with the install steps. GitHub refuses a file of 2 GiB or
 
 ### The ISO of a fork
 
-- Each push on `main` of a fork rebuilds its guided ISO, once the checks are green, and replaces the assets of one rolling pre-release named `installer`. A newer push cancels the build in progress. Upstream publishes with its releases only.
+- Each push on `main` of a fork rebuilds its guided ISO, once the checks are green, and replaces the assets of one rolling release named `installer`, never marked as the latest. A newer push cancels the build in progress. Upstream publishes with its releases only.
 - It works with no setting to make. A fork turns it off with a repository variable.
 - It stays small whatever the fork adds, since it carries sources and not built systems. What the fork builds itself comes from its own binary cache when it has one, else it is built during the install.
 - It holds what is in git, so encrypted secrets stay encrypted. The ISO of a public fork is public, like its code.

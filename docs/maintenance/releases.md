@@ -18,7 +18,7 @@ The `release` workflow runs on every push to `develop`, only when `github.reposi
 
 A hotfix gets its own patch release from `main`, through a second release PR that `sync-develop` keeps there ([how-to/ci.md](../how-to/ci.md#ship-a-hotfix)). When one branch publishes, the open release PR of the other is closed, since both carry the same version.
 
-Never set a version, edit `.release-please-manifest.json`, `version.txt` or `CHANGELOG.md`, or create a tag by hand. The project stays in `0.x`, every release marked as a pre-release, until the maintainer decides on `1.0.0`.
+Never set a version, edit `.release-please-manifest.json`, `version.txt` or `CHANGELOG.md`, or create a tag by hand. The project stays in `0.x`, every release a normal GitHub release, until the maintainer decides on `1.0.0`.
 
 ## What each commit releases
 

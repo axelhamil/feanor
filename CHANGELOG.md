@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.4.0](https://github.com/axelhamil/feanor/compare/v0.3.2...v0.4.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **apps:** open a terminal by default and offer plasma, gnome and cosmic ([#187](https://github.com/axelhamil/feanor/issues/187))
+* name the command feanor instead of forge ([#185](https://github.com/axelhamil/feanor/issues/185))
+
+### Features
+
+* **agents:** open an ai agent in the machine repository ([#189](https://github.com/axelhamil/feanor/issues/189)) ([eac60e9](https://github.com/axelhamil/feanor/commit/eac60e9b40bb13f74728684589995994849e4cac))
+* **apps:** open a terminal by default and offer plasma, gnome and cosmic ([#187](https://github.com/axelhamil/feanor/issues/187)) ([a32f222](https://github.com/axelhamil/feanor/commit/a32f2221f5310ad0fffeb6461698e2347c983a99))
+
+
+### Bug fixes
+
+* **installer:** type with the keyboard of the installed host ([#180](https://github.com/axelhamil/feanor/issues/180)) ([06da6d7](https://github.com/axelhamil/feanor/commit/06da6d7a00c74d8258ad97330eadeca933cc3418))
+
+
+### Refactoring
+
+* name the command feanor instead of forge ([#185](https://github.com/axelhamil/feanor/issues/185)) ([c959e7c](https://github.com/axelhamil/feanor/commit/c959e7c2538febc6ed83430010f8256b7050814e))
+
 ## [0.3.2](https://github.com/axelhamil/feanor/compare/v0.3.1...v0.3.2) (2026-12-31)
 
 

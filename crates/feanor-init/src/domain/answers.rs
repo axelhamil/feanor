@@ -77,6 +77,7 @@ pub(crate) struct Answers {
     pub email: String,
     pub time_zone: String,
     pub keyboard: String,
+    pub keymap: String,
     pub locale: String,
     pub keep_server: bool,
     pub keep_pi: bool,

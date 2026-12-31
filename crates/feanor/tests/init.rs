@@ -621,6 +621,28 @@ fn kept_flake(origin: &str) -> Fork {
 const SERVER: &str = "hosts/example-server/default.nix";
 
 #[test]
+fn the_guided_installer_of_a_fork_points_its_machines_at_the_fork() {
+    let upstream = "https://github.com/axelhamil/feanor.git";
+    for (origin, expected) in [
+        (
+            "git@github.com:bob/my-nixos.git",
+            "https://github.com/bob/my-nixos.git",
+        ),
+        (
+            "https://git.example.org/bob/nixos.git",
+            "https://git.example.org/bob/nixos.git",
+        ),
+        (upstream, upstream),
+    ] {
+        let fork = kept_flake(origin);
+
+        let url = fs::read_to_string(fork.root.join("tooling/installer/_repository.nix")).unwrap();
+
+        assert_eq!(url, format!("\"{expected}\"\n"), "{origin}");
+    }
+}
+
+#[test]
 fn a_github_fork_becomes_the_flake_of_the_kept_examples() {
     let fork = kept_flake("git@github.com:bob/my-nixos.git");
 

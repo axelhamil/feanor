@@ -24,6 +24,8 @@ in
   imports = [
     ./accounts-check.nix
     ./check.nix
+    ./guided-check.nix
+    ./guided.nix
     ./keyboard-check.nix
     ./try-install.nix
   ];

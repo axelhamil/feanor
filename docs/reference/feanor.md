@@ -15,6 +15,7 @@
 | `feanor enroll fido2 [DEVICE]` | enrolls a FIDO2 security key on the LUKS volume `DEVICE`, the disk of the host's `disk` feature by default, with `systemd-cryptenroll --fido2-device=auto`; the passphrase stays as a fallback ([fido2](../how-to/fido2.md#unlock-the-disk-with-the-key)). It reads the disk from `FEANOR_ENROLL_CONFIG` |
 | `feanor enroll tpm2` | what the `tpm2-enroll` service runs at boot on a host with `disk` and `secure-boot`: once Secure Boot is enforced, it enrolls a TPM2 token bound to it with the volume key the initrd left in the keyring, then drops that key ([install](../tutorials/install.md#step-6-check-the-tpm2-unlocks-the-disk)). It refuses to run outside the service |
 | `feanor install` | the installer ISO's assistant, started on its first console: picks the disk, asks the passphrase and the passwords, partitions with the host's disko layout and installs the prebuilt system; `--disk`, `--passphrase-file`, `--password-file USER=FILE`, `--beside-windows`, `--yes` and `--no-reboot` script it ([install](../tutorials/install.md#step-4-run-the-installer)) |
+| `feanor setup` | the guided ISO's assistant: asks the language, keyboard, network, time zone, account, desktop, options, disk and passphrase on a full screen, writes the machine repository, evaluates the system from it, and only then erases the disk and installs. It takes no argument and reads `FEANOR_SETUP_CONFIG` ([below](#the-settings-of-the-guided-iso)) |
 | `feanor update [ARGS...]` | pulls the checkout in the host's `update.flake` with `git pull --ff-only`, or refetches its flake reference, then runs `nh os switch ARGS...`; every argument, `--help` included, goes to nh ([updates](../explanation/updates.md)). It reads the flake from `FEANOR_UPDATE_FLAKE`, set on a host with `update.flake` |
 | `feanor init` | what `nix run .#init` runs: makes a fresh fork yours, writing its host and person from the examples, a deploy signing key, and removing the examples; `--yes` and the options of `--help` script it ([README](../../README.md#quick-start)) |
 | `feanor upstream [--yes] [SOURCE]` | what `nix run .#upstream` runs: shows what upstream changed since your last merge, then merges its latest release into a branch of `origin` and opens its PR ([updates](../explanation/updates.md#your-fork-follows-upstream)) |
@@ -22,7 +23,25 @@
 
 In `check-docs`, a root-relative link (`/README.md`) resolves from the repository root, and a fragment on a folder link (`../reference/#x`) must be an anchor of that folder's `README.md`.
 
-A built-in command always wins: a `feanor-agent`, `feanor-check-docs`, `feanor-doctor`, `feanor-dual-boot`, `feanor-enroll`, `feanor-init`, `feanor-install`, `feanor-update`, `feanor-upstream` or `feanor-auto-upgrade` program is never run.
+A built-in command always wins: a `feanor-agent`, `feanor-check-docs`, `feanor-doctor`, `feanor-dual-boot`, `feanor-enroll`, `feanor-init`, `feanor-install`, `feanor-setup`, `feanor-update`, `feanor-upstream` or `feanor-auto-upgrade` program is never run.
+
+## The settings of the guided ISO
+
+`feanor setup` reads one JSON file, named by `FEANOR_SETUP_CONFIG`, and refuses to start without it. A key it does not know is an error.
+
+| Key | Value |
+|---|---|
+| `source` | the sources the ISO carries, without `.git`; the machine repository is a copy of them |
+| `upstream` | the git URL of the `upstream` remote of the machine repository |
+| `version` | the version shown at the top of each screen |
+| `onlineCheck` | the URL that must answer a `HEAD` request for the machine to count as online, such as the `nix-cache-info` of a binary cache |
+| `minimumMemory` | MiB of memory under which it refuses to start |
+| `minimumMemoryBesideWindows` | MiB of memory an install beside Windows needs: the system is built in the live system before the disk changes, since its size decides the partition |
+| `hosts` | the hosts of `source` it can install, each `{ "name", "users", "locale", "keymap", "dualBoot" }`: `users` are the accounts whose password is asked, `dualBoot` says whether it imports `dual-boot`. The shipped examples are left out; when nothing else is listed, the step that lists the hosts is skipped |
+
+It runs as root, through `sudo` when needed, and works in `/run/feanor-setup`: `repository/`, and `install.log`, the whole output of the last install. On the installed system the repository is where `update.flake` of the host points, `~/feanor` of its first user when that is not a path. No password is ever in it, in the log, in the arguments of a command or in the Nix store.
+
+An install that stops keeps the answers and asks the passwords again. When the disk is already formatted, it starts again without erasing it and without asking anything.
 
 ## Commands a fork adds
 

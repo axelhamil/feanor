@@ -3,7 +3,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use feanor_kit::git::remote::{fork_flake, github_repository, is_upstream};
+use feanor_kit::git::remote::{fork_flake, fork_remote, github_repository, is_upstream};
 use feanor_kit::interrupt::Interrupted;
 use feanor_kit::{Answer, Coded, Exit, Git, Invocation, ProviderFailure};
 
@@ -15,13 +15,14 @@ use crate::domain::answers::{
 };
 use crate::domain::options::Flags;
 use crate::domain::render::{
-    point_readme, render_host, render_index, render_person, update_example,
+    nix_string, point_readme, render_host, render_index, render_person, update_example,
 };
 use crate::error::Error;
 
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(600);
 const KEPT_EXAMPLES: [Example; 2] = [Example::Server, Example::Pi];
 const CHECKOUT: &str = ".";
+const REPOSITORY_URL: &str = "tooling/installer/_repository.nix";
 
 pub fn init(flags: &Flags, env: &Environment, ports: &mut Ports) -> Result<Exit, Error> {
     match steps(flags, env, ports) {
@@ -217,6 +218,9 @@ impl Fork<'_> {
         self.remove_examples(ports, &removed)?;
         self.update_kept_examples(ports, &removed, &flake)?;
         self.point_readme(ports)?;
+        if let Some(remote) = fork_remote(origin.as_deref(), &self.env.upstream)? {
+            self.point_installer(ports, &remote)?;
+        }
 
         let repository = origin
             .as_deref()
@@ -315,6 +319,15 @@ impl Fork<'_> {
         let pointed = point_readme(&text, &self.answers.host, &self.answers.login);
         self.rewrite(ports, "README.md", &pointed)?;
         git(ports, &["add", "--", "README.md"])
+    }
+
+    fn point_installer(&self, ports: &Ports, remote: &str) -> Result<(), Error> {
+        if self.read(ports, REPOSITORY_URL).is_none() {
+            return Ok(());
+        }
+        let url = format!("\"{}\"\n", nix_string(remote));
+        self.rewrite(ports, REPOSITORY_URL, &url)?;
+        git(ports, &["add", "--", REPOSITORY_URL])
     }
 
     fn next_steps(&self, repository: Option<&str>) -> String {

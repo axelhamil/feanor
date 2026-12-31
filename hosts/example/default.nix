@@ -30,10 +30,11 @@
     feanor.features.auto-upgrade # daily, the version CI validated: applied at next boot, rolled back if it does not start (docs/explanation/updates.md)
 
     # Hardware: a module of this repository, or any profile of nixos-hardware
-    # (https://github.com/NixOS/nixos-hardware), such as `framework-13-7040-amd`. Here a desktop PC
-    # with an Intel CPU, an NVIDIA GPU and SSDs.
+    # (https://github.com/NixOS/nixos-hardware), such as `framework-13-7040-amd`. Keep the
+    # lines of the parts this machine has.
     inputs.nixos-hardware.nixosModules.common-pc-ssd # weekly TRIM
-    inputs.nixos-hardware.nixosModules.common-cpu-intel-cpu-only # Intel microcode, the screens are on the NVIDIA card
+    inputs.nixos-hardware.nixosModules.common-cpu-intel-cpu-only # microcode of an Intel CPU
+    # inputs.nixos-hardware.nixosModules.common-cpu-amd # microcode of an AMD CPU
     feanor.hardware.firmware # redistributable firmware, CPU microcode and fwupd
     feanor.hardware.audio # PipeWire with ALSA and PulseAudio support, and realtime scheduling
     feanor.hardware.bluetooth # Bluetooth, powered on at boot, paired devices kept

@@ -1,0 +1,8 @@
+---
+source: feanor/tests/surface.rs
+expression: "feanor(&[\"setup\"], &[])"
+---
+exit: 1
+--- stdout
+--- stderr
+feanor setup: FEANOR_SETUP_CONFIG is not set: feanor setup runs from the guided ISO; on an installer of one host, run feanor install, and in a checkout, nix run .#init

@@ -20,6 +20,7 @@ use commands::enroll::enroll_command;
 use commands::init::init_command;
 use commands::install::install_command;
 use commands::plugins::external_command;
+use commands::setup::setup_command;
 use commands::update::update_command;
 use commands::upstream::upstream_command;
 
@@ -90,6 +91,14 @@ enum Command {
             allow_hyphen_values = true,
             help = "--disk DEVICE, --beside-windows, --passphrase-file FILE, --password-file USER=FILE, --yes, --no-reboot"
         )]
+        args: Vec<OsString>,
+    },
+    #[command(
+        about = "Ask the questions of the guided ISO, write the machine repository and install the system from it",
+        disable_help_flag = true
+    )]
+    Setup {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, hide = true)]
         args: Vec<OsString>,
     },
     #[command(
@@ -182,6 +191,7 @@ fn main() -> ExitCode {
         Command::Update { .. } => update_command(&update::arguments(env::args_os())),
         Command::Enroll { method } => enroll_command(&method),
         Command::Install { .. } => install_command(&raw_arguments()),
+        Command::Setup { .. } => setup_command(&raw_arguments()),
         Command::DualBoot { .. } => dual_boot_command(&raw_arguments()),
         Command::Upstream { .. } => upstream_command(&raw_arguments()),
         Command::Init { .. } => init_command(&raw_arguments()),

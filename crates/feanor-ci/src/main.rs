@@ -16,10 +16,11 @@ use feanor_ci::{
 use feanor_kit::interrupt::Flag;
 use feanor_kit::{Coded, Exit, Machine, Revision};
 
-const TRY_INSTALL: &str = "Installs <HOST> from its installer ISO in a local QEMU window, as on a new machine: UEFI firmware
-with Secure Boot in setup mode, a software TPM2 and a blank disk image. Run it from your fork:
-it builds .#installer-<HOST> first. The disk image, the firmware variables and the TPM state
-live in $XDG_STATE_HOME/try-install/<HOST>/, so running it again boots the installed system.
+const TRY_INSTALL: &str = "Boots the guided ISO in a local QEMU window, or with <HOST> the installer ISO of that host, as on a
+new machine: UEFI firmware with Secure Boot in setup mode, a software TPM2 and a blank disk image.
+Run it from your fork: it builds .#installer or .#installer-<HOST> first. The disk image, the
+firmware variables and the TPM state live in $XDG_STATE_HOME/try-install/<HOST>/, or guided-installer/
+without a host, so running it again boots the installed system.
 
 It never touches a real disk: to install on a machine, boot the ISO on it (docs/tutorials/install.md).";
 
@@ -189,11 +190,11 @@ enum Command {
     #[command(
         about = "Install a host from its installer ISO in a local QEMU window",
         long_about = TRY_INSTALL,
-        override_usage = "nix run .#try-install -- <HOST> [--disk-size SIZE] [--reset]"
+        override_usage = "nix run .#try-install -- [HOST] [--disk-size SIZE] [--reset]"
     )]
     TryInstall {
-        #[arg(help = "A host that lists \"disk\" in features")]
-        host: String,
+        #[arg(help = "A host with the disk feature; without one, the guided ISO asks everything")]
+        host: Option<String>,
         #[arg(
             long,
             value_name = "SIZE",

@@ -6,6 +6,8 @@ const KEYWORDS: [&str; 10] = [
     "assert", "else", "if", "in", "inherit", "let", "or", "rec", "then", "with",
 ];
 
+const IMPORT_INDENT: &str = "    ";
+
 const OFF_IN_A_COPY: [&str; 1] = ["feanor.features.wipe-home"];
 
 pub(crate) static BARE_ATTRIBUTE: Pattern = Pattern::new(r"^[A-Za-z_][A-Za-z0-9_-]*$");
@@ -68,6 +70,9 @@ fn group<'t>(groups: &[&'t str], index: usize) -> &'t str {
 }
 
 fn trust_signer(lines: Vec<String>, signer: &str) -> Result<Vec<String>, PatternInvalid> {
+    if signer.is_empty() {
+        return Ok(lines);
+    }
     let mut trusted = Vec::with_capacity(lines.len() + 2);
     for line in lines {
         let Some(groups) = captures(&SIGNERS, &line)? else {
@@ -94,6 +99,60 @@ fn commented(line: &str) -> String {
     let indent = " ".repeat(line.len() - code.len());
     let code = code.strip_prefix("# ").unwrap_or(code);
     format!("{indent}# {code}")
+}
+
+fn uncommented(line: &str) -> String {
+    let code = line.trim_start_matches(' ');
+    let indent = " ".repeat(line.len() - code.len());
+    format!("{indent}{}", code.strip_prefix("# ").unwrap_or(code))
+}
+
+fn import_of(line: &str) -> Option<&str> {
+    let code = line.strip_prefix(IMPORT_INDENT)?;
+    let code = code.strip_prefix("# ").unwrap_or(code);
+    let import = code.split_whitespace().next()?;
+    ["feanor.", "inputs."]
+        .iter()
+        .any(|root| import.starts_with(root))
+        .then_some(import)
+}
+
+pub(crate) fn switch_imports(text: &str, on: &[String], off: &[String]) -> String {
+    let named = |imports: &[String], line: &str| {
+        import_of(line).is_some_and(|import| imports.iter().any(|name| name == import))
+    };
+    let mut switched: Vec<String> = lines(text)
+        .map(|line| {
+            if named(off, line) {
+                return commented(line);
+            }
+            if named(on, line) {
+                return uncommented(line);
+            }
+            line.to_owned()
+        })
+        .collect();
+
+    let missing: Vec<String> = on
+        .iter()
+        .filter(|name| !switched.iter().any(|line| import_of(line) == Some(name)))
+        .map(|name| format!("{IMPORT_INDENT}{name}"))
+        .collect();
+    let end = switched
+        .iter()
+        .position(|line| line == "  ];")
+        .unwrap_or(switched.len());
+    switched.splice(end..end, missing);
+    joined(switched)
+}
+
+pub(crate) fn update_from(text: &str, checkout: &str) -> String {
+    joined(lines(text).map(|line| {
+        if line.starts_with("  update.flake = \"") {
+            return set_string(line, checkout);
+        }
+        line.to_owned()
+    }))
 }
 
 fn is_off_in_a_copy(line: &str) -> bool {
@@ -148,7 +207,7 @@ pub(crate) fn render_host(
         ("  time.timeZone = \"", &answers.time_zone),
         ("  i18n.defaultLocale = \"", &answers.locale),
         ("  services.xserver.xkb.layout = \"", &answers.keyboard),
-        ("  console.keyMap = \"", &answers.keyboard),
+        ("  console.keyMap = \"", &answers.keymap),
     ];
     let own = update_example(template, &answers.login, fork_flake, signer)?;
     Ok(joined(lines(&own).map(|line| {
@@ -259,6 +318,7 @@ mod tests {
             email: "bob@example.net".to_owned(),
             time_zone: "Europe/Paris".to_owned(),
             keyboard: "fr".to_owned(),
+            keymap: "fr".to_owned(),
             locale: "fr_FR.UTF-8".to_owned(),
             keep_server: false,
             keep_pi: true,

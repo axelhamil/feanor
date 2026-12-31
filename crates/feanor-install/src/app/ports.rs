@@ -11,6 +11,24 @@ pub struct Ports<'a> {
     pub terminal: &'a mut dyn Interactive,
 }
 
+impl Ports<'_> {
+    pub(crate) fn checkpoint(&self) -> Result<(), Interrupted> {
+        self.terminal.checkpoint()
+    }
+
+    pub(crate) fn run(&self, invocation: &Invocation) -> Result<Answer, Interrupted> {
+        let answer = self.commands.run(invocation);
+        self.checkpoint()?;
+        Ok(answer.unwrap_or_default())
+    }
+
+    pub(crate) fn start(&self, invocation: &Invocation) -> Result<Answer, Error> {
+        let ran = self.commands.run(invocation);
+        self.checkpoint()?;
+        ran.map_err(Error::StepNotRun)
+    }
+}
+
 pub(crate) struct Session<'p, 'a> {
     pub config: &'p Config,
     pub ports: &'p mut Ports<'a>,
@@ -26,23 +44,11 @@ impl Session<'_, '_> {
     }
 
     pub(crate) fn checkpoint(&self) -> Result<(), Interrupted> {
-        self.ports.terminal.checkpoint()
-    }
-
-    pub(crate) fn run(&self, invocation: &Invocation) -> Result<Answer, Interrupted> {
-        let answer = self.ports.commands.run(invocation);
-        self.checkpoint()?;
-        Ok(answer.unwrap_or_default())
-    }
-
-    pub(crate) fn start(&self, invocation: &Invocation) -> Result<Answer, Error> {
-        let ran = self.ports.commands.run(invocation);
-        self.checkpoint()?;
-        ran.map_err(Error::StepNotRun)
+        self.ports.checkpoint()
     }
 
     pub(crate) fn succeed(&self, invocation: &Invocation) -> Result<(), Error> {
-        let answer = self.start(invocation)?;
+        let answer = self.ports.start(invocation)?;
         if answer.succeeded() {
             return Ok(());
         }

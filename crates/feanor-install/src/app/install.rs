@@ -79,7 +79,7 @@ fn prepare(session: &mut Session, options: &Options) -> Result<Plan, Error> {
         None if options.yes => return Err(Error::UnansweredByYes("--disk".to_owned())),
         None => choose_disk(session)?,
     };
-    let target = check_disk(session, &disk)?;
+    let target = check_disk(session.ports, &disk)?;
 
     let passphrase = match &options.passphrase_file {
         Some(file) => secrets::read_file(session, file, "the disk passphrase")?,
@@ -100,7 +100,7 @@ fn prepare(session: &mut Session, options: &Options) -> Result<Plan, Error> {
             }
             None => secrets::ask_twice(session, &format!("Login password of {user}"))?,
         };
-        hashes.push((user.clone(), secrets::hash(session, &password)?));
+        hashes.push((user.clone(), secrets::hash(session.ports, &password)?));
     }
 
     if !options.yes {
@@ -122,9 +122,14 @@ fn apply(session: &mut Session, options: &Options, plan: &Plan) -> Result<bool, 
     };
     release.target();
     session.checkpoint()?;
-    hand_over(session, plan)?;
+    hand_over(
+        session.config,
+        session.ports,
+        &plan.target,
+        &plan.passphrase,
+    )?;
     create_layout(session, options.beside_windows, plan)?;
-    secrets::write(session, &plan.hashes)?;
+    secrets::write(session.ports, &plan.hashes)?;
     let report_saved = record_hardware(session)?;
     install_system(session)?;
     release.target();
@@ -132,18 +137,22 @@ fn apply(session: &mut Session, options: &Options, plan: &Plan) -> Result<bool, 
     Ok(report_saved)
 }
 
-fn hand_over(session: &Session, plan: &Plan) -> Result<(), ProviderFailure> {
-    let config = session.config;
-    let storage = session.ports.storage;
+pub(crate) fn hand_over(
+    config: &Config,
+    ports: &Ports,
+    target: &str,
+    passphrase: &[u8],
+) -> Result<(), ProviderFailure> {
+    let storage = ports.storage;
     storage
-        .link(plan.target.as_ref(), &config.target_link)
+        .link(target.as_ref(), &config.target_link)
         .map_err(|source| ProviderFailure {
             action: "link",
             path: config.target_link.clone(),
             source,
         })?;
     storage
-        .install_file(&config.passphrase_file, &plan.passphrase, 0o600)
+        .install_file(&config.passphrase_file, passphrase, 0o600)
         .map_err(|source| ProviderFailure {
             action: "write",
             path: config.passphrase_file.clone(),
@@ -152,31 +161,45 @@ fn hand_over(session: &Session, plan: &Plan) -> Result<(), ProviderFailure> {
 }
 
 fn create_layout(session: &mut Session, beside_windows: bool, plan: &Plan) -> Result<(), Error> {
-    let config = session.config;
     let Plan { disk, target, .. } = plan;
-    let layout = if beside_windows {
-        session.title(&format!(
-            "Creating the encrypted layout beside Windows on {disk}"
-        ));
-        Invocation::new(
-            &config.beside_windows,
-            &[
-                "dual-boot",
-                "install-beside-windows",
-                target,
-                &config.system,
-            ],
-        )
+    session.title(&if beside_windows {
+        format!("Creating the encrypted layout beside Windows on {disk}")
     } else {
-        session.title(&format!("Erasing {disk} and creating the encrypted layout"));
-        Invocation::new(&config.disko, &["--yes-wipe-all-disks"])
-    };
+        format!("Erasing {disk} and creating the encrypted layout")
+    });
+    let layout = layout(session.config, target, beside_windows);
     session.succeed(&layout.attached())
+}
+
+pub(crate) fn layout(config: &Config, target: &str, beside_windows: bool) -> Invocation {
+    if !beside_windows {
+        return Invocation::new(&config.disko, &["--yes-wipe-all-disks"]);
+    }
+    Invocation::new(
+        &config.beside_windows,
+        &[
+            "dual-boot",
+            "install-beside-windows",
+            target,
+            &config.system,
+        ],
+    )
+}
+
+pub(crate) fn hardware_report() -> Invocation {
+    Invocation::new("nixos-facter", &["-o", "/mnt/persist/facter.json"])
+}
+
+pub(crate) fn nixos_install(system: &str) -> Invocation {
+    Invocation::new(
+        "nixos-install",
+        &["--system", system, "--no-root-passwd", "--no-channel-copy"],
+    )
 }
 
 fn record_hardware(session: &mut Session) -> Result<bool, Interrupted> {
     session.title("Recording the hardware report in /persist/facter.json");
-    let facter = Invocation::new("nixos-facter", &["-o", "/mnt/persist/facter.json"]).attached();
+    let facter = hardware_report().attached();
     let ran = session.ports.commands.run(&facter);
     session.checkpoint()?;
     let failure = match ran {
@@ -193,16 +216,7 @@ fn record_hardware(session: &mut Session) -> Result<bool, Interrupted> {
 fn install_system(session: &mut Session) -> Result<(), Error> {
     let config = session.config;
     session.title(&format!("Installing {}", config.host_name));
-    let nixos_install = Invocation::new(
-        "nixos-install",
-        &[
-            "--system",
-            &config.system,
-            "--no-root-passwd",
-            "--no-channel-copy",
-        ],
-    );
-    session.succeed(&nixos_install.attached())
+    session.succeed(&nixos_install(&config.system).attached())
 }
 
 fn finish(
@@ -234,14 +248,14 @@ fn finish(
 }
 
 fn choose_disk(session: &mut Session) -> Result<String, Error> {
-    let disks = disks::list(session)?;
+    let disks = disks::list(session.ports)?;
     if disks.is_empty() {
         return Err(Error::NoDisk);
     }
 
     session.title("Disks:");
     for (index, disk) in disks.iter().enumerate() {
-        let description = disks::describe(session, disk)?;
+        let description = disks::describe(session.ports, disk)?;
         session.print(&format!("  {}) {disk}  ({description})\n", index + 1));
     }
     session.print("\n");
@@ -261,21 +275,20 @@ fn choose_disk(session: &mut Session) -> Result<String, Error> {
     }
 }
 
-fn check_disk(session: &Session, disk: &str) -> Result<String, Error> {
-    if !session.ports.storage.is_block_device(disk.as_ref()) {
+pub(crate) fn check_disk(ports: &Ports, disk: &str) -> Result<String, Error> {
+    if !ports.storage.is_block_device(disk.as_ref()) {
         return Err(Error::NotABlockDevice(disk.to_owned()));
     }
-    let target = session
-        .ports
+    let target = ports
         .files
         .canonicalize(disk.as_ref())
         .display()
         .to_string();
-    if !disks::list(session)?.contains(&target) {
+    if !disks::list(ports)?.contains(&target) {
         return Err(Error::NotACandidate(disk.to_owned()));
     }
 
-    let holders = disks::others_with_layout(session, &target)?;
+    let holders = disks::others_with_layout(ports, &target)?;
     if !holders.is_empty() {
         return Err(Error::LayoutElsewhere {
             holders,
@@ -291,7 +304,7 @@ fn confirm(session: &mut Session, disk: &str, beside_windows: bool) -> Result<()
     } else {
         "erased entirely"
     };
-    let description = disks::describe(session, disk)?;
+    let description = disks::describe(session.ports, disk)?;
     let config = session.config;
     session.title("Ready to install");
     session.print(&format!(
@@ -309,10 +322,10 @@ fn confirm(session: &mut Session, disk: &str, beside_windows: bool) -> Result<()
     Ok(())
 }
 
-struct Release<'a> {
-    commands: &'a dyn Commands,
-    storage: &'a dyn Storage,
-    config: &'a Config,
+pub(crate) struct Release<'a> {
+    pub commands: &'a dyn Commands,
+    pub storage: &'a dyn Storage,
+    pub config: &'a Config,
 }
 
 impl Release<'_> {

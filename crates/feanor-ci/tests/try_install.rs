@@ -205,7 +205,6 @@ fn every_refusal_creates_nothing_and_builds_nothing() {
             2,
             "--disk-size takes a size, such as 32G",
         ),
-        (&["--disk-size", "8G"], 2, "<HOST>"),
     ] {
         let sandbox = Sandbox::new();
 
@@ -263,6 +262,19 @@ fn an_install_runs_these_commands_and_leaves_only_its_private_state() {
         assert_eq!(mode(&state.join(private)), 0o600, "{private}");
     }
     sandbox.assert_cleaned();
+}
+
+#[test]
+fn without_a_host_the_guided_iso_starts_with_its_own_state() {
+    let sandbox = Sandbox::new();
+
+    let output = sandbox.run(&[], &[]);
+
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let build = "nix build --no-link --print-out-paths .#installer";
+    assert_eq!(sandbox.calls().lines().next(), Some(build));
+    let state = sandbox.path("state/try-install/guided-installer");
+    assert!(state.join("disk.qcow2").exists());
 }
 
 #[test]

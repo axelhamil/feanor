@@ -213,6 +213,7 @@ impl Asker<'_, '_, '_> {
             "us",
             Check::Word,
         )?;
+        answers.keymap.clone_from(&answers.keyboard);
         let language = detected_locale(&self.env.language)?;
         answers.locale =
             self.required("locale", &flags.locale, "Locale", &language, Check::Word)?;

@@ -1,0 +1,24 @@
+[package]
+name = "feanor-setup"
+description = "feanor setup: ask the questions of the guided ISO, write the machine repository and install the system from it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+feanor-contracts = { path = "../feanor-contracts" }
+feanor-kit = { path = "../feanor-kit" }
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+rustix = { version = "1", features = ["event"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+zeroize = "1"
+
+[dev-dependencies]
+feanor-testkit = { path = "../feanor-testkit" }
+tempfile = "3"
+
+[lints]
+workspace = true

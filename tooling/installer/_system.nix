@@ -6,7 +6,7 @@
 }:
 
 let
-  inherit (import ../../lib { inherit lib; }) wrapFeanor;
+  assistant = import ./_assistant.nix { inherit lib self; };
 
   targetLink = "/run/install-host/disk";
 
@@ -15,7 +15,6 @@ let
     {
       lib,
       pkgs,
-      config,
       ...
     }:
     let
@@ -35,31 +34,16 @@ let
           luksName = target.config.disko.devices.disk.main.content.partitions.luks.content.name;
         }
       );
-
-      unwrapped = self.packages.${pkgs.stdenv.hostPlatform.system}.feanor;
-
-      feanor = wrapFeanor pkgs unwrapped {
-        runtimeInputs = [
-          pkgs.coreutils
-          pkgs.util-linux
-          pkgs.cryptsetup
-          pkgs.mkpasswd
-          pkgs.nixos-facter
-          config.system.build.nixos-install
-        ];
-        environment.FEANOR_INSTALL_CONFIG = "${installConfig}";
-      };
     in
     {
-      environment.systemPackages = [ feanor ];
+      imports = [
+        (assistant {
+          command = "install";
+          environment.FEANOR_INSTALL_CONFIG = "${installConfig}";
+        })
+      ];
 
       console.keyMap = target.config.console.keyMap;
-
-      programs.bash.loginShellInit = ''
-        if [ "$(tty)" = /dev/tty1 ] && [ "$(id -u)" -ne 0 ]; then
-          feanor install || echo "Run feanor install to start again."
-        fi
-      '';
 
       image.baseName = lib.mkForce "${name}-installer";
     };

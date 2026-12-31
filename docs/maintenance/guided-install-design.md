@@ -22,6 +22,8 @@ The installer ISO carries one host already built: its language, keyboard and use
 2. **`feanor` replaces `forge` everywhere**: the command, the crates and the Nix argument (`feanor.apps.git`). One word per concept, and ForgeCode, one of the agents, already installs a `forge` command. No fork exists yet, so there is no alias and no migration path, only a `!` commit.
 3. **Secure Boot is off by default** and is a question of the install.
 4. **The host ISO stays**, for forks that reinstall offline.
+5. **No desktop is a default.** Fëanor gives the bricks: Hyprland, Plasma, GNOME and COSMIC are modules of equal rank, and the install asks. Nothing else may depend on Hyprland.
+6. **A fork gets its own guided ISO.** The ISO carries the repository it was built from. Upstream's holds the bricks only; a fork's holds its hosts, its modules and its choices, so it installs the fork's distro.
 
 ## The install, step by step
 
@@ -32,15 +34,17 @@ The installer ISO carries one host already built: its language, keyboard and use
 | 3 | Network | skipped when a cable already works, else Wi-Fi |
 | 4 | Time zone | proposed from the language and country, never from an IP lookup |
 | 5 | You and the machine | full name, login, password, machine name |
-| 6 | Options | Secure Boot, Windows beside, NVIDIA when the card is found; all off |
-| 7 | AI agents | several can be ticked, one is the default; none is ticked at first |
-| 8 | Disk and passphrase | shows model, size and what is on it |
-| 9 | Summary | every line can be changed; the disk name is typed to confirm |
-| 10 | Install | progress, then reboot |
+| 6 | Desktop | Hyprland, Plasma, GNOME, COSMIC or none; none is ticked at first |
+| 7 | Options | Secure Boot, Windows beside, NVIDIA when the card is found; all off |
+| 8 | AI agents | several can be ticked, one is the default; none is ticked at first |
+| 9 | Disk and passphrase | shows model, size and what is on it |
+| 10 | Summary | every line can be changed; the disk name is typed to confirm |
+| 11 | Install | progress, then reboot |
 
-- **Nothing is erased before step 9**, and going back is always possible.
+- **Nothing is erased before the summary is confirmed**, and going back is always possible.
 - The installer speaks English, French, Spanish, German, Italian and Portuguese at first. The installed system can use any locale. Languages the text console cannot draw come later.
 - The questions, checks and file writing of `init` are reused, not copied. The screens are a Rust TUI.
+- On a fork's ISO, a first step lists the fork's hosts: pick one, and only the network, the disk and the passwords are asked; or create a new machine from the fork's modules, with all the steps.
 - A failed build keeps the answers, passwords aside, and can be started again.
 - The machine repository starts from the release tag of the ISO, belongs to the user, has its first commit and an `upstream` remote. Pushing it to GitHub is optional and comes after.
 
@@ -56,7 +60,7 @@ One app, `feanor.apps.agents`, with a catalogue file. The host names the ones it
 
 - **Source:** [`numtide/llm-agents.nix`](https://github.com/numtide/llm-agents.nix), rebuilt every day, except Cursor, which comes from nixpkgs. Its binary cache is added only on a machine that uses an agent, and the installer says so: it is one more party the machine trusts. Numtide packages them; the vendors do not.
 - Its proprietary packages do not all carry the `free = false` mark, so the catalogue holds the licence and the installer shows it.
-- **`feanor agent`** opens the default agent in the machine repository; `feanor agent <name>` opens another. Hyprland gets a key binding.
+- **`feanor agent`** opens the default agent in the machine repository; `feanor agent <name>` opens another. It is an entry of the application menu on every desktop, and a key binding on Hyprland.
 - Login happens in the agent at its first launch. The installer never asks for a key.
 - **Agents work without asking, except for what is critical.** They read, edit the machine repository, build and test freely, each through its own automatic mode, recorded in the catalogue. They stop and ask before:
   - applying a change to the system: one confirmation for the whole change, with its difference, through the `sudo` password;
@@ -89,7 +93,14 @@ Omarchy ships one skill with a page per area (Hyprland, themes, apps, system). W
 | `SHA256SUMS` | check the download |
 | build attestation | prove it comes from our CI (`gh attestation verify`) |
 
-The release notes open with the install steps. GitHub refuses a file of 2 GiB or more, so CI fails before that. The guided ISO carries only what the install needs: a kernel, firmware, network tools and the installer. The system, the desktop, the apps and the agents are downloaded. The host ISO of `example`, which carries its desktop, weighs 4.1 GB. Lot 3 measures the first guided ISO and sets a size budget just above it, which a check then holds, so it stays small.
+The release notes open with the install steps. GitHub refuses a file of 2 GiB or more, so CI fails before that. The guided ISO carries only what the install needs: a kernel, firmware, network tools and the installer. The system, the desktop, the apps and the agents are downloaded. The host ISO of `example`, which carries its desktop, weighs 4.1 GB. Lot 4 measures the first guided ISO and sets a size budget just above it, which a check then holds, so it stays small.
+
+### The ISO of a fork
+
+- Each push on `main` of a fork rebuilds its guided ISO, once the checks are green, and replaces the assets of one rolling pre-release named `installer`. A newer push cancels the build in progress. Upstream publishes with its releases only.
+- It works with no setting to make. A fork turns it off with a repository variable.
+- It stays small whatever the fork adds, since it carries sources and not built systems. What the fork builds itself comes from its own binary cache when it has one, else it is built during the install.
+- It holds what is in git, so encrypted secrets stay encrypted. The ISO of a public fork is public, like its code.
 
 ## Lots
 
@@ -97,12 +108,13 @@ The release notes open with the install steps. GitHub refuses a file of 2 GiB or
 |---|---|---|
 | 1 | Installer keyboard follows the host, Secure Boot off in the example | `installer-keyboard` |
 | 2 | `forge` becomes `feanor` | all checks, and no `forge` left outside the changelog and past designs |
-| 3 | Guided ISO | a VM answers the questions in French and in English, installs on a blank disk and boots, with a local binary cache standing in for Internet |
-| 4 | ISO in the releases | a real release, downloaded, verified and booted |
-| 5 | Agents and `feanor agent` | every catalogue entry builds and starts |
-| 6 | Guides | each imported tool has one; a real agent adds an unknown tool and writes its guide |
+| 3 | Desktops: Plasma, GNOME and COSMIC beside Hyprland | each one starts a session in a VM |
+| 4 | Guided ISO | a VM answers the questions in French and in English, installs on a blank disk and boots, with a local binary cache standing in for Internet |
+| 5 | ISO in the releases, and on each push of a fork | a real release, downloaded, verified and booted; a throwaway fork with its own host installs from its own ISO |
+| 6 | Agents and `feanor agent` | every catalogue entry builds and starts |
+| 7 | Guides | each imported tool has one; a real agent adds an unknown tool and writes its guide |
 
-Lot 3 leaves out the agents step until lot 5. Issues: #174 to #179, in the order of the lots.
+Lot 4 leaves out the agents step until lot 6. Issues, in the order of the lots: #174, #175, #181, #176, #177, #178, #179.
 
 ## Not in this version
 
@@ -110,6 +122,6 @@ Install without Internet from the guided ISO, `aarch64` ISO, graphical installer
 
 ## Risks
 
-- **Memory:** evaluating the system on the live ISO needs RAM. Measured in lot 3, and the installer refuses a machine that has too little before erasing anything.
+- **Memory:** evaluating the system on the live ISO needs RAM. Measured in lot 4, and the installer refuses a machine that has too little before erasing anything.
 - **Time:** what our binary cache lacks is built on the user's machine. CI must publish what the guided install needs.
 - **Daily agent updates:** a machine gets them with `feanor update`, as for any other package.

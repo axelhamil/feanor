@@ -1,6 +1,7 @@
 import re
 
 home_state = f"/home/{user}/.ssh/migration-state"
+keep_shared_store_owner = "NIX_CONFIG='build-users-group ='"
 
 
 def system_state():
@@ -30,7 +31,7 @@ with subtest("the next version is installed for the next boot"):
     machine.succeed(
         f"ln -sfn {next_system} /nix/var/nix/profiles/system-{generation}-link",
         f"ln -sfn system-{generation}-link /nix/var/nix/profiles/system",
-        f"{next_system}/bin/switch-to-configuration boot",
+        f"{keep_shared_store_owner} {next_system}/bin/switch-to-configuration boot",
     )
 
 with subtest("the next version starts and keeps the state"):

@@ -1,5 +1,7 @@
 {
   imports = [
+    ./apps/agents/catalogue-check.nix
+    ./apps/agents/rules-check.nix
     ./apps/cosmic/check.nix
     ./apps/delta/check.nix
     ./apps/eza/check.nix

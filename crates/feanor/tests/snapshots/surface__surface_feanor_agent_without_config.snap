@@ -1,0 +1,8 @@
+---
+source: feanor/tests/surface.rs
+expression: "feanor(&[\"agent\"], &[])"
+---
+exit: 1
+--- stdout
+--- stderr
+feanor agent: FEANOR_AGENT_CONFIG is not set: this machine has no agent; add feanor.apps.agents to the apps of its host file, name one in agents.installed, then run feanor update

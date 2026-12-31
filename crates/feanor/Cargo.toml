@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+feanor-agent = { path = "../feanor-agent" }
 feanor-auto-upgrade = { path = "../feanor-auto-upgrade" }
 feanor-check-docs = { path = "../feanor-check-docs" }
 feanor-doctor = { path = "../feanor-doctor" }

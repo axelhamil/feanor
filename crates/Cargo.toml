@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["feanor", "feanor-apps", "feanor-auto-upgrade", "feanor-check-docs", "feanor-ci", "feanor-contracts", "feanor-doctor", "feanor-dual-boot", "feanor-enroll", "feanor-init", "feanor-install", "feanor-kit", "feanor-plugins", "feanor-testkit", "feanor-update", "feanor-upstream"]
+members = ["feanor", "feanor-agent", "feanor-apps", "feanor-auto-upgrade", "feanor-check-docs", "feanor-ci", "feanor-contracts", "feanor-doctor", "feanor-dual-boot", "feanor-enroll", "feanor-init", "feanor-install", "feanor-kit", "feanor-plugins", "feanor-testkit", "feanor-update", "feanor-upstream"]
 
 [workspace.package]
 version = "0.0.0"

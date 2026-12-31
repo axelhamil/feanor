@@ -6,6 +6,8 @@
 
 Fëanor is not a distro: it is the forge where you build your own NixOS distro. Forks rename the example user and host, then grow their own system; CI, its headline strength, tests every machine (build, VM boot, install on a blank disk). The original repository, seen from a fork, is upstream. Desktops and Raspberry Pi hosts are both in scope. User-facing behavior is in `README.md` and `docs/`; this file holds the rules an agent needs to change the code safely.
 
+**On a machine of your user**, when `/etc/feanor/agents/instructions.md` exists and is not already in your system prompt, read it first: it says how to change that machine and when to stop and ask.
+
 ## The forge rule
 
 **Fëanor ships mechanisms, forks choose policy.** Before adding or changing any setting, ask whether two forks could choose differently without either being wrong. If not, it is a mechanism and belongs to the feanor (the checks of every host, impermanence, `feanor doctor`, `feanor update`). If so, it is policy: a named profile, app or feature a host imports, or at most a `mkDefault` a fork overrides without `mkForce`. `base` is imposed on every fork, so it holds mechanisms only. A fork that ran `nix run .#init` is a distro and sets whatever policy it wants.

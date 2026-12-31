@@ -62,6 +62,11 @@
       inputs.home-manager.follows = "home-manager";
     };
 
+    llm-agents = {
+      url = "github:numtide/llm-agents.nix";
+      inputs.flake-parts.follows = "flake-parts";
+    };
+
     migration-base = {
       url = "github:axelhamil/feanor/main";
       flake = false;

@@ -95,6 +95,7 @@ The boot splash, with the `bgrt` theme (the firmware logo, a `mkDefault`), a qui
 |---|---|
 | `Super + Return` | terminal, the default of `xdg-terminal-exec` (kitty when it is there) |
 | `Super + D` | launcher, with `fuzzel` |
+| `Super + A` | the default AI agent, with `agents` |
 | `Super + Q` | close the window |
 | `Super + F` | fullscreen |
 | `Super + V` | toggle floating |

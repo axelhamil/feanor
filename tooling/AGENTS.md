@@ -14,3 +14,4 @@ flake-parts modules that build and check the flake. Each `default.nix` imports w
 - `ci-ok` is the single required status check of the build on `main`; upstream also requires `linked-issue` ([work tracking](../AGENTS.md#work-tracking)). `release`, `PR policy` and `triage` run upstream only, `sync-upstream` in forks only, all keyed on `github.repository`.
 - Every text the CI writes for people is static, in the program that writes it (`crates/feanor-ci/src/report/sections/`, `crates/feanor-upstream/src/domain/notes.rs`); release-please writes the release notes alone.
 - Details: `docs/reference/ci.md` (workflows, checks, test machines, scripts) and `docs/how-to/ci.md` (fork settings, report).
+- **A binary cache added to one job goes in `NIX_CONFIG` of the step**, never in `extra_nix_config`: `cachix-action` writes `substituters =` in the user's `nix.conf`, which drops it, and the job then compiles everything without a word.

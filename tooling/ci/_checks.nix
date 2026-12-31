@@ -54,6 +54,8 @@ let
     other-flake = "another flake imports the modules of this one with the arguments the docs give";
     state-version = "a host without `system.stateVersion` does not build";
     fork-overrides = "a fork overrides the shipped policy values with plain definitions, a nixos-hardware profile keeps its NVIDIA choice, and firmware and plymouth evaluate on a Raspberry Pi";
+    agents-rules = "a machine installs only the agents it names, trusts their cache and allows an unfree one only then, and refuses an unknown agent or a default it does not install";
+    agents-catalogue = "every agent of the catalogue builds, starts offline with the arguments `feanor agent` gives it, and reads its limits";
     hyprland-alone = "hyprland alone evaluates, warns that no terminal is registered, and binds no key to an app or to audio the host lacks";
     feature-dual-boot = "Windows on its own disk starts from the systemd-boot menu under Secure Boot, with or without BitLocker or its firmware entry, its disk unchanged and readable from NixOS read-only";
     feature-dual-boot-same-disk = "NixOS installs beside Windows on one disk over an old LUKS header, refuses an ESP too small, keeps the Windows boot manager when another Windows disk comes and goes, and starts Windows from its menu under Secure Boot with the Windows partitions unchanged";

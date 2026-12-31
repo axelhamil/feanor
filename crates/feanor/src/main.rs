@@ -11,6 +11,7 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use feanor_plugins as plugins;
 use feanor_update as update;
 
+use commands::agent::agent_command;
 use commands::auto_upgrade::auto_upgrade_command;
 use commands::check_docs::check_docs_command;
 use commands::doctor::doctor_command;
@@ -128,6 +129,19 @@ enum Command {
         )]
         args: Vec<OsString>,
     },
+    #[command(
+        about = "Open an AI coding agent in this machine's repository, the default one unless named"
+    )]
+    Agent {
+        #[arg(help = "Agent to open, one of --list")]
+        name: Option<String>,
+        #[arg(
+            long,
+            conflicts_with = "name",
+            help = "List the installed agents and the default one"
+        )]
+        list: bool,
+    },
     #[command(external_subcommand)]
     External(Vec<OsString>),
 }
@@ -171,6 +185,7 @@ fn main() -> ExitCode {
         Command::DualBoot { .. } => dual_boot_command(&raw_arguments()),
         Command::Upstream { .. } => upstream_command(&raw_arguments()),
         Command::Init { .. } => init_command(&raw_arguments()),
+        Command::Agent { name, list } => agent_command(name.as_deref(), list),
         Command::External(args) => external_command(&dirs, &args),
     }
 }

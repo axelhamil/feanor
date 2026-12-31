@@ -29,6 +29,7 @@ New here? Read [the README](../README.md) first, then [Install on a machine](tut
 - [Features](reference/features.md): the disk layout, Secure Boot and unattended upgrades.
 - [Hardware](reference/hardware.md): what each hardware module turns on.
 - [Apps](reference/apps.md): everything a user runs, with its config in Nix.
+- [AI agents](reference/agents.md): the catalogue behind `feanor agent`, and what an agent may do.
 - [Desktop](reference/desktop.md): a login screen, a boot splash and Hyprland.
 - [Dev base](reference/dev.md): Nix housekeeping, containers, VMs and per-project shells.
 - [Services](reference/services.md): DNS, SSH, secrets, printing and snapshots.

@@ -9,12 +9,12 @@
 let
   inherit (import ../../../lib { inherit lib; }) relativeToHome;
 
-  forge-apps = self.packages.${pkgs.stdenv.hostPlatform.system}.forge-apps;
+  feanor-apps = self.packages.${pkgs.stdenv.hostPlatform.system}.feanor-apps;
 
   upgrade-notify = pkgs.writeShellApplication {
     name = "upgrade-notify";
     runtimeInputs = [ pkgs.libnotify ];
-    text = ''exec ${lib.getExe' forge-apps "upgrade-notify"} "$@"'';
+    text = ''exec ${lib.getExe' feanor-apps "upgrade-notify"} "$@"'';
   };
 in
 {

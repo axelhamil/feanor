@@ -2,20 +2,20 @@ let
   inherit (import ./module-args.nix) moduleArgs;
 in
 rec {
-  hostArgs = inputs: forge: moduleArgs inputs // { inherit forge; };
+  hostArgs = inputs: feanor: moduleArgs inputs // { inherit feanor; };
 
-  hostModule = forge: name: host: {
+  hostModule = feanor: name: host: {
     imports = [
-      forge.base
+      feanor.base
       host
     ];
     networking.hostName = name;
   };
 
   mkHost =
-    inputs: forge: name: host:
+    inputs: feanor: name: host:
     inputs.nixpkgs.lib.nixosSystem {
-      specialArgs = hostArgs inputs forge;
-      modules = [ (hostModule forge name host) ];
+      specialArgs = hostArgs inputs feanor;
+      modules = [ (hostModule feanor name host) ];
     };
 }

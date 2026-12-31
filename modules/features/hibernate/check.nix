@@ -1,18 +1,18 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs forge; })
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; })
     testRevision
     storeOnDiskTest
     diskTest
     layerMachine
     ;
-  inherit (forge) features;
+  inherit (feanor) features;
 
   testSwap.hibernate.swapSize = lib.mkForce "1G";
 

@@ -43,7 +43,7 @@ fork_fails() {
 
 docs_pass() {
   local output
-  output=$(forge check-docs "$PWD" 2>&1) || fail "the docs of the fork in $PWD fail: $output"
+  output=$(feanor check-docs "$PWD" 2>&1) || fail "the docs of the fork in $PWD fail: $output"
 }
 
 export NIX_STATE_DIR=$TMPDIR/nix-state
@@ -64,7 +64,7 @@ key_command=$(grep -E '^  gh secret set DEPLOY_SIGNING_KEY --env deploy < [^ ]+ 
 key_file=${key_command##* }
 public_key=$(ssh-keygen -y -f "$key_file" | cut -d' ' -f1,2) || fail "init printed no readable key file: $key_file"
 grep -qxF "    \"$public_key deploy\"" hosts/my-box/default.nix || fail "the signers of my-box do not hold the public key of $key_file"
-grep -q "^    # forge\.features\.wipe-home " hosts/my-box/default.nix || fail "my-box does not leave wipe-home commented out"
+grep -q "^    # feanor\.features\.wipe-home " hosts/my-box/default.nix || fail "my-box does not leave wipe-home commented out"
 fork_evaluates '["example-pi","my-box"]'
 
 fresh_fork "$TMPDIR/second"
@@ -111,10 +111,10 @@ breaks() {
   git checkout -q -- "$file"
 }
 
-breaks "$host_file" 's/^    forge\.features\.disk .*/    forge.features.no-such-feature/' "attribute 'no-such-feature' missing"
-breaks "$host_file" 's/^    forge\.users\.dan$/    forge.users.nobody/' "attribute 'nobody' missing"
+breaks "$host_file" 's/^    feanor\.features\.disk .*/    feanor.features.no-such-feature/' "attribute 'no-such-feature' missing"
+breaks "$host_file" 's/^    feanor\.users\.dan$/    feanor.users.nobody/' "attribute 'nobody' missing"
 breaks "$person_file" 's/^    description = .*/    description = 3;/' "is not of type"
-breaks "$person_file" 's/^      forge\.apps\.bat\.home .*/      forge.apps.no-such-app.home/' "attribute 'no-such-app' missing"
+breaks "$person_file" 's/^      feanor\.apps\.bat\.home .*/      feanor.apps.no-such-app.home/' "attribute 'no-such-app' missing"
 breaks "$person_file" 's/^    home\.packages = .*/    programs.no-such-program.enable = true;\n&/' "no-such-program' does not exist"
 fork_evaluates '["typo"]'
 

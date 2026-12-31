@@ -74,7 +74,7 @@ A comment over 64 KiB is cut and points to the run summary, which holds up to 1 
 - **Performance against the base**, on a PR ([below](#performance-against-the-base)).
 - **Screenshots**: every check whose VM test took a screenshot (`machine.screenshot`) lists its images and the artifact that holds them, `screenshot-<system>-<check>`, kept 7 days. They are evidence to look at, never compared.
 - **What went wrong**, for each failed check:
-  - the likely cause and what to do, read from `crates/forge-ci/src/report/causes.tsv` (the first row whose pattern matches a line of the excerpt wins). A substitute Nix could not download from the binary cache is reported as `the binary cache could not be reached`, to rerun with nothing to fix; CI never retries it by itself, and a failing test or builder in the same excerpt keeps its own cause;
+  - the likely cause and what to do, read from `crates/feanor-ci/src/report/causes.tsv` (the first row whose pattern matches a line of the excerpt wins). A substitute Nix could not download from the binary cache is reported as `the binary cache could not be reached`, to rerun with nothing to fix; CI never retries it by itself, and a failing test or builder in the same excerpt keeps its own cause;
   - the excerpt of the log: the last 20 distinct lines that name an error, each with the two lines before it;
   - a link to the full log.
 - **Derivations**, on a PR: one line per host of each system, `unchanged`, `changed`, `new host` or `evaluation failed`, from the `drv` job ([below](#declare-a-derivation-change)).
@@ -107,7 +107,7 @@ On a PR, the `perf` job boots the base revision's generation and this one in tur
 - The benchmarks run after the idle RAM and services are read, about 30 s per boot. `sysbench` and `fio` come from this version's `pkgs` on both sides, through the store the VM shares with the runner, so only the system under test differs.
 - The job runs whenever an `x86_64-linux` host boots in a VM here, so a fork whose hosts upstream lacks gets it too. Every such host that also boots in a VM on the base is measured, each boot a fresh VM of 2 GiB and 2 cores.
 - A host absent from the base, or that does not boot in a VM there, is listed under the section as not measured, with the reason; when no host is left, the check writes that list without booting anything.
-- A line under the heading names each metric past both its thresholds: boot, RAM, closure and services when they grow, benchmarks (`better: "higher"`) when they drop. The source of these values is `METRICS` in `crates/forge-ci/src/report/metrics.rs`; the benchmark thresholds are twice the worst spread measured between two identical sides on a local machine, and a shared CI runner is noisier, so read their trend over several runs:
+- A line under the heading names each metric past both its thresholds: boot, RAM, closure and services when they grow, benchmarks (`better: "higher"`) when they drop. The source of these values is `METRICS` in `crates/feanor-ci/src/report/metrics.rs`; the benchmark thresholds are twice the worst spread measured between two identical sides on a local machine, and a shared CI runner is noisier, so read their trend over several runs:
 
   | Metric | Flagged when it moves the wrong way by more than | and by at least |
   |---|---|---|
@@ -212,7 +212,7 @@ How the key is kept:
 
 - It is written to a file only the job's user can read, in a temporary folder removed when `ci-promote` ends, and is never printed.
 - It lives in the `deploy` environment, limited to `main` ([setup](#turn-ci-on-in-your-fork)), apart from the App token. A leaked token can push a deploy branch but not sign it, and a leaked key can sign but not push. Anyone who can run a workflow on `main` of the fork can use both: that is the accepted limit.
-- Signing happens once, in `promote`, before any push. The `mirror` workflow copies the signed commits as they are and never creates or rewrites a commit, so a mirror's forge can withhold a version but not forge one.
+- Signing happens once, in `promote`, before any push. The `mirror` workflow copies the signed commits as they are and never creates or rewrites a commit, so a mirror's feanor can withhold a version but not feanor one.
 
 ## Mirror to a second forge
 
@@ -223,7 +223,7 @@ The mirror holds the fork's commits, not its inputs. While GitHub is down, a `de
 To set it up:
 
 1. Set the repository variable `MIRROR_URL` to the https URL of the mirror repository.
-2. Set the secret `MIRROR_TOKEN` to an access token of the mirror's forge that can push to it.
+2. Set the secret `MIRROR_TOKEN` to an access token of the mirror's feanor that can push to it.
 
 `ci-mirror` sends the token with HTTP Basic auth, as the password of the user `x-access-token`; GitHub, GitLab, Gitea, Forgejo and Codeberg accept it. The header is read from the environment, never on the command line or in the log, and sent to the mirror URL only.
 

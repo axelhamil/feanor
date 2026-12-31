@@ -1,7 +1,7 @@
 { lib, config, ... }:
 
 let
-  inherit (import ../../lib { inherit lib; }) forgeCommand;
+  inherit (import ../../lib { inherit lib; }) feanorCommand;
   inherit (import ../host-checks/_queries.nix { inherit lib config; }) installerHostsOn;
 in
 {
@@ -14,7 +14,7 @@ in
     }:
     {
       packages = lib.optionalAttrs (system == "x86_64-linux") {
-        try-install = forgeCommand pkgs self'.packages.forge-ci "try-install" {
+        try-install = feanorCommand pkgs self'.packages.feanor-ci "try-install" {
           command = "try-install";
           runtimeInputs = [
             pkgs.nix

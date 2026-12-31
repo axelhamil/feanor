@@ -2,12 +2,12 @@
   lib,
   inputs,
   config,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../lib/testing { inherit lib inputs forge; })
+  inherit (import ../../lib/testing { inherit lib inputs feanor; })
     testRevision
     baseFlake
     diskTest
@@ -89,7 +89,7 @@ let
     };
 
   withoutDisk = layerMachine "x86_64-linux" [ ];
-  withDisk = layerMachine "x86_64-linux" [ forge.features.disk ];
+  withDisk = layerMachine "x86_64-linux" [ feanor.features.disk ];
 
   generated = lib.mapAttrs (_: check: check.drvPath) (
     migrationChecks withoutDisk withDisk // migrationChecks withDisk withoutDisk

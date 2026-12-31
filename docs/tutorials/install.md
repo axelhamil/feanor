@@ -3,11 +3,11 @@
 From a host file to a real machine that boots, unlocks itself with the TPM2 and rolls back a bad upgrade on its own. Upstream is developed and tested in VMs. This page is the path for your fork when you install it on real hardware.
 
 > [!WARNING]
-> A host that imports `forge.features.disk` gets the encrypted layout below, and **the install erases the whole disk it is given**. Read every step before running one.
+> A host that imports `feanor.features.disk` gets the encrypted layout below, and **the install erases the whole disk it is given**. Read every step before running one.
 
 You need:
 
-- your fork, with a host that imports `forge.features.disk` (and `secure-boot` for Secure Boot and the TPM2);
+- your fork, with a host that imports `feanor.features.disk` (and `secure-boot` for Secure Boot and the TPM2);
 - a USB stick, which writing the ISO erases;
 - a machine that boots in UEFI mode.
 
@@ -81,12 +81,12 @@ Boot the stick in UEFI mode. An assistant starts on the first console:
 
 **It worked when** the machine reboots from its disk, asks for the passphrase, and you log in as your user.
 
-If you quit the assistant, `forge install` starts it again. To keep Windows on the disk, a host with `dual-boot` takes `forge install --beside-windows`: NixOS goes in the free space and shares the Windows ESP ([dual-boot.md](../how-to/dual-boot.md#windows-on-the-same-disk)).
+If you quit the assistant, `feanor install` starts it again. To keep Windows on the disk, a host with `dual-boot` takes `feanor install --beside-windows`: NixOS goes in the free space and shares the Windows ESP ([dual-boot.md](../how-to/dual-boot.md#windows-on-the-same-disk)).
 
-For scripts and the CI test, `forge install` asks nothing with `--yes`:
+For scripts and the CI test, `feanor install` asks nothing with `--yes`:
 
 ```sh
-forge install --disk /dev/nvme0n1 --passphrase-file ./passphrase --password-file <you>=./password --yes --no-reboot
+feanor install --disk /dev/nvme0n1 --passphrase-file ./passphrase --password-file <you>=./password --yes --no-reboot
 ```
 
 `--yes` skips the confirmation, fails before erasing anything when a disk, passphrase or password is missing or empty, and reboots at the end unless `--no-reboot` is set. Without `--yes`, a value left out is asked for.
@@ -109,13 +109,13 @@ sudo sbctl verify
 
 **It worked when** `bootctl` prints `Secure Boot: enabled (user)`: the firmware only runs what your keys signed. `sbctl verify` lists kernels under `/EFI/nixos/` as unsigned. That is expected: the signed lanzaboote stub checks them by hash.
 
-On that first boot, `systemd-bless-boot.service` fails with `Can't find boot counter source file`: lanzaboote has just signed the boot files again under a new name. `forge doctor` lists it among the failed units until the next reboot. It is harmless, and the next boot blesses the fresh `+3` entry.
+On that first boot, `systemd-bless-boot.service` fails with `Can't find boot counter source file`: lanzaboote has just signed the boot files again under a new name. `feanor doctor` lists it among the failed units until the next reboot. It is harmless, and the next boot blesses the fresh `+3` entry.
 
 If the machine later refuses to boot with a Secure Boot violation (a firmware update restored the factory keys), reset the firmware to setup mode: systemd-boot enrolls the keys from `/boot/loader/keys/auto` again.
 
 ## Step 6: check the TPM2 unlocks the disk
 
-On a host with `secure-boot`, the `tpm2-enroll` service runs `forge enroll tpm2`, which enrolls the TPM2 at the first boot where Secure Boot is enforced (the boot after the keys are enrolled). You type the passphrase once more, and the next boots open the disk without it. The passphrase stays as a fallback.
+On a host with `secure-boot`, the `tpm2-enroll` service runs `feanor enroll tpm2`, which enrolls the TPM2 at the first boot where Secure Boot is enforced (the boot after the keys are enrolled). You type the passphrase once more, and the next boots open the disk without it. The passphrase stays as a fallback.
 
 ```sh
 journalctl -b -u tpm2-enroll
@@ -151,7 +151,7 @@ hardware.facter.reportPath = ./facter.json;
 
 nixpkgs' facter module then turns on the initrd kernel modules, graphics, network, Bluetooth and virtualisation support that machine needs. Rebuild with `nh os switch` (or `nixos-rebuild switch`).
 
-**It worked when** `sudo forge doctor` reports no failed unit ([doctor.md](../how-to/doctor.md)).
+**It worked when** `sudo feanor doctor` reports no failed unit ([doctor.md](../how-to/doctor.md)).
 
 ## What the disk looks like
 
@@ -175,7 +175,7 @@ Every boot, the initrd deletes `@root` and snapshots it again from the empty `@r
 
 - **Kept by the shipped modules**: logs, `/var/lib/nixos`, `/var/lib/systemd`, `machine-id` and the dhcpcd lease and DUID (`modules/base/impermanence`), NetworkManager state (`modules/profiles/desktop`).
 - **Fresh at every boot, on purpose**: CUPS (with `printing`), power-profiles-daemon and fwupd (with `firmware`). Printers are found again through Avahi, the power profile is the default one, firmware metadata is fetched again.
-- **Yours**: declare what your own modules need next to them, in the same option. `sudo forge doctor` lists what the next boot would erase ([doctor.md](../how-to/doctor.md)).
+- **Yours**: declare what your own modules need next to them, in the same option. `sudo feanor doctor` lists what the next boot would erase ([doctor.md](../how-to/doctor.md)).
 
 Users are immutable (`users.mutableUsers = false`): passwords come from files under `/persist/passwords/`, never from `passwd`.
 

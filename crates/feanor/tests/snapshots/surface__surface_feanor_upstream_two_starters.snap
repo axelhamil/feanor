@@ -1,0 +1,8 @@
+---
+source: feanor/tests/surface.rs
+expression: "feanor(&[\"upstream\", \"a\", \"b\"], &[])"
+---
+exit: 2
+--- stdout
+--- stderr
+feanor upstream: one starter only, got a and b

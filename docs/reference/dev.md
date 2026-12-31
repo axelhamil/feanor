@@ -4,9 +4,9 @@ The Nix housekeeping every host gets for free, then the opt-in modules that turn
 
 ## Every host
 
-**nh** ([nix-community/nh](https://github.com/nix-community/nh)) replaces `nix.gc`: `nh clean all` runs weekly and keeps every generation younger than 14 days plus the last 5; set `programs.nh.clean.extraArgs` in your host to keep other ones. `nh os switch` builds, shows the package diff and switches; `nixos-rebuild` still works. The host's `update.flake` points it at your fork and gives the `forge update` command ([updates.md](../explanation/updates.md)).
+**nh** ([nix-community/nh](https://github.com/nix-community/nh)) replaces `nix.gc`: `nh clean all` runs weekly and keeps every generation younger than 14 days plus the last 5; set `programs.nh.clean.extraArgs` in your host to keep other ones. `nh os switch` builds, shows the package diff and switches; `nixos-rebuild` still works. The host's `update.flake` points it at your fork and gives the `feanor update` command ([updates.md](../explanation/updates.md)).
 
-`forge` is on every host: its built-in commands, and the `forge-<name>` commands you list in `forge.commands` ([forge.md](forge.md)).
+`feanor` is on every host: its built-in commands, and the `feanor-<name>` commands you list in `feanor.commands` ([feanor.md](feanor.md)).
 
 Channels are off: `nixpkgs` in `nix shell nixpkgs#hello` and in `NIX_PATH` is the revision the system was built from. User profiles live in `~/.local/state/nix` (`use-xdg-base-directories`). Members of `wheel` are trusted users of the Nix daemon; a host adds users to `nix.settings.trusted-users`, or sets it with `lib.mkForce` to remove `wheel`.
 
@@ -46,7 +46,7 @@ virsh -c qemu:///system net-start default
 
 ## `nix-ld` and `direnv` (opt-in)
 
-`nix-ld` is a feature, `direnv` an app: `imports = [ forge.features.nix-ld forge.apps.direnv ];`.
+`nix-ld` is a feature, `direnv` an app: `imports = [ feanor.features.nix-ld feanor.apps.direnv ];`.
 
 - **`nix-ld`** runs dynamically linked binaries not built for NixOS (editor language servers, prebuilt npm or pip binaries, VS Code server). Add missing libraries to `programs.nix-ld.libraries`. AppImages run by their name too (`./App.AppImage`), through `appimage-run` registered with binfmt.
 - **`direnv`** with nix-direnv: `use flake` in a project's `.envrc` loads its dev shell on `cd`, cached.

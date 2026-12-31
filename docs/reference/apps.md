@@ -11,10 +11,10 @@ One folder with up to two files:
 - `system.nix`, a NixOS module: the system side, such as a PAM service, a login shell or fonts.
 - `home.nix`, a [home-manager](https://nix-community.github.io/home-manager/) module: the user side: the program and its settings.
 
-A file imports the parts it needs from `forge`, the modules of the repository by name:
+A file imports the parts it needs from `feanor`, the modules of the repository by name:
 
-- **a host** imports `forge.apps.<name>`: the system part, and the user part for every user of that machine;
-- **your person**, in `users/<you>/default.nix`, imports `forge.apps.<name>.home` in `home-manager.users.<you>`: it follows you on every machine. When the app has a `system.nix`, the person's file also imports `forge.apps.<name>.system`;
+- **a host** imports `feanor.apps.<name>`: the system part, and the user part for every user of that machine;
+- **your person**, in `users/<you>/default.nix`, imports `feanor.apps.<name>.home` in `home-manager.users.<you>`: it follows you on every machine. When the app has a `system.nix`, the person's file also imports `feanor.apps.<name>.system`;
 - **a host, for one user**: the same two lines in that host, with `home-manager.users.<you>.imports`.
 
 An app without one of the two files lacks that attribute, and Nix says `attribute 'system' missing`.
@@ -22,19 +22,19 @@ An app without one of the two files lacks that attribute, and Nix says `attribut
 ```nix
 # hosts/<host>/default.nix
 imports = [
-  forge.apps.hyprland
-  forge.apps.waybar
-  forge.apps.kitty
+  feanor.apps.hyprland
+  feanor.apps.waybar
+  feanor.apps.kitty
 ];
 ```
 
 ```nix
 # users/<you>/default.nix
-imports = [ forge.apps.zsh.system ];
+imports = [ feanor.apps.zsh.system ];
 
 home-manager.users.<you>.imports = [
-  forge.apps.zsh.home
-  forge.apps.git.home
+  feanor.apps.zsh.home
+  feanor.apps.git.home
 ];
 ```
 
@@ -89,7 +89,7 @@ An unfree package also needs its name, in the host or in your person's file: `ni
    <name>.home = ./apps/<name>/home.nix;
    ```
 
-4. `git add` the files and import the app: `forge.apps.<name>` in a host, or `forge.apps.<name>.home` in your person.
+4. `git add` the files and import the app: `feanor.apps.<name>` in a host, or `feanor.apps.<name>.home` in your person.
 
 A `check.nix`, listed in `modules/checks.nix` as `./apps/<name>/check.nix`, boots it in a VM test, `app-<name>`:
 
@@ -161,7 +161,7 @@ Files follow the XDG layout: zsh in `~/.config/zsh`, its history in `~/.local/st
 `stow` is optional, for a dotfiles repository you keep. Import it in your person, clone the repository to `~/dotfiles`, and every switch links it into your home with [GNU stow](https://www.gnu.org/software/stow/). Edits in the repository are live. A new file is linked at the next switch, or right away with `systemctl restart home-manager-$USER`.
 
 ```nix
-home-manager.users.<you>.imports = [ forge.apps.stow.home ];
+home-manager.users.<you>.imports = [ feanor.apps.stow.home ];
 ```
 
 Both common layouts work with no setting:

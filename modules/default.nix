@@ -3,7 +3,7 @@
     ./base/update
     ./base/accounts
     ./base/doctor
-    ./base/forge
+    ./base/feanor
     ./base/home-manager
     ./base/impermanence
     ./base/journald

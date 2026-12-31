@@ -1,0 +1,8 @@
+---
+source: feanor/tests/surface.rs
+expression: "feanor(&[\"init\", \"--bogus\"], &[])"
+---
+exit: 2
+--- stdout
+--- stderr
+feanor init: unknown option --bogus (see --help)

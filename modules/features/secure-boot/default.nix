@@ -23,7 +23,7 @@ let
     name = "limit-volume-key";
     runtimeInputs = limitVolumeKeyInputs;
     runtimeEnv = {
-      device = config.forge.luksDevice;
+      device = config.feanor.luksDevice;
       volume_key_description = volumeKeyDescription;
       timeout = 300;
     };
@@ -64,12 +64,12 @@ in
 
     (lib.optionalAttrs (options ? disko) (
       lib.mkIf config.disko.enableConfig {
-        forge.enroll = {
+        feanor.enroll = {
           inherit volumeKeyDescription;
           pcrs = "7+15:sha256=${lib.strings.replicate 64 "0"}";
         };
 
-        forge.runtimeInputs = [
+        feanor.runtimeInputs = [
           pkgs.keyutils
           pkgs.cryptsetup
           config.systemd.package
@@ -98,7 +98,7 @@ in
         };
 
         systemd.services.tpm2-enroll = {
-          description = "Enroll the TPM2 to unlock ${config.forge.luksDevice} once Secure Boot is enforced";
+          description = "Enroll the TPM2 to unlock ${config.feanor.luksDevice} once Secure Boot is enforced";
           wantedBy = [ "sysinit.target" ];
           before = [
             "sysinit.target"
@@ -114,7 +114,7 @@ in
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
-            ExecStart = "${lib.getExe config.forge.package} enroll tpm2";
+            ExecStart = "${lib.getExe config.feanor.package} enroll tpm2";
             KeyringMode = "shared";
             RuntimeDirectory = "tpm2-enroll";
             RuntimeDirectoryMode = "0700";

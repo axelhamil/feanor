@@ -4,17 +4,17 @@ What each module of `modules/hardware` turns on. Import the ones your machine ne
 
 ```nix
 imports = [
-  forge.hardware.firmware
-  forge.hardware.amd-gpu
-  forge.hardware.audio
-  forge.hardware.bluetooth
+  feanor.hardware.firmware
+  feanor.hardware.amd-gpu
+  feanor.hardware.audio
+  feanor.hardware.bluetooth
   inputs.nixos-hardware.nixosModules.common-pc-ssd
 ];
 ```
 
 ## `firmware`
 
-On a physical machine. It installs the redistributable firmware, loads the Intel and AMD CPU microcode updates (each a `mkDefault`) and runs fwupd, so `fwupdmgr` can update the firmware of the machine and its devices. fwupd's state in `/var/lib/fwupd` is not kept across boots, and `forge doctor` does not report it.
+On a physical machine. It installs the redistributable firmware, loads the Intel and AMD CPU microcode updates (each a `mkDefault`) and runs fwupd, so `fwupdmgr` can update the firmware of the machine and its devices. fwupd's state in `/var/lib/fwupd` is not kept across boots, and `feanor doctor` does not report it.
 
 ## `audio`
 

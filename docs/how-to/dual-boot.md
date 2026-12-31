@@ -1,12 +1,12 @@
 # Dual boot with Windows (`dual-boot`)
 
-A host with `disk` that imports `forge.features.dual-boot` shows Windows in the systemd-boot menu. Power on, pick NixOS or Windows, and both start with Secure Boot on. You never open the firmware menu.
+A host with `disk` that imports `feanor.features.dual-boot` shows Windows in the systemd-boot menu. Power on, pick NixOS or Windows, and both start with Secure Boot on. You never open the firmware menu.
 
 ```nix
 imports = [
-  forge.features.disk
-  forge.features.secure-boot
-  forge.features.dual-boot
+  feanor.features.disk
+  feanor.features.secure-boot
+  feanor.features.dual-boot
 ];
 
 dualBoot.windowsPartition = "/dev/disk/by-uuid/0123456789ABCDEF";
@@ -44,10 +44,10 @@ NixOS goes in the free space of the disk and shares the Windows ESP. Before the 
 Then boot the installer ISO of the host and run:
 
 ```bash
-forge install --beside-windows
+feanor install --beside-windows
 ```
 
-`forge install` refuses `--beside-windows` for a host without `dual-boot`. It runs `forge dual-boot install-beside-windows`, which:
+`feanor install` refuses `--beside-windows` for a host without `dual-boot`. It runs `feanor dual-boot install-beside-windows`, which:
 
 - refuses a partition given as the disk;
 - finds the single ESP of the disk and checks that Windows is installed on it;

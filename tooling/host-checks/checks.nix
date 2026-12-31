@@ -3,7 +3,7 @@
   inputs,
   config,
   hosts,
-  forge,
+  feanor,
   ...
 }:
 
@@ -32,7 +32,7 @@ in
             { options, ... }:
             {
               imports = [
-                (hostModule forge name hosts.${name})
+                (hostModule feanor name hosts.${name})
                 testRevision
               ];
               config = lib.optionalAttrs (options ? disko) { disko.enableConfig = false; };
@@ -57,7 +57,7 @@ in
                 name = "${name}-boots";
                 globalTimeout = 800;
                 node.pkgsReadOnly = false;
-                node.specialArgs = hostArgs inputs forge;
+                node.specialArgs = hostArgs inputs feanor;
                 nodes.machine = withoutDisko;
                 testScript = lib.concatLines (
                   [ (waitForUnit "multi-user.target") ]

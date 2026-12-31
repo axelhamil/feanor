@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../lib/testing { inherit lib inputs forge; }) hostMachine;
+  inherit (import ../../lib/testing { inherit lib inputs feanor; }) hostMachine;
 
   overrides = {
     "hardware.nvidia.open" = false;
@@ -32,19 +32,19 @@ let
 
   forked = hostMachine "fork-overrides" {
     imports = [
-      forge.profiles.desktop
-      forge.features.disk
-      forge.features.secure-boot
-      forge.features.ssh
-      forge.features.auto-upgrade
-      forge.features.docker
-      forge.features.greetd
-      forge.hardware.nvidia
-      forge.hardware.bluetooth
-      forge.apps.hyprland
-      forge.apps.zsh
-      forge.apps.steam
-      forge.apps.nix-index
+      feanor.profiles.desktop
+      feanor.features.disk
+      feanor.features.secure-boot
+      feanor.features.ssh
+      feanor.features.auto-upgrade
+      feanor.features.docker
+      feanor.features.greetd
+      feanor.hardware.nvidia
+      feanor.hardware.bluetooth
+      feanor.apps.hyprland
+      feanor.apps.zsh
+      feanor.apps.steam
+      feanor.apps.nix-index
     ];
     config = lib.foldl' lib.recursiveUpdate { } (
       lib.mapAttrsToList (name: lib.setAttrByPath (pathOf name)) overrides
@@ -57,7 +57,7 @@ let
 
   device = hostMachine "fork-overrides-device" {
     imports = [
-      forge.hardware.nvidia
+      feanor.hardware.nvidia
       inputs.nixos-hardware.nixosModules.asus-fa507nv
     ];
   };
@@ -65,10 +65,10 @@ let
   pi = hostMachine "fork-overrides-pi" {
     nixpkgs.hostPlatform = "aarch64-linux";
     imports = [
-      forge.profiles.pi
-      forge.features.plymouth
-      forge.hardware.raspberry-pi-5
-      forge.hardware.firmware
+      feanor.profiles.pi
+      feanor.features.plymouth
+      feanor.hardware.raspberry-pi-5
+      feanor.hardware.firmware
     ];
   };
 in

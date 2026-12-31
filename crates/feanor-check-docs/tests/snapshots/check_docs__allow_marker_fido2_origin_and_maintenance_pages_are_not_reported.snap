@@ -1,0 +1,5 @@
+---
+source: feanor/tests/check_docs.rs
+expression: fixture.report()
+---
+check-docs: docs pass, 0 pending entries in tooling/docs/pending.txt

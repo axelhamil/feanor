@@ -1,0 +1,5 @@
+---
+source: feanor/tests/check_docs.rs
+expression: outcome.report()
+---
+check-docs: docs pass, 1 pending entries in tooling/docs/pending.txt

@@ -3,12 +3,12 @@
 Plain Nix functions, one file per topic, indexed in `default.nix`; never flake-parts modules.
 
 - A file that uses one imports it by path: `inherit (import ../../../lib { inherit lib; }) mkDefaults;`. Never pass a function around as an option or a module argument.
-- `lib/` reads `lib` alone. What needs the flake takes it as a value: `mkHost inputs forge <name> <host>`.
-- **`forge` is the index as modules** (`forge-modules.nix`): `forge.{base,profiles,features,hardware,apps,users}.<name>`, each with a `key` (imported once however many times it is named) and a `_class` (a home-manager module in `system.nix` throws). `forge.apps.<name>` serves a host, `.system` and `.home` a person. Only hosts, people and checks receive it.
+- `lib/` reads `lib` alone. What needs the flake takes it as a value: `mkHost inputs feanor <name> <host>`.
+- **`feanor` is the index as modules** (`feanor-modules.nix`): `feanor.{base,profiles,features,hardware,apps,users}.<name>`, each with a `key` (imported once however many times it is named) and a `_class` (a home-manager module in `system.nix` throws). `feanor.apps.<name>` serves a host, `.system` and `.home` a person. Only hosts, people and checks receive it.
 
 ## `testing/`: what only tests use
 
-- It also takes `inputs` and `forge` (both flake-parts arguments); pass only those the helper needs, a missing one names itself.
+- It also takes `inputs` and `feanor` (both flake-parts arguments); pass only those the helper needs, a missing one names itself.
 - Module tests use `<namespace>Check` or `vmCheck` (`x86_64-linux` only; `appCheck` uses a `tester` user). A test system comes from `hostMachine` or `layerMachine`, never a hand-built `nixosSystem` (only `other-flake`, which stands for a flake without `lib/`). They pin `configurationRevision` with `testRevision` and the state version with `testStateVersion`, and run with `node.pkgsReadOnly = false` when host `nixpkgs.*` settings must apply.
 - **A disko install test goes through `diskTest <seconds> <system>`**, which gives its script the machine launchers, those of Secure Boot when the system has it. The `disko.tests` script of a module only calls them.
 - **Time budgets.** Every VM test is bounded by its `globalTimeout`, about 3 times its longest green run in CI (`vmCheck` and its wrappers, a direct `runNixOSTest`, `diskTest`); the derivation and job limits sit above it. A wait that can hang on something outside the test script (console text, a password prompt, the firmware, a long `nix copy` or install) gets an explicit `timeout=` below that budget; no test waits for a fixed delay.

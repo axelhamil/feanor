@@ -1,0 +1,8 @@
+---
+source: feanor-ci/tests/surface.rs
+expression: "feanor_ci(&[\"report\", \"extra\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+usage: ci-report [--comment]

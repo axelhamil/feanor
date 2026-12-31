@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["forge", "forge-apps", "forge-auto-upgrade", "forge-check-docs", "forge-ci", "forge-contracts", "forge-doctor", "forge-dual-boot", "forge-enroll", "forge-init", "forge-install", "forge-kit", "forge-plugins", "forge-testkit", "forge-update", "forge-upstream"]
+members = ["feanor", "feanor-apps", "feanor-auto-upgrade", "feanor-check-docs", "feanor-ci", "feanor-contracts", "feanor-doctor", "feanor-dual-boot", "feanor-enroll", "feanor-init", "feanor-install", "feanor-kit", "feanor-plugins", "feanor-testkit", "feanor-update", "feanor-upstream"]
 
 [workspace.package]
 version = "0.0.0"

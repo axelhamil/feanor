@@ -18,7 +18,7 @@ let
 
   matches = patterns: url: lib.any (pattern: lib.match pattern url != null) patterns;
 
-  urls = lib.importJSON ../../../crates/forge-contracts/mirror-urls.json;
+  urls = lib.importJSON ../../../crates/feanor-contracts/mirror-urls.json;
 
   fetchable = matches urls.fetchable;
 
@@ -80,8 +80,8 @@ in
 
   environment.systemPackages = [ pkgs.nvd ];
 
-  forge.environment.FORGE_AUTO_UPGRADE_CONFIG = "${settings}";
-  forge.runtimeInputs = [
+  feanor.environment.FEANOR_AUTO_UPGRADE_CONFIG = "${settings}";
+  feanor.runtimeInputs = [
     pkgs.git
     pkgs.nvd
     pkgs.openssh
@@ -108,7 +108,7 @@ in
     serviceConfig = {
       Type = "oneshot";
       StateDirectory = autoUpgrade.stateDirectory;
-      ExecStart = "${lib.getExe config.forge.package} auto-upgrade";
+      ExecStart = "${lib.getExe config.feanor.package} auto-upgrade";
     };
   };
 

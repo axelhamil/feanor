@@ -8,7 +8,7 @@ Fëanor is not a distro: it is the forge where you build your own NixOS distro. 
 
 ## The forge rule
 
-**Fëanor ships mechanisms, forks choose policy.** Before adding or changing any setting, ask whether two forks could choose differently without either being wrong. If not, it is a mechanism and belongs to the forge (the checks of every host, impermanence, `forge doctor`, `forge update`). If so, it is policy: a named profile, app or feature a host imports, or at most a `mkDefault` a fork overrides without `mkForce`. `base` is imposed on every fork, so it holds mechanisms only. A fork that ran `nix run .#init` is a distro and sets whatever policy it wants.
+**Fëanor ships mechanisms, forks choose policy.** Before adding or changing any setting, ask whether two forks could choose differently without either being wrong. If not, it is a mechanism and belongs to the feanor (the checks of every host, impermanence, `feanor doctor`, `feanor update`). If so, it is policy: a named profile, app or feature a host imports, or at most a `mkDefault` a fork overrides without `mkForce`. `base` is imposed on every fork, so it holds mechanisms only. A fork that ran `nix run .#init` is a distro and sets whatever policy it wants.
 
 ## Commands
 
@@ -25,7 +25,7 @@ Fëanor is not a distro: it is the forge where you build your own NixOS distro. 
 | Build the installer ISO of a host with `disk` | `nix build .#installer-<host>` |
 | Full install in a local VM (Secure Boot setup mode, TPM2; `--reset`) | `nix run .#try-install -- <host>` |
 | Regenerate `docs/reference/options.md` after adding or changing an option | `nix run .#options-doc` |
-| Check the docs (links, anchors, index, names a fork lacks, a section per module) | `nix run .#forge -- check-docs` |
+| Check the docs (links, anchors, index, names a fork lacks, a section per module) | `nix run .#feanor -- check-docs` |
 | Lint and test Rust, from `nix develop` in `crates/` (`INSTA_UPDATE=always` rewrites snapshots: review the `.snap` diff) | `cargo clippy --all-targets && cargo nextest run` |
 | Package diff against a revision | `nix run .#closure-diff -- <rev>` |
 | Compare every host derivation with a revision, as strict as a `refactor` PR (`Drv-change: <reason>` trailer to declare a change) | `nix run .#drv-unchanged -- <rev>` |
@@ -42,9 +42,9 @@ A flake only sees files tracked by git: `git add` new files (staging is enough) 
 | `hosts/` | one folder per machine | `hosts/AGENTS.md` |
 | `users/` | one folder per person | `users/AGENTS.md` |
 | `modules/` | what a machine can run: `base/`, `profiles/`, `features/`, `hardware/`, `apps/` | `modules/AGENTS.md` |
-| `lib/` | plain functions: `mkHost`, `forge`, persistence, and `lib/testing/` for the tests | `lib/AGENTS.md` |
+| `lib/` | plain functions: `mkHost`, `feanor`, persistence, and `lib/testing/` for the tests | `lib/AGENTS.md` |
 | `tooling/` | flake-parts modules: checks, CI, installer, `init`, options page, dev shell; its rules cover `.github/workflows/` | `tooling/AGENTS.md` |
-| `crates/` | the `forge` command and the CI programs, in Rust | `crates/AGENTS.md` |
+| `crates/` | the `feanor` command and the CI programs, in Rust | `crates/AGENTS.md` |
 
 - **Imports go one way**, held by the `boundaries` check: a module imports its own folder and `lib/`, a profile also another profile; only a test imports `lib/testing`; `lib/` imports itself; `hosts/` and `users/` import nothing of `tooling/`. A new exception goes by name in `tooling/eval-checks/boundaries-check.nix`, its reason in `docs/explanation/architecture.md`.
 - **Everything is imported by hand**, held by the `imports` check: a module by `modules/default.nix`, its test by `modules/checks.nix`, any other file by the `default.nix` of its folder. A file starting with `_` is a value its neighbour imports. One folder per tool, never a loose `.nix` file beside an index.
@@ -55,7 +55,7 @@ A flake only sees files tracked by git: `git add` new files (staging is enough) 
 - **`nix flake check` builds the boot test**; a passing `nix eval` does not mean the system boots.
 - **`nix flake check` only evaluates the current system.** Evaluate `aarch64-linux` checks with `nix eval` and let CI build them.
 - `warning: unknown flake output 'modules'` is expected and harmless.
-- **`let` shadows `with`.** In `with forge.profiles; [ desktop ]`, a `let desktop = ...` in scope silently wins. Never bind a name that matches a module name.
+- **`let` shadows `with`.** In `with feanor.profiles; [ desktop ]`, a `let desktop = ...` in scope silently wins. Never bind a name that matches a module name.
 
 ## Work tracking
 
@@ -64,7 +64,7 @@ Upstream only; a fork works as it likes. The issue history is the project journa
 1. Before a change, find or open its issue and triage it: one type label (`bug`, `enhancement`, `documentation`, `maintenance`), `accepted`, an assignee.
 2. Open the PR with `Closes #N` in its body, a type label and an assignee. Hotfixes into `main` too.
 
-`linked-issue` (`PR policy`) enforces it on everyone, agents and other bots included. Exempt: PRs opened by the release App and Dependabot, listed in `crates/forge-ci/src/pr_policy/rule.rs`. The policy reads `Closes #N` in the body and `triage` closes the issue on the merge, because GitHub ignores that keyword on a PR into `develop`, which is not the default branch. Never switch it to `pull_request_target`: GitHub blocks that event in public repositories. Details: `docs/maintenance/ci.md#triaged-issues-and-prs`.
+`linked-issue` (`PR policy`) enforces it on everyone, agents and other bots included. Exempt: PRs opened by the release App and Dependabot, listed in `crates/feanor-ci/src/pr_policy/rule.rs`. The policy reads `Closes #N` in the body and `triage` closes the issue on the merge, because GitHub ignores that keyword on a PR into `develop`, which is not the default branch. Never switch it to `pull_request_target`: GitHub blocks that event in public repositories. Details: `docs/maintenance/ci.md#triaged-issues-and-prs`.
 
 ## Conventions
 

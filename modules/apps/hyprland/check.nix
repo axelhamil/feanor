@@ -1,12 +1,12 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs forge; }) appCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; }) appCheck;
 
   desktopApps = [
     "waybar"
@@ -20,11 +20,11 @@ in
   perSystem = appCheck "hyprland" {
     machine = {
       imports = [
-        forge.features.greetd
-        forge.apps.lock.system
+        feanor.features.greetd
+        feanor.apps.lock.system
       ];
       users.users.tester.password = "test";
-      home-manager.users.tester.imports = map (app: forge.apps.${app}.home) desktopApps;
+      home-manager.users.tester.imports = map (app: feanor.apps.${app}.home) desktopApps;
       virtualisation = {
         memorySize = 4096;
         cores = 2;

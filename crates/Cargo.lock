@@ -222,23 +222,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
-name = "forge"
+name = "feanor"
 version = "0.0.0"
 dependencies = [
  "clap",
  "fancy-regex",
- "forge-auto-upgrade",
- "forge-check-docs",
- "forge-doctor",
- "forge-dual-boot",
- "forge-enroll",
- "forge-init",
- "forge-install",
- "forge-kit",
- "forge-plugins",
- "forge-testkit",
- "forge-update",
- "forge-upstream",
+ "feanor-auto-upgrade",
+ "feanor-check-docs",
+ "feanor-doctor",
+ "feanor-dual-boot",
+ "feanor-enroll",
+ "feanor-init",
+ "feanor-install",
+ "feanor-kit",
+ "feanor-plugins",
+ "feanor-testkit",
+ "feanor-update",
+ "feanor-upstream",
  "insta",
  "serde_json",
  "syn 3.0.9",
@@ -247,24 +247,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "forge-apps"
+name = "feanor-apps"
 version = "0.0.0"
 dependencies = [
- "forge-contracts",
- "forge-kit",
- "forge-testkit",
+ "feanor-contracts",
+ "feanor-kit",
+ "feanor-testkit",
  "insta",
  "tempfile",
  "thiserror",
 ]
 
 [[package]]
-name = "forge-auto-upgrade"
+name = "feanor-auto-upgrade"
 version = "0.0.0"
 dependencies = [
- "forge-contracts",
- "forge-kit",
- "forge-testkit",
+ "feanor-contracts",
+ "feanor-kit",
+ "feanor-testkit",
  "insta",
  "jiff",
  "rustix",
@@ -275,11 +275,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "forge-check-docs"
+name = "feanor-check-docs"
 version = "0.0.0"
 dependencies = [
  "fancy-regex",
- "forge-kit",
+ "feanor-kit",
  "insta",
  "pulldown-cmark",
  "tempfile",
@@ -288,15 +288,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "forge-ci"
+name = "feanor-ci"
 version = "0.0.0"
 dependencies = [
  "base64",
  "clap",
  "fancy-regex",
- "forge-contracts",
- "forge-kit",
- "forge-testkit",
+ "feanor-contracts",
+ "feanor-kit",
+ "feanor-testkit",
  "insta",
  "rustix",
  "serde",
@@ -307,10 +307,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "forge-contracts"
+name = "feanor-contracts"
 version = "0.0.0"
 dependencies = [
- "forge-kit",
+ "feanor-kit",
  "insta",
  "serde",
  "serde_json",
@@ -318,12 +318,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "forge-doctor"
+name = "feanor-doctor"
 version = "0.0.0"
 dependencies = [
- "forge-contracts",
- "forge-kit",
- "forge-testkit",
+ "feanor-contracts",
+ "feanor-kit",
+ "feanor-testkit",
  "insta",
  "jiff",
  "rustix",
@@ -333,43 +333,43 @@ dependencies = [
 ]
 
 [[package]]
-name = "forge-dual-boot"
+name = "feanor-dual-boot"
 version = "0.0.0"
 dependencies = [
- "forge-kit",
- "forge-testkit",
+ "feanor-kit",
+ "feanor-testkit",
  "serde",
  "tempfile",
  "thiserror",
 ]
 
 [[package]]
-name = "forge-enroll"
+name = "feanor-enroll"
 version = "0.0.0"
 dependencies = [
- "forge-kit",
- "forge-testkit",
+ "feanor-kit",
+ "feanor-testkit",
  "serde",
  "tempfile",
  "thiserror",
 ]
 
 [[package]]
-name = "forge-init"
+name = "feanor-init"
 version = "0.0.0"
 dependencies = [
- "forge-kit",
- "forge-testkit",
+ "feanor-kit",
+ "feanor-testkit",
  "insta",
  "thiserror",
 ]
 
 [[package]]
-name = "forge-install"
+name = "feanor-install"
 version = "0.0.0"
 dependencies = [
- "forge-kit",
- "forge-testkit",
+ "feanor-kit",
+ "feanor-testkit",
  "serde",
  "serde_json",
  "tempfile",
@@ -378,10 +378,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "forge-kit"
+name = "feanor-kit"
 version = "0.0.0"
 dependencies = [
- "forge-testkit",
+ "feanor-testkit",
  "insta",
  "jiff",
  "regex",
@@ -396,40 +396,40 @@ dependencies = [
 ]
 
 [[package]]
-name = "forge-plugins"
+name = "feanor-plugins"
 version = "0.0.0"
 dependencies = [
- "forge-contracts",
- "forge-kit",
+ "feanor-contracts",
+ "feanor-kit",
  "serde_json",
  "tempfile",
  "thiserror",
 ]
 
 [[package]]
-name = "forge-testkit"
+name = "feanor-testkit"
 version = "0.0.0"
 dependencies = [
- "forge-kit",
+ "feanor-kit",
  "jiff",
  "tempfile",
  "zeroize",
 ]
 
 [[package]]
-name = "forge-update"
+name = "feanor-update"
 version = "0.0.0"
 dependencies = [
- "forge-kit",
+ "feanor-kit",
  "thiserror",
 ]
 
 [[package]]
-name = "forge-upstream"
+name = "feanor-upstream"
 version = "0.0.0"
 dependencies = [
- "forge-kit",
- "forge-testkit",
+ "feanor-kit",
+ "feanor-testkit",
  "thiserror",
 ]
 

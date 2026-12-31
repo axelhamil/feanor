@@ -15,7 +15,7 @@ let
 
   doctorConfig = {
     inherit secureBoot;
-    luksDevice = if wipedRoot && secureBoot then config.forge.luksDevice else null;
+    luksDevice = if wipedRoot && secureBoot then config.feanor.luksDevice else null;
     btrbkCalendar = if btrbk == null then null else btrbk.onCalendar;
     snapshotDir = "/${btrbkVolume.snapshot_dir or ""}";
     snapshotSubvolumes = lib.attrNames (btrbkVolume.subvolume or { });
@@ -37,16 +37,16 @@ in
     type = lib.types.listOf lib.types.str;
     default = [ ];
     example = [ "/root/.cache" ];
-    description = "Paths on / whose loss at boot is expected: `forge doctor` leaves what they hold out of the files lost at the next boot. Modules add to the list.";
+    description = "Paths on / whose loss at boot is expected: `feanor doctor` leaves what they hold out of the files lost at the next boot. Modules add to the list.";
   };
 
   config = lib.mkMerge [
     {
-      environment.etc."forge/doctor.json".source = doctorJson;
+      environment.etc."feanor/doctor.json".source = doctorJson;
 
-      forge.environment.FORGE_DOCTOR_CONFIG = "${doctorJson}";
+      feanor.environment.FEANOR_DOCTOR_CONFIG = "${doctorJson}";
 
-      forge.runtimeInputs = [
+      feanor.runtimeInputs = [
         pkgs.coreutils
         pkgs.util-linux
         pkgs.git

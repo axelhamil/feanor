@@ -1,25 +1,25 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (import ../../../lib/testing { inherit lib inputs forge; }) baseCheck;
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; }) baseCheck;
 
-  inherit (forge) features;
+  inherit (feanor) features;
 
   forkCheck =
     pkgs: name: check:
     pkgs.writeShellApplication {
-      name = "forge-${name}";
+      name = "feanor-${name}";
       text = ''
-        if [ "''${1:-}" = --forge-describe ]; then
+        if [ "''${1:-}" = --feanor-describe ]; then
           echo '{"contract":1,"name":"${name}","summary":"A check a fork adds","doctor":true}'
           exit 0
         fi
-        if [ "''${1:-}" != --forge-doctor ]; then
+        if [ "''${1:-}" != --feanor-doctor ]; then
           exit 2
         fi
         ${check}
@@ -36,7 +36,7 @@ in
           pkgs.git
           pkgs.jq
         ];
-        specialisation.forks.configuration.forge.commands = [
+        specialisation.forks.configuration.feanor.commands = [
           (forkCheck pkgs "backup-age" ''
             echo '{"status":"WARN","check":"Backup age","detail":"last backup 3 days ago","hint":"systemctl start backup"}'
           '')

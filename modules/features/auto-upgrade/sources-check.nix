@@ -1,13 +1,13 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
 let
-  inherit (forge) features;
-  inherit (import ../../../lib/testing { inherit lib inputs forge; }) layerMachine;
+  inherit (feanor) features;
+  inherit (import ../../../lib/testing { inherit lib inputs feanor; }) layerMachine;
 
   outcome =
     mirrors:
@@ -30,7 +30,7 @@ let
       warned = lib.filter aboutMirrors machine.config.warnings;
     };
 
-  examples = lib.importJSON ../../../crates/forge-contracts/tests/fixtures/mirror-urls-examples.json;
+  examples = lib.importJSON ../../../crates/feanor-contracts/tests/fixtures/mirror-urls-examples.json;
 
   inherit (examples) accepted cleartext overSsh;
 in

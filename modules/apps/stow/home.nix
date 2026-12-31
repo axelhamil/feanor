@@ -11,12 +11,12 @@ let
 
   cfg = config.stow;
 
-  forge-apps = self.packages.${pkgs.stdenv.hostPlatform.system}.forge-apps;
+  feanor-apps = self.packages.${pkgs.stdenv.hostPlatform.system}.feanor-apps;
 
   script = pkgs.writeShellApplication {
     name = "stow-dotfiles";
     runtimeInputs = [ pkgs.stow ];
-    text = ''exec ${lib.getExe' forge-apps "stow-dotfiles"} "$@"'';
+    text = ''exec ${lib.getExe' feanor-apps "stow-dotfiles"} "$@"'';
   };
 
   stowArgs =

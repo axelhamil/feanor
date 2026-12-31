@@ -6,9 +6,9 @@ let
   root = ../..;
 
   exceptions = {
-    "modules/features/auto-upgrade/default.nix" = [ "crates/forge-contracts/mirror-urls.json" ];
+    "modules/features/auto-upgrade/default.nix" = [ "crates/feanor-contracts/mirror-urls.json" ];
     "modules/features/auto-upgrade/sources-check.nix" = [
-      "crates/forge-contracts/tests/fixtures/mirror-urls-examples.json"
+      "crates/feanor-contracts/tests/fixtures/mirror-urls-examples.json"
     ];
   };
 

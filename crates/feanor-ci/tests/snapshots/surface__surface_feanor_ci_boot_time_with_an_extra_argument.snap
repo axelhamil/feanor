@@ -1,0 +1,12 @@
+---
+source: feanor-ci/tests/surface.rs
+expression: "feanor_ci(&[\"boot-time\", \"flake\", \"out\", \"extra\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+error: unexpected argument 'extra' found
+
+Usage: feanor-ci boot-time <FLAKE_REF> <OUT_DIR>
+
+For more information, try '--help'.

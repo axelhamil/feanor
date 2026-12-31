@@ -1,13 +1,13 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
 }:
 
 let
   inherit (import ./pins.nix { inherit lib; }) testStateVersion;
   inherit (import ./vm-check.nix { inherit lib inputs; }) vmCheck;
-  inherit (forge)
+  inherit (feanor)
     base
     profiles
     features

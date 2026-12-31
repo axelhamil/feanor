@@ -1,7 +1,7 @@
 { lib, self, ... }:
 
 let
-  inherit (import ../../lib { inherit lib; }) forgeCommand;
+  inherit (import ../../lib { inherit lib; }) feanorCommand;
 
   lock = lib.importJSON (self + "/flake.lock");
 
@@ -65,7 +65,7 @@ in
       ...
     }:
     {
-      packages.init = forgeCommand pkgs config.packages.forge "init" {
+      packages.init = feanorCommand pkgs config.packages.feanor "init" {
         command = "init";
         runtimeInputs = [
           pkgs.git
@@ -80,7 +80,7 @@ in
               name = "init-test";
               runtimeInputs = [
                 config.packages.init
-                config.packages.forge
+                config.packages.feanor
                 pkgs.git
                 pkgs.gnugrep
                 pkgs.gnused

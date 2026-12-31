@@ -1,7 +1,7 @@
 {
   lib,
   inputs,
-  forge,
+  feanor,
   ...
 }:
 
@@ -14,7 +14,7 @@ let
     lib.filter (lib.hasInfix "system.stateVersion") (
       map (failed: failed.message) (
         lib.filter (entry: !entry.assertion)
-          (mkHost inputs forge "state-version" {
+          (mkHost inputs feanor "state-version" {
             imports = [ host ];
             nixpkgs.hostPlatform = "x86_64-linux";
           }).config.assertions

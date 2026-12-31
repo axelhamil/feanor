@@ -1,0 +1,33 @@
+[package]
+name = "feanor"
+description = "The Fëanor command line: built-in checks and the commands a fork adds"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+feanor-auto-upgrade = { path = "../feanor-auto-upgrade" }
+feanor-check-docs = { path = "../feanor-check-docs" }
+feanor-doctor = { path = "../feanor-doctor" }
+feanor-dual-boot = { path = "../feanor-dual-boot" }
+feanor-enroll = { path = "../feanor-enroll" }
+feanor-init = { path = "../feanor-init" }
+feanor-install = { path = "../feanor-install" }
+feanor-kit = { path = "../feanor-kit" }
+feanor-plugins = { path = "../feanor-plugins" }
+feanor-update = { path = "../feanor-update" }
+feanor-upstream = { path = "../feanor-upstream" }
+
+[dev-dependencies]
+fancy-regex = "0.19"
+feanor-testkit = { path = "../feanor-testkit" }
+insta = "1"
+serde_json = "1"
+syn = { version = "3", features = ["full", "visit"] }
+tempfile = "3"
+walkdir = "2"
+
+[lints]
+workspace = true

@@ -1,0 +1,8 @@
+---
+source: feanor-ci/tests/surface.rs
+expression: "feanor_ci(&[\"flaky-plan\", \"extra\"])"
+---
+exit: 2
+--- stdout
+--- stderr
+usage: ci-flaky-plan

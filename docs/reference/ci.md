@@ -30,7 +30,7 @@ The workflows follow GitHub's [security hardening guide](https://docs.github.com
 - **Credentials.** `actions/checkout` keeps its token in the git config only in jobs that push (`promote`, `badges`, `reproducibility`, `release`, `sync-develop`, `sync-upstream`, the `record` job of `flaky`) or fetch the `badges` branch of a repository that may be private (the `plan` and `report` jobs of `flaky`, with a `contents: read` token), and says so with `persist-credentials: true`; every other job sets `false`.
 - **No expression in a script.** `run:` lines read event data, matrix values and step outputs from `env:`, never from `${{ }}`.
 - **`workflow_run`.** `dependabot-merge` is the one workflow on `workflow_run`, the only trigger of a Dependabot PR that reaches the App token. It checks out nothing, reads only the event's branch and commit, and runs for a `dependabot[bot]` run of this repository alone; `.github/zizmor.yml` records the exception.
-- **`PR policy` runs on `pull_request`.** Its token is read-only and the job sees no secret, so a PR from another fork needs no `pull_request_target`, which GitHub [blocks by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target) in public repositories. It checks out the base branch, so a PR is judged by the merged rule rather than its own; only a change to the workflow file itself comes from the PR, and review sees it. `triage` alone writes, on events a PR cannot forge.
+- **`PR policy` runs on `pull_request`.** Its token is read-only and the job sees no secret, so a PR from another fork needs no `pull_request_target`, which GitHub [blocks by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target) in public repositories. It checks out the base branch, so a PR is judged by the merged rule rather than its own; only a change to the workflow file itself comes from the PR, and review sees it. `triage` alone writes, on events a PR cannot feanor.
 - **Bounded runs.** Every job has a `timeout-minutes`; a newer run cancels an older `check` (except on `main`) or `reproducibility`, while the workflows that push serialize in their own `concurrency` group. Jobs whose variable is unset (`BOT_CLIENT_ID`, `CACHIX_CACHE` for `pin`, `MIRROR_URL`, `SYNC_UPSTREAM`, `FLAKY` and `REPRODUCIBILITY` in a fork) are skipped, never started.
 
 `GH_TOKEN=$(gh auth token) nix run nixpkgs#zizmor -- .github/workflows .github/dependabot.yml` audits them, and reports nothing.
@@ -62,9 +62,9 @@ Every VM test has a time budget, its `globalTimeout`, about 3 times its longest 
 | `feature-rollback`, `feature-rollback-secure-boot` | always, on `x86_64-linux` | a new generation whose health check fails is never blessed: each of its 3 boots spends a try, then the machine boots the generation before, which keeps no counter. It runs on the locked systemd and lanzaboote, so a regression in boot counting fails it |
 | `feature-rollback-failed-unit` | always, on `x86_64-linux` | the same with a service that fails after `multi-user.target`, which `auto-upgrade`'s `systemd-boot-check-no-failures` catches |
 | `feature-auto-upgrade-signed` | always, on `x86_64-linux` | a machine with `signers` applies only a commit signed for it, takes it from a mirror when the first source serves an unsigned one, and refuses an older signed promotion replayed |
-| `feature-auto-upgrade-sources` | always, on `x86_64-linux` | on the example URLs `rust-tests` reads too (`crates/forge-contracts/tests/fixtures/mirror-urls-examples.json`), a host whose `mirrors` holds an `http://`, `git://`, `ftp://`, `git+https://` or relative URL fails to evaluate, naming each one; an `ssh://` or `user@host:path` one evaluates with a warning naming the root SSH key and known host it needs; `https://`, `file://` and absolute paths pass silently |
+| `feature-auto-upgrade-sources` | always, on `x86_64-linux` | on the example URLs `rust-tests` reads too (`crates/feanor-contracts/tests/fixtures/mirror-urls-examples.json`), a host whose `mirrors` holds an `http://`, `git://`, `ftp://`, `git+https://` or relative URL fails to evaluate, naming each one; an `ssh://` or `user@host:path` one evaluates with a warning naming the root SSH key and known host it needs; `https://`, `file://` and absolute paths pass silently |
 | `feature-dual-boot` | always, on `x86_64-linux` | under OVMF with Secure Boot and a TPM, a fake Windows on its own disk (the signed UEFI shell as `bootmgfw.efi`) starts from the menu through `BootNext`, with or without BitLocker, and its firmware entry is recreated when deleted |
-| `feature-dual-boot-same-disk` | always, on `x86_64-linux` | `forge dual-boot install-beside-windows` refuses a 100M ESP, installs beside Windows on one disk, and the MSR, `C:` and recovery partition stay byte for byte the same |
+| `feature-dual-boot-same-disk` | always, on `x86_64-linux` | `feanor dual-boot install-beside-windows` refuses a 100M ESP, installs beside Windows on one disk, and the MSR, `C:` and recovery partition stay byte for byte the same |
 | `feature-dual-boot-systemd-boot` | always, on `x86_64-linux` | `feature-dual-boot` without `secure-boot`, on plain systemd-boot |
 | `feature-dual-boot-hook-failure` | always, on `x86_64-linux` | with lanzaboote, a boot loader install that fails makes the switch fail |
 | `specialisations` | always, on `x86_64-linux` | a host switches to a variant, gets its features, apps, hardware and options, and switches back |
@@ -84,11 +84,11 @@ Every VM test has a time budget, its `globalTimeout`, about 3 times its longest 
 | `hyprland-alone` | always, on `x86_64-linux` | `hyprland` alone evaluates and binds no key to an app or to audio the host lacks; with `kitty`, `fuzzel`, `lock` and the `audio` hardware module it binds them all |
 | `imports` | always, on `x86_64-linux` | every `.nix` file is imported by hand, so no feature or check vanishes silently: a file of `modules/` by `modules/default.nix`, `modules/checks.nix` or the `default.nix` beside it, a file of `hosts/`, `users/`, `tooling/` and `lib/` by the `default.nix` of its folder; it names each one that is not, and a loose file directly in `modules/`. Files and folders starting with `_` are skipped |
 | `boundaries` | always, on `x86_64-linux` | imports go one way ([the five roots](../explanation/architecture.md#the-five-roots)): it reads the relative paths, and the paths built on `self`, that each `.nix` file of `modules/`, `lib/`, `hosts/` and `users/` names, and prints `<file> imports <path>: <rule>` for each one that breaks a rule. A path computed from a variable is not seen |
-| `vm-launchers` | on `x86_64-linux` | every test script under `hosts/`, `lib/`, `modules/` and `tooling/` that starts its own QEMU machine goes through `machine_command` of `testMachineScript` (`lib/testing`), which turns off QEMU's default network card so the firmware never boots over PXE: a call of a `create_*machine` launcher defined in neither (disko's `create_test_machine` included) must pass `start_command=machine_command(...)`; the check names each file and line that does not (`forge-ci check-vm-launchers`), and `rust-tests` proves it on fixtures |
+| `vm-launchers` | on `x86_64-linux` | every test script under `hosts/`, `lib/`, `modules/` and `tooling/` that starts its own QEMU machine goes through `machine_command` of `testMachineScript` (`lib/testing`), which turns off QEMU's default network card so the firmware never boots over PXE: a call of a `create_*machine` launcher defined in neither (disko's `create_test_machine` included) must pass `start_command=machine_command(...)`; the check names each file and line that does not (`feanor-ci check-vm-launchers`), and `rust-tests` proves it on fixtures |
 | `sync-develop` | always, on `x86_64-linux` | over local git repositories, `sync-develop` merges `main` through a [bridge commit](../how-to/ci.md#ship-a-hotfix) dated after the last release of `develop` and the previous bridge, and before every pending commit, so no pending commit sits behind the release of a hotfix; without a `v*` tag it merges `main` itself; it does nothing when `develop` holds `main`, leaves `develop` as it was on a conflict, and `main` still fast-forwards to `develop` after each sync |
 | `facter` | always, on `x86_64-linux` | a host with `hardware.facter.reportPath` set to a sample report turns on nixpkgs' facter module |
 | `options-doc` | always | `docs/reference/options.md` matches the options the modules declare, read from their evaluation, and each has a description |
-| `docs` | always, on `x86_64-linux` | every relative link and `#anchor` of `README.md` and `docs/` resolves (`forge check-docs`, offline); every page of `docs/` is in `docs/README.md`; no page outside `docs/maintenance/` names upstream's examples or repository, unless the line says `<!-- docs-check: allow <name> -->`; every app, feature, hardware module and profile has a heading or first table cell naming it. Violations listed in `tooling/docs/pending.txt` pass, and a listed one that no longer fails stops the check |
+| `docs` | always, on `x86_64-linux` | every relative link and `#anchor` of `README.md` and `docs/` resolves (`feanor check-docs`, offline); every page of `docs/` is in `docs/README.md`; no page outside `docs/maintenance/` names upstream's examples or repository, unless the line says `<!-- docs-check: allow <name> -->`; every app, feature, hardware module and profile has a heading or first table cell naming it. Violations listed in `tooling/docs/pending.txt` pass, and a listed one that no longer fails stops the check |
 
 ### Checks of the Rust code
 
@@ -101,8 +101,8 @@ The Cargo workspace `crates/` is built with [crane](https://github.com/ipetkov/c
 | `rust-deny` | always, on `x86_64-linux` | `cargo deny` (bans, licenses, sources, offline) accepts every dependency: a license of `crates/deny.toml`, crates.io only |
 | `rust-audit` | always, on `x86_64-linux` | `cargo audit` finds no RustSec advisory against `Cargo.lock`, with the advisory database of the `advisory-db` input, which the weekly lock PR refreshes |
 | `rust-machete` | always, on `x86_64-linux` | `cargo machete` finds no dependency a crate declares and does not use |
-| `forge-reference` | always, on `x86_64-linux` | the built-in commands of `forge --help` are the ones the table of [forge.md](forge.md#built-in-commands) documents |
-| `rust-tests` | always, on `x86_64-linux` | every Rust test passes under nextest, the insta snapshots included, never written in CI; among them `forge upstream` lists upstream's breaking changes and merges its release into a branch whose PR lists the upstream commits, or stops cleanly on a conflict, over real git repositories; `crate_graph` and `layering` fail on a dependency or an import that crosses a crate or a layer |
+| `feanor-reference` | always, on `x86_64-linux` | the built-in commands of `feanor --help` are the ones the table of [feanor.md](feanor.md#built-in-commands) documents |
+| `rust-tests` | always, on `x86_64-linux` | every Rust test passes under nextest, the insta snapshots included, never written in CI; among them `feanor upstream` lists upstream's breaking changes and merges its release into a branch whose PR lists the upstream commits, or stops cleanly on a conflict, over real git repositories; `crate_graph` and `layering` fail on a dependency or an import that crosses a crate or a layer |
 
 ### Performance check
 
@@ -112,7 +112,7 @@ The Cargo workspace `crates/` is built with [crane](https://github.com/ipetkov/c
 
 ### What `rust-tests` proves about the CI scripts
 
-The CI scripts, and the developer tool `try-install`, are the `forge-ci` binary (`crates/forge-ci`), each wrapped by its `nix run .#<script>` package. Its Rust tests, run by `rust-tests` with stand-ins for `nix`, `nix-eval-jobs`, `diffoscope`, `cachix`, `nvd`, `qemu` and `swtpm` and real git repositories, prove:
+The CI scripts, and the developer tool `try-install`, are the `feanor-ci` binary (`crates/feanor-ci`), each wrapped by its `nix run .#<script>` package. Its Rust tests, run by `rust-tests` with stand-ins for `nix`, `nix-eval-jobs`, `diffoscope`, `cachix`, `nvd`, `qemu` and `swtpm` and real git repositories, prove:
 
 | Script | What it proves |
 |---|---|
@@ -136,11 +136,11 @@ VM tests run on `x86_64-linux` only: they need KVM, and GitHub's arm64 Linux run
 
 ## How the VM tests are built
 
-Checks are generated from the hosts and from the `check.nix` files `modules/checks.nix` lists. `flake.ci.matrix` (`tooling/ci/`) lists them; `ci-plan` (`forge-ci plan`, `crates/forge-ci/src/plan.rs`) drops what the binary cache holds and, in a PR, any check that builds a host kernel. `perf-regression` comes from `tooling/host-checks/perf-check.nix`.
+Checks are generated from the hosts and from the `check.nix` files `modules/checks.nix` lists. `flake.ci.matrix` (`tooling/ci/`) lists them; `ci-plan` (`feanor-ci plan`, `crates/feanor-ci/src/plan.rs`) drops what the binary cache holds and, in a PR, any check that builds a host kernel. `perf-regression` comes from `tooling/host-checks/perf-check.nix`.
 
 ### Revision and helpers
 
-The helpers below live in `lib/testing/`. A check imports them by path: `inherit (import ../../../lib/testing { inherit lib inputs forge; }) appCheck;`. `diskTest`, the pins and the machine scripts need `lib` alone; `vmCheck` also `inputs`; `moduleCheck`, its wrappers, `layerMachine` and `hostMachine` `inputs` and `forge`.
+The helpers below live in `lib/testing/`. A check imports them by path: `inherit (import ../../../lib/testing { inherit lib inputs feanor; }) appCheck;`. `diskTest`, the pins and the machine scripts need `lib` alone; `vmCheck` also `inputs`; `moduleCheck`, its wrappers, `layerMachine` and `hostMachine` `inputs` and `feanor`.
 
 - Every test machine pins `configurationRevision` to `"test"` through `testRevision`, so a test derivation stays cached from one commit to the next. Only `<host>-toplevel` carries the real revision.
 - Every test machine sets its state version to `testStateVersion`.
@@ -169,7 +169,7 @@ No test machine has a network card, so OVMF never tries PXE. The script generato
 
 `feature-dual-boot` (`modules/features/dual-boot/check.nix`) installs a `disk`, `secure-boot` and `dual-boot` machine and adds a second disk holding a fake Windows: the UEFI shell, signed with the test keys, as `EFI/Microsoft/Boot/bootmgfw.efi`, whose `startup.nsh` prints Secure Boot and `BootCurrent`. It picks `auto-windows` with a BitLocker magic, without it, and without the `Windows Boot Manager` firmware entry; another entry sits between NixOS and Windows in the boot order, so only `BootNext` reaches Windows.
 
-`feature-dual-boot-same-disk` grows the test disk to 12G and lays out the fake Windows on it. It checks `forge dual-boot install-beside-windows` refuses a 100M ESP without a change, installs beside Windows over an old LUKS header, plugs in and removes a second Windows disk, then runs the same checks. Both tests compare the Windows partitions before and after.
+`feature-dual-boot-same-disk` grows the test disk to 12G and lays out the fake Windows on it. It checks `feanor dual-boot install-beside-windows` refuses a 100M ESP without a change, installs beside Windows over an old LUKS header, plugs in and removes a second Windows disk, then runs the same checks. Both tests compare the Windows partitions before and after.
 
 ### Checks with a base input
 
@@ -177,7 +177,7 @@ A check that installs the base revision names its flake input in `baseInput` (`t
 
 ### The docs check
 
-`forge check-docs` lives in `crates/forge-check-docs/`. It resolves links and anchors offline with pulldown-cmark, with GitHub's heading anchors and the `id` and `name` attributes. It fails on any violation missing from `tooling/docs/pending.txt` and on any listed one that no longer fails, so that list only shrinks. The FIDO2 PAM origin is never counted as a name a fork lacks, since a fork keeps it ([fido2.md](../how-to/fido2.md)).
+`feanor check-docs` lives in `crates/feanor-check-docs/`. It resolves links and anchors offline with pulldown-cmark, with GitHub's heading anchors and the `id` and `name` attributes. It fails on any violation missing from `tooling/docs/pending.txt` and on any listed one that no longer fails, so that list only shrinks. The FIDO2 PAM origin is never counted as a name a fork lacks, since a fork keeps it ([fido2.md](../how-to/fido2.md)).
 
 ## Reproducibility
 
@@ -203,7 +203,7 @@ A night with no change costs one plan job of about 2 minutes. A night after a lo
 
 ## Running the CI scripts locally
 
-The matrix lives in Nix (`tooling/ci/`) and the scripts in the `forge-ci` binary (`crates/forge-ci`), wrapped by the packages of `tooling/ci/`, apart from `sync-develop` and `close-release-pr`, shell scripts of the same folder, so they run the same on your machine.
+The matrix lives in Nix (`tooling/ci/`) and the scripts in the `feanor-ci` binary (`crates/feanor-ci`), wrapped by the packages of `tooling/ci/`, apart from `sync-develop` and `close-release-pr`, shell scripts of the same folder, so they run the same on your machine.
 
 | Command | What it does |
 |---|---|

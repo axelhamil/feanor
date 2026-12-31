@@ -13,6 +13,7 @@ let
   hasLauncher = config.programs.fuzzel.enable;
   hasLock = config.programs.hyprlock.enable;
   hasAudio = osConfig.services.pipewire.wireplumber.enable;
+  hasAgent = (osConfig.agents.installed or [ ]) != [ ];
   hasTerminal = config.xdg.terminal-exec.settings.default or [ ] != [ ];
 
   pictures =
@@ -201,6 +202,7 @@ in
         (bind "SUPER + D" (run "fuzzel"))
         (bind "SUPER + C" (run "clipboard-history"))
       ]
+      ++ lib.optional hasAgent (bind "SUPER + A" (run "xdg-terminal-exec open-agent"))
       ++ lib.optional hasLock (bind "SUPER + L" (exec "loginctl lock-session"))
       ++ directions
       ++ workspaces;

@@ -1,3 +1,4 @@
+pub(crate) mod agent;
 pub(crate) mod auto_upgrade;
 pub(crate) mod check_docs;
 pub(crate) mod doctor;

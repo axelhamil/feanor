@@ -64,6 +64,7 @@
     # feanor.apps.fzf # fuzzy finder on Ctrl+T, Ctrl+R, Alt+C, listed by fd so .gitignore is respected (docs/reference/apps.md)
     # feanor.apps.zoxide # `z` jumps to a directory you visited (docs/reference/apps.md)
     # feanor.apps.eza # file listings with git status, as ll, la, lt (docs/reference/apps.md)
+    # feanor.apps.agents # AI coding agents for `feanor agent`, none until agents.installed names one (docs/reference/agents.md)
     # feanor.apps.bat # bat, a `cat` with syntax highlighting (docs/reference/apps.md)
     # feanor.apps.btop # a resource monitor (docs/reference/apps.md)
     # feanor.apps.stow # links your dotfiles repository, ~/dotfiles by default, into your home at each switch (docs/reference/apps.md)

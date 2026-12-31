@@ -215,7 +215,7 @@ fn every_capability_is_bound_by_feanor() {
     let members = members();
     let capabilities = capabilities(&members);
 
-    assert_eq!(capabilities.len(), 10);
+    assert_eq!(capabilities.len(), 11);
     assert!(capabilities.is_subset(&members["feanor"].normal));
     assert!(members.values().all(|member| {
         member

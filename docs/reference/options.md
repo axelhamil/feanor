@@ -6,6 +6,34 @@ An option exists once the module that declares it is imported; every host import
 
 Generated from the modules by `nix run .#options-doc`: do not edit by hand.
 
+## `agents.*`
+
+### `agents.default`
+
+Agent that `feanor agent`, the application menu and Super+A on Hyprland open.
+
+- Type: `null or one of "amp", "antigravity-cli", "claude-code", "cline", "codex", "copilot-cli", "crush", "cursor-cli", "droid", "forgecode", "gemini-cli", "goose-cli", "grok", "hermes-agent", "kilocode-cli", "kimi-code", "mistral-vibe", "opencode", "pi", "qwen-code"`
+- Default: `the first of agents.installed`
+- Example: `"opencode"`
+- Declared in [`modules/apps/agents/system.nix`](../../modules/apps/agents/system.nix)
+
+### `agents.installed`
+
+AI coding agents this machine installs, by their name in the catalogue (docs/reference/agents.md). `feanor agent <name>` opens one in the repository of `update.flake`. The first one makes the machine trust the binary cache of Numtide, which builds them all but `cursor-cli`.
+
+- Type: `list of (one of "amp", "antigravity-cli", "claude-code", "cline", "codex", "copilot-cli", "crush", "cursor-cli", "droid", "forgecode", "gemini-cli", "goose-cli", "grok", "hermes-agent", "kilocode-cli", "kimi-code", "mistral-vibe", "opencode", "pi", "qwen-code")`
+- Default: `[ ]`
+- Example:
+
+  ```nix
+  [
+    "opencode"
+    "claude-code"
+  ]
+  ```
+
+- Declared in [`modules/apps/agents/system.nix`](../../modules/apps/agents/system.nix)
+
 ## `autoUpgrade.*`
 
 ### `autoUpgrade.allowLocalBuild`

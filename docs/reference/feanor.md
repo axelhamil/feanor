@@ -6,6 +6,7 @@
 
 | Command | What it does |
 |---|---|
+| `feanor agent [NAME \| --list]` | opens the AI agent `NAME`, the default one without it, in the checkout of the host's `update.flake`, and becomes it, so its exit code is the agent's; `--list` prints the installed ones as `<name>: <title>`, the default marked. It reads `FEANOR_AGENT_CONFIG`, set only on a host with `agents`, refuses to run as root, and exits 2 on a name that is not installed ([AI agents](agents.md)) |
 | `feanor auto-upgrade` | what the `auto-upgrade` service runs: fetches `deploy/<host>` from the host's sources, checks it (signature, history, the generation that did not start) and applies it with `nixos-rebuild`, then writes `/var/lib/auto-upgrade/state.json` and a row of `history.tsv` and prints `<outcome>: <message>` ([updates](../explanation/updates.md#a-machine-upgrades-on-its-own)). It reads the host's settings from `FEANOR_AUTO_UPGRADE_CONFIG`, set only on a host with `auto-upgrade`, and exits 1 only when the outcome is `failed` |
 | `feanor check-docs [ROOT]` | checks the docs of the flake at `ROOT` (the current directory by default), as the `docs` check does: every relative link and `#anchor` of `README.md` and `docs/` resolves, every page of `docs/` is in `docs/README.md`, no page outside `docs/maintenance/` names upstream's examples or repository, and every app, feature, hardware module and profile has a heading or first table cell naming it in backticks. Violations listed in `tooling/docs/pending.txt` pass; a listed one that no longer fails is an error |
 | `feanor doctor [--all \| --history]` | checks how the machine is doing, then runs the doctor checks of the commands your fork adds ([doctor](../how-to/doctor.md)). `--all` lists every file the next boot erases, `--history` prints the last 10 runs of `auto-upgrade` instead of the checks. It reads the host's settings from `FEANOR_DOCTOR_CONFIG`, which the wrapper of each system sets, else `/etc/feanor/doctor.json`, and exits 1 when a check fails |
@@ -21,7 +22,7 @@
 
 In `check-docs`, a root-relative link (`/README.md`) resolves from the repository root, and a fragment on a folder link (`../reference/#x`) must be an anchor of that folder's `README.md`.
 
-A built-in command always wins: a `feanor-check-docs`, `feanor-doctor`, `feanor-dual-boot`, `feanor-enroll`, `feanor-init`, `feanor-install`, `feanor-update`, `feanor-upstream` or `feanor-auto-upgrade` program is never run.
+A built-in command always wins: a `feanor-agent`, `feanor-check-docs`, `feanor-doctor`, `feanor-dual-boot`, `feanor-enroll`, `feanor-init`, `feanor-install`, `feanor-update`, `feanor-upstream` or `feanor-auto-upgrade` program is never run.
 
 ## Commands a fork adds
 

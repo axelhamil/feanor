@@ -56,6 +56,7 @@ Three rules keep apps honest:
 | `direnv` | per-project dev shells with nix-direnv ([dev.md](dev.md)) |
 | `firefox` | Firefox with telemetry off, its profile kept |
 | `zsh`, `starship`, `git`, `delta`, `neovim` | the shell, its prompt, git, its diff pager, the editor ([below](#the-shell)) |
+| `agents` | AI coding agents, opened by `feanor agent` ([AI agents](agents.md)) |
 | `fzf`, `zoxide`, `eza`, `bat`, `btop` | command line tools with their config ([below](#the-shell)) |
 | `steam`, `gamemode`, `mangohud` | Steam with Proton-GE, Feral GameMode, and an FPS overlay that logs runs ([specialisations.md](../how-to/specialisations.md#games)) |
 | `nix-index` | `nix-locate` on a prebuilt database, and `, <command>` to run a command without installing it ([dev.md](dev.md#nix-index-opt-in-app)) |

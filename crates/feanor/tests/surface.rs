@@ -72,6 +72,11 @@ fn surface_feanor_init_unknown_flag() {
 }
 
 #[test]
+fn surface_feanor_agent_without_config() {
+    insta::assert_snapshot!(feanor(&["agent"], &[]));
+}
+
+#[test]
 fn surface_feanor_update_without_flake() {
     insta::assert_snapshot!(feanor(&["update"], &[]));
 }

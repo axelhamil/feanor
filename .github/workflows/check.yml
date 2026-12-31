@@ -80,11 +80,14 @@ jobs:
           name: ${{ vars.CACHIX_CACHE }}
           authToken: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'chore/sync-upstream-')) && secrets.CACHIX_AUTH_TOKEN || '' }}
           useDaemon: false
-          pushFilter: (-source$|-nixos-image-|\.img$|\.iso$|\.img\.zst$|\.qcow2$|-disk-image$|-vm$)
+          pushFilter: ${{ matrix.check == 'agents-catalogue' && '([^e]|[^u]e)$' || '(-source$|-nixos-image-|\.img$|\.iso$|\.img\.zst$|\.qcow2$|-disk-image$|-vm$)' }}
       - env:
           SYSTEM: ${{ matrix.system }}
           CHECK: ${{ matrix.check }}
           BASE_INPUT: ${{ matrix.baseInput }}
+          NIX_CONFIG: |
+            ${{ (matrix.check == 'agents-catalogue' || vars.AGENTS_CACHE == 'true') && 'extra-substituters = https://cache.numtide.com' || '' }}
+            ${{ (matrix.check == 'agents-catalogue' || vars.AGENTS_CACHE == 'true') && 'extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=' || '' }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: nix run .#ci-build -- "$SYSTEM" "$CHECK" results
       - if: always()
@@ -128,6 +131,9 @@ jobs:
       - env:
           SYSTEM: ${{ matrix.system }}
           BUILD: ${{ matrix.build }}
+          NIX_CONFIG: |
+            ${{ vars.AGENTS_CACHE == 'true' && 'extra-substituters = https://cache.numtide.com' || '' }}
+            ${{ vars.AGENTS_CACHE == 'true' && 'extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=' || '' }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: nix run .#closure-diff -- "$BASE_SHA" > "closure-$SYSTEM.md"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

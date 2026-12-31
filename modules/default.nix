@@ -48,6 +48,10 @@
   };
 
   apps = {
+    agents = {
+      system = ./apps/agents/system.nix;
+      home = ./apps/agents/home.nix;
+    };
     bat.home = ./apps/bat/home.nix;
     btop.home = ./apps/btop/home.nix;
     cosmic = {

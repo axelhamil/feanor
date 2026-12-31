@@ -34,9 +34,7 @@ pub(super) fn exists(path: &Path) -> bool {
 }
 
 fn lines_of(file: &Path) -> Vec<String> {
-    let text = fs::read(file)
-        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        .unwrap_or_default();
+    let text = fs::read(file).map_or_default(|bytes| String::from_utf8_lossy(&bytes).into_owned());
     text.lines().map(|line| format!("{line}\n")).collect()
 }
 

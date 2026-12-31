@@ -178,8 +178,7 @@ impl Commands for Fake {
     fn run(&self, invocation: &Invocation) -> Result<Answer, RunError> {
         let user = invocation
             .run_as
-            .map(|owner| format!("as {}:{} ", owner.uid, owner.gid))
-            .unwrap_or_default();
+            .map_or_default(|owner| format!("as {}:{} ", owner.uid, owner.gid));
         let discarded = if invocation.output == Output::Discarded {
             " >/dev/null"
         } else {

@@ -12,8 +12,7 @@ pub(crate) fn show(context: &Context, out: &mut dyn Write) -> io::Result<()> {
         .system
         .files
         .read(&history)
-        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        .unwrap_or_default();
+        .map_or_default(|bytes| String::from_utf8_lossy(&bytes).into_owned());
     if text.is_empty() {
         return writeln!(out, "auto-upgrade never ran yet");
     }

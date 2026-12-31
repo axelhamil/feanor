@@ -1,6 +1,6 @@
 # Design: guided install and agents
 
-Status: accepted, 2026-12-31. The lots at the end say what is left. Lots 1 and 2 are shipped.
+Status: accepted, 2026-12-31. The lots at the end say what is left. Lots 1 to 3 are shipped.
 
 ## Why
 

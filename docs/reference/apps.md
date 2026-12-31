@@ -49,6 +49,8 @@ Three rules keep apps honest:
 | App | What it brings |
 |---|---|
 | `hyprland` | the Hyprland window manager with uwsm, its portal and a polkit agent ([desktop.md](desktop.md)) |
+| `terminal-session`, `tmux` | one full screen terminal in place of a desktop, and the multiplexer it opens ([desktop.md](desktop.md#the-terminal-session)) |
+| `plasma`, `gnome`, `cosmic` | the other desktops ([desktop.md](desktop.md#other-desktops)) |
 | `waybar`, `fuzzel`, `kitty`, `mako`, `lock` | a bar, a launcher, a terminal, notifications, a lock screen ([desktop.md](desktop.md)) |
 | `upgrade-notify` | a desktop notification after each `auto-upgrade` ([updates.md](../explanation/updates.md#know-what-it-did)) |
 | `direnv` | per-project dev shells with nix-direnv ([dev.md](dev.md)) |

@@ -130,7 +130,7 @@ pub(super) struct Sides {
 
 impl From<&Object> for Sides {
     fn from(sides: &Object) -> Self {
-        let side = |name: &str| object(sides, name).map(Side::from).unwrap_or_default();
+        let side = |name: &str| object(sides, name).map_or_default(Side::from);
         Self {
             base: side("base"),
             current: side("current"),
@@ -149,7 +149,7 @@ pub(super) struct Side {
 
 impl From<&Object> for Side {
     fn from(side: &Object) -> Self {
-        let of = |name: &str| object(side, name).map(numbers).unwrap_or_default();
+        let of = |name: &str| object(side, name).map_or_default(numbers);
         Self {
             whole: numbers(side),
             min: of("min"),

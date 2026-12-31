@@ -47,8 +47,7 @@ impl Labels {
     pub fn of(settings: &BesideWindowsSettings) -> Self {
         let last = |path: &Path| {
             path.file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default()
+                .map_or_default(|name| name.to_string_lossy().into_owned())
         };
         Self {
             esp: last(&settings.esp_device),

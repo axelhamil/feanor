@@ -12,9 +12,7 @@ struct Listing {
 }
 
 fn devices(lsblk_json: &str) -> Vec<Value> {
-    serde_json::from_str::<Listing>(lsblk_json)
-        .map(|listing| listing.blockdevices)
-        .unwrap_or_default()
+    serde_json::from_str::<Listing>(lsblk_json).map_or_default(|listing| listing.blockdevices)
 }
 
 fn text<'v>(device: &'v Value, field: &str) -> Option<&'v str> {

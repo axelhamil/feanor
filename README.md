@@ -179,11 +179,12 @@ You need Nix with flakes, and an x86_64 Linux machine with KVM to run the tests 
    ```
 
    Log in with your user and the password `test`, set for the VM only. Nothing touches a physical disk.
-4. **Install** on a real machine, following [docs/tutorials/install.md](docs/tutorials/install.md) step by step: try the installer in a local VM, then build the ISO, write it to a USB stick and boot it. The assistant asks for the disk, the passphrase and the passwords.
+4. **Install** on a real machine, following [docs/tutorials/install.md](docs/tutorials/install.md): build an ISO, write it to a USB stick, boot it and answer. The guided ISO installs any host of your fork, or a new machine from your answers, over Internet; the ISO of one host installs it offline.
 
    ```sh
-   nix run .#try-install -- <host> # the whole install, in a local VM first
-   nix build .#installer-<host>    # result/iso/<host>-installer.iso
+   nix run .#try-install        # the guided ISO, in a local VM first; add -- <host> for the other one
+   nix build .#installer        # result/iso/feanor-<version>-x86_64.iso
+   nix build .#installer-<host> # result/iso/<host>-installer.iso, offline
    ```
 
 5. **Turn on the CI** of your fork with [docs/how-to/ci.md](docs/how-to/ci.md#turn-ci-on-in-your-fork). Plan about 15 minutes: enabling the workflows is enough for CI on every PR; a GitHub App, three rulesets, one environment and an optional binary cache add the lock PR, deploy branches and signing.
@@ -225,7 +226,7 @@ Fork it, run `nix run .#init`, [turn CI on](docs/how-to/ci.md#turn-ci-on-in-your
 | **Boot** | opt-in Secure Boot with [lanzaboote](https://github.com/nix-community/lanzaboote); the disk then unlocks with the TPM2, enrolled on its own, passphrase kept as a fallback; opt-in FIDO2 security key to log in, run `sudo` and unlock the disk. [install](docs/tutorials/install.md), [fido2](docs/how-to/fido2.md) |
 | **Variants** | `specialisation.<name>` adds features, apps and hardware to a host as a boot menu entry, switched to without a reboot by `feanor update -s <name>`; `steam`, `gamemode` and `mangohud` for a gaming one. [specialisations](docs/how-to/specialisations.md) |
 | **Dual boot** | opt-in Windows in the systemd-boot menu, started by the firmware so Secure Boot and BitLocker stay intact, on its own disk or beside NixOS on the same disk, readable from NixOS read-only. [dual-boot](docs/how-to/dual-boot.md) |
-| **Install** | `nix build .#installer-<host>` makes an offline ISO of your host: pick a disk, type a passphrase and the passwords, reboot. [install](docs/tutorials/install.md) |
+| **Install** | `nix build .#installer` makes one ISO that asks its questions, in 6 languages, and builds the machine they describe; `nix build .#installer-<host>` makes an offline ISO of one host. [install](docs/tutorials/install.md) |
 | **Shell** | zsh, starship, git, delta, neovim, fzf, zoxide, eza, bat, btop through home-manager in the XDG layout, each its own app; your dotfiles with [stow](https://www.gnu.org/software/stow/). [apps](docs/reference/apps.md) |
 | **Desktop** | Plymouth, greetd with tuigreet, [Hyprland](https://hypr.land), and as apps of their own waybar, fuzzel, kitty, mako, hyprlock with hypridle, Firefox with telemetry off: no app brings another, you import each one. [desktop](docs/reference/desktop.md) |
 | **Performance** | `desktop`, `laptop`, `server` and `pi` profiles (kernel, sched-ext, power, zram, oomd), each bringing only what its role needs. [performance](docs/reference/performance.md) |

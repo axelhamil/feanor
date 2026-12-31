@@ -11,7 +11,7 @@ use feanor_kit::interrupt::Flag;
 use feanor_kit::process::privilege;
 use feanor_kit::{Coded, Console, Exit, Machine, load_settings};
 
-use super::finish;
+use super::{finish, program};
 
 pub(crate) fn install_command(args: &[OsString]) -> ExitCode {
     finish("feanor install", run(args))
@@ -49,12 +49,4 @@ fn run(args: &[OsString]) -> Result<Exit, Error> {
         terminal: &mut Console::stdio(Some(interrupt)),
     };
     install::install(&config, &options, &mut ports)
-}
-
-fn program() -> PathBuf {
-    let argv0 = env::args_os().next().unwrap_or_else(|| "feanor".into());
-    match env::var_os("PATH") {
-        Some(search_path) => privilege::resolve(&argv0, &search_path),
-        None => PathBuf::from(argv0),
-    }
 }

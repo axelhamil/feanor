@@ -26,11 +26,11 @@ pub(super) struct State(PathBuf);
 impl State {
     pub(super) fn prepare(
         state_home: &Path,
-        host: &str,
+        name: &str,
         reset: bool,
         firmware_variables: &Path,
     ) -> Result<Self, ProviderFailure> {
-        let state = Self(state_home.join("try-install").join(host));
+        let state = Self(state_home.join("try-install").join(name));
         if reset && exists(&state.0) {
             fs::remove_dir_all(&state.0).map_err(ProviderFailure::of("erase", &state.0))?;
         }

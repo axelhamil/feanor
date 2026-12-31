@@ -16,6 +16,7 @@ Commands:
   update        Pull the host's flake checkout, then run nh os switch with the given arguments
   enroll        Enroll a TPM2 or a security key to unlock the LUKS disk of this host
   install       Install this installer's host on a whole disk, or beside Windows, asking for every value not given
+  setup         Ask the questions of the guided ISO, write the machine repository and install the system from it
   dual-boot     Keep Windows in the boot menu and the firmware boot order, or make room for NixOS beside it
   upstream      Show what the starter changed, then merge its latest release into a branch of origin and open its pull request
   init          Make a fresh fork yours: write its host and person from the examples, then remove them

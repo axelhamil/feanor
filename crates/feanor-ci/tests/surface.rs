@@ -185,11 +185,6 @@ fn surface_feanor_ci_try_install_help() {
 }
 
 #[test]
-fn surface_feanor_ci_try_install_without_arguments() {
-    insta::assert_snapshot!(feanor_ci(&["try-install"]));
-}
-
-#[test]
 fn surface_feanor_ci_check_vm_launchers_without_arguments() {
     insta::assert_snapshot!(feanor_ci(&["check-vm-launchers"]));
 }

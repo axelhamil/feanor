@@ -89,6 +89,7 @@ One line per lot; [CHANGELOG.md](CHANGELOG.md) has the details of each release.
 | **78. The keyboard of the installer**: the installer types with the layout of the host it installs, so the disk passphrase opens the disk at boot; Secure Boot is a choice, off in the example | `installer-keyboard` |
 | **79. One name, `feanor`**: the command, the crates and the Nix argument take the name of the project, in place of `forge` | `rust-tests`, `docs` |
 | **80. Terminal session and desktops**: a machine opens kitty and tmux full screen when nothing is chosen; Plasma, GNOME and COSMIC are apps beside Hyprland | `app-terminal-session`, `app-plasma`, `app-gnome`, `app-cosmic` |
+| **81. Guided installer**: one ISO asks its questions in 6 languages, writes the machine repository from the answers and builds the system from it; it carries the sources of the flake and of its inputs, and on a fork it lists the fork's hosts ([design](docs/maintenance/guided-install-design.md)) | `guided-installer`, `guided-installer-size`, `rust-tests` |
 | **82. AI agents**: a catalogue of 20, installed by name and opened by `feanor agent` in the machine repository, each with its own automatic mode when it can hold the limits | `agents-catalogue`, `agents-rules`, `rust-tests` |
 
 ## Planned
@@ -97,7 +98,6 @@ The guided install, in order ([design](docs/maintenance/guided-install-design.md
 
 | Lot | Guardrail |
 |---|---|
-| **Guided installer** (#176): one ISO that asks its questions, writes the machine repository and builds the system | an install from the answers, in a VM |
 | **Published ISO** (#177): with each release, and on each push of a fork | the size budget, and an install from a published ISO |
 | **Guides** (#179): one per tool, written by the agent for a tool nobody planned | each imported tool has its guide |
 

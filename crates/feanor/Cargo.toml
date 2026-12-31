@@ -11,6 +11,7 @@ clap = { version = "4", features = ["derive"] }
 feanor-agent = { path = "../feanor-agent" }
 feanor-auto-upgrade = { path = "../feanor-auto-upgrade" }
 feanor-check-docs = { path = "../feanor-check-docs" }
+feanor-contracts = { path = "../feanor-contracts" }
 feanor-doctor = { path = "../feanor-doctor" }
 feanor-dual-boot = { path = "../feanor-dual-boot" }
 feanor-enroll = { path = "../feanor-enroll" }
@@ -18,6 +19,7 @@ feanor-init = { path = "../feanor-init" }
 feanor-install = { path = "../feanor-install" }
 feanor-kit = { path = "../feanor-kit" }
 feanor-plugins = { path = "../feanor-plugins" }
+feanor-setup = { path = "../feanor-setup" }
 feanor-update = { path = "../feanor-update" }
 feanor-upstream = { path = "../feanor-upstream" }
 

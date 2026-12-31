@@ -51,6 +51,8 @@ let
     apps-once = "an app imported by the host, a profile and a person counts once";
     base-accounts = "in the VM of a host, every normal user logs in with the password `test` alone, however the host sets theirs";
     installer-accounts = "the installer asks the password of the users who log in with /persist/passwords/<user>, and of no other";
+    guided-installer = "a VM answers the guided ISO in English up to the summary and its disk stays blank, then in French on an AZERTY keyboard: the machine installs from a local binary cache, boots and holds its repository";
+    guided-installer-size = "the guided ISO stays under its size budget";
     other-flake = "another flake imports the modules of this one with the arguments the docs give";
     state-version = "a host without `system.stateVersion` does not build";
     fork-overrides = "a fork overrides the shipped policy values with plain definitions, a nixos-hardware profile keeps its NVIDIA choice, and firmware and plymouth evaluate on a Raspberry Pi";

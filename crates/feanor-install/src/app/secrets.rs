@@ -4,7 +4,7 @@ use std::path::Path;
 use feanor_kit::{Invocation, ProviderFailure};
 use zeroize::Zeroizing;
 
-use crate::app::ports::Session;
+use crate::app::ports::{Ports, Session};
 use crate::error::Error;
 
 const PASSWORDS: &str = "/mnt/persist/passwords";
@@ -49,21 +49,21 @@ pub(crate) fn ask_twice(session: &mut Session, prompt: &str) -> Result<Zeroizing
     }
 }
 
-pub(crate) fn hash(session: &mut Session, password: &[u8]) -> Result<String, Error> {
+pub(crate) fn hash(ports: &mut Ports, password: &[u8]) -> Result<String, Error> {
     let mkpasswd = Invocation::new("mkpasswd", &["--method=yescrypt", "--stdin"]).input(password);
-    let hashed = session.start(&mkpasswd)?;
+    let hashed = ports.start(&mkpasswd)?;
     if !hashed.succeeded() {
-        session.print(&hashed.stderr);
+        ports.terminal.print(&hashed.stderr);
         if let Some(death) = hashed.death_of(&mkpasswd.program) {
-            session.print(&format!("{death}\n"));
+            ports.terminal.print(&format!("{death}\n"));
         }
         return Err(Error::ChildFailed(hashed.exit_code()));
     }
     Ok(hashed.stdout.trim_end_matches('\n').to_owned())
 }
 
-pub(crate) fn write(session: &Session, hashes: &[(String, String)]) -> Result<(), ProviderFailure> {
-    let storage = session.ports.storage;
+pub(crate) fn write(ports: &Ports, hashes: &[(String, String)]) -> Result<(), ProviderFailure> {
+    let storage = ports.storage;
     let directory = Path::new(PASSWORDS);
     storage
         .install_dir(directory, 0o700)

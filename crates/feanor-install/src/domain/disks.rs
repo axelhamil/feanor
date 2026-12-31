@@ -50,6 +50,21 @@ pub(crate) fn candidates(lsblk_json: &str, live: &[String]) -> Vec<String> {
 }
 
 #[must_use]
+pub(crate) fn contents(lsblk_json: &str) -> Vec<String> {
+    devices(lsblk_json)
+        .iter()
+        .filter(|device| text(device, "type") == Some("part"))
+        .map(|partition| {
+            ["name", "size", "fstype", "label"]
+                .into_iter()
+                .filter_map(|field| text(partition, field))
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect()
+}
+
+#[must_use]
 pub(crate) fn layout_holders(partitions: &[Partition], target: &str) -> Vec<String> {
     partitions
         .iter()

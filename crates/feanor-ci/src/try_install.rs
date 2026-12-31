@@ -16,6 +16,7 @@ use infra::{Runtime, State};
 
 use crate::jobs::EVALUATION_OUTPUT_LIMIT;
 
+const GUIDED: &str = "guided-installer";
 const DEVICES: &str = "/dev/";
 const BUILD_TIMEOUT: Duration = Duration::from_hours(24);
 const SOCKET_ATTEMPTS: u32 = 100;
@@ -41,9 +42,22 @@ impl FromStr for DiskSize {
 }
 
 pub struct Request {
-    pub host: String,
+    pub host: Option<String>,
     pub disk_size: DiskSize,
     pub reset: bool,
+}
+
+impl Request {
+    fn name(&self) -> &str {
+        self.host.as_deref().unwrap_or(GUIDED)
+    }
+
+    fn installable(&self) -> String {
+        match &self.host {
+            Some(host) => format!(".#installer-{host}"),
+            None => ".#installer".to_owned(),
+        }
+    }
 }
 
 pub struct Environment {
@@ -111,19 +125,21 @@ fn install(
     ports: &Ports,
     out: &mut dyn Write,
 ) -> Result<(), Stop> {
-    let host = &request.host;
-    check_host(host, &environment.installer_hosts)?;
+    let name = request.name();
+    if let Some(host) = &request.host {
+        check_host(host, &environment.installer_hosts)?;
+    }
     if !infra::is_writable(&environment.kvm) {
         return Err(Error::Kvm(environment.kvm.clone()).into());
     }
     let state_home = environment.state_home.as_deref().ok_or(Error::NoHome)?;
 
-    let iso = ports.iso(host)?;
+    let iso = ports.iso(&request.installable())?;
     ports.interrupt.checkpoint()?;
 
     let state = State::prepare(
         state_home,
-        host,
+        name,
         request.reset,
         &environment.firmware_variables,
     )
@@ -135,10 +151,10 @@ fn install(
 
     let _ = writeln!(
         out,
-        "try-install: {host}, state in {}",
+        "try-install: {name}, state in {}",
         state.dir().display()
     );
-    let vm = qemu::vm(host, &environment.firmware, &state, &runtime.socket(), &iso);
+    let vm = qemu::vm(name, &environment.firmware, &state, &runtime.socket(), &iso);
     let ran = ports.runner.attach_until_stopped(&vm, ports.interrupt);
     ports.finished(ran)
 }
@@ -155,11 +171,10 @@ fn check_host(host: &str, installer_hosts: &str) -> Result<(), Error> {
 }
 
 impl Ports<'_> {
-    fn iso(&self, host: &str) -> Result<PathBuf, Stop> {
-        let installable = format!(".#installer-{host}");
+    fn iso(&self, installable: &str) -> Result<PathBuf, Stop> {
         let nix_build = Invocation::new(
             "nix",
-            &["build", "--no-link", "--print-out-paths", &installable],
+            &["build", "--no-link", "--print-out-paths", installable],
         )
         .timeout(BUILD_TIMEOUT)
         .output_limit(EVALUATION_OUTPUT_LIMIT)

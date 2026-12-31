@@ -23,7 +23,7 @@ pub(super) fn tpm(state: &Path, socket: &Path, pid_file: &Path) -> Invocation {
 }
 
 pub(super) fn vm(
-    host: &str,
+    name: &str,
     firmware: &Path,
     state: &State,
     tpm_socket: &Path,
@@ -33,7 +33,7 @@ pub(super) fn vm(
         "qemu-system-x86_64",
         &[
             "-name",
-            &format!("try-install {host}"),
+            &format!("try-install {name}"),
             "-machine",
             "q35,smm=on,accel=kvm",
             "-cpu",

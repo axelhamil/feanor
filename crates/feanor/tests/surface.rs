@@ -98,3 +98,8 @@ fn surface_feanor_doctor_missing_config_file() {
 fn surface_feanor_unknown_command() {
     insta::assert_snapshot!(feanor(&["nothere"], &[]));
 }
+
+#[test]
+fn surface_feanor_setup_outside_the_guided_iso() {
+    insta::assert_snapshot!(feanor(&["setup"], &[]));
+}

@@ -1,6 +1,53 @@
 # Install on a machine
 
-From a host file to a real machine that boots, unlocks itself with the TPM2 and rolls back a bad upgrade on its own. Upstream is developed and tested in VMs. This page is the path for your fork when you install it on real hardware.
+From a USB stick to a real machine that boots from its own encrypted disk. Upstream is developed and tested in VMs. This page is the path to real hardware, and there are two:
+
+| ISO | What it installs | Internet |
+|---|---|---|
+| [The guided ISO](#the-guided-iso) | a machine described by your answers, or a host of your fork | needed |
+| [The ISO of one host](#the-iso-of-one-host) | that host, already built | not needed |
+
+## The guided ISO
+
+It asks its questions on screen, writes a repository that describes your machine, then builds the system from it. You need a USB stick, which writing the ISO erases, Internet, and a machine that boots in UEFI mode with at least 4 GB of memory.
+
+1. **Get the ISO.** Releases do not carry it yet: build it on a machine with Nix, from a checkout of this repository or of your fork.
+
+   ```sh
+   nix build .#installer
+   ls -lh result/iso/
+   ```
+
+   **It worked when** `ls` lists `feanor-<version>-x86_64.iso`.
+
+2. **Try it in a VM** if you want to see it first. It boots the ISO in a local QEMU window with a blank disk image, and never touches a real disk ([the options](#step-1-try-the-install-in-a-vm)).
+
+   ```sh
+   nix run .#try-install
+   ```
+
+3. **Write it to the stick.** Find its device with `lsblk`: plug it in and look for the new disk of its size.
+
+   ```sh
+   sudo dd if=$(echo result/iso/feanor-*.iso) of=/dev/<usb stick> bs=4M status=progress conv=fsync
+   ```
+
+4. **Boot the stick and answer.** With Secure Boot enforced, turn it off in the firmware settings first. The installer asks for the language, the keyboard, the Wi-Fi when no cable works, the time zone, your account, the desktop, three options, the disk and its passphrase. Every line of the summary can be changed, and nothing is erased before you type the name of the disk there.
+
+5. **Wait for the download**, remove the stick and press Enter.
+
+**It worked when** the machine asks for the passphrase, then lets you log in, and `~/feanor` holds the repository that describes it. Change a file there and run `feanor update` to change the machine.
+
+If you quit the installer, `feanor setup` starts it again. When the install stops, it says why and keeps your answers; the whole output is in `/run/feanor-setup/install.log`.
+
+- **Secure Boot** among the options needs the firmware in setup mode: do [step 2](#step-2-put-the-firmware-in-setup-mode) before, [steps 5](#step-5-check-secure-boot) and [6](#step-6-check-the-tpm2-unlocks-the-disk) after.
+- **Windows beside** keeps Windows and takes the free space of its disk ([dual-boot.md](../how-to/dual-boot.md#windows-on-the-same-disk)). The system is built in memory first, so it needs a machine with 16 GB of memory.
+- **On your fork**, the ISO also lists your hosts with `disk`: pick one, and it only asks for the network, the disk and the passwords. `nix run .#init` sets the address the installed machine gets its updates from, in `tooling/installer/_repository.nix`.
+- **A binary cache of your fork** is used by the ISO when `flake.nix` names it in `nixConfig` (`extra-substituters` and `extra-trusted-public-keys`). Without one, what the public cache lacks is built during the install.
+
+## The ISO of one host
+
+The offline variant: it carries one host of your fork, already built, and evaluates and downloads nothing on the machine. The rest of this page follows it from a host file to a machine that unlocks itself with the TPM2 and rolls back a bad upgrade on its own.
 
 > [!WARNING]
 > A host that imports `feanor.features.disk` gets the encrypted layout below, and **the install erases the whole disk it is given**. Read every step before running one.
@@ -13,7 +60,7 @@ You need:
 
 Your host never names the disk: you pick it during the install. `disk.device` defaults to `/dev/null/no-disk-chosen`, a path that can never exist. So a command run without a device fails instead of erasing a disk. The installed system mounts its partitions by label (`/dev/disk/by-partlabel/disk-main-ESP`, `disk-main-luks`), so the same build fits any disk.
 
-This tutorial uses the installer ISO. To install over SSH with nixos-anywhere, or by hand with disko-install, see [Install without the ISO](../how-to/install-without-iso.md).
+To install over SSH with nixos-anywhere, or by hand with disko-install, see [Install without the ISO](../how-to/install-without-iso.md).
 
 ## Step 1: try the install in a VM
 
@@ -33,7 +80,7 @@ Answer the assistant as you will on the real machine ([step 4](#step-4-run-the-i
 
 **It worked when** the installed system boots and asks for the passphrase, and, on a host with `secure-boot`, the second boot after that opens the disk without it.
 
-The disk image, the firmware variables and the TPM state are kept in `$XDG_STATE_HOME/try-install/<host>/` (`~/.local/state` by default). Running the command again boots the installed system: the disk comes first in the boot order, and the ISO only boots while the disk is blank.
+The disk image, the firmware variables and the TPM state are kept in `$XDG_STATE_HOME/try-install/<host>/` (`~/.local/state` by default), or in `guided-installer/` there without a host. Running the command again boots the installed system: the disk comes first in the boot order, and the ISO only boots while the disk is blank.
 
 | Option | Effect |
 |---|---|
@@ -54,7 +101,7 @@ In the firmware settings, find the Secure Boot page and choose the option that c
 
 ## Step 3: build the ISO and write it to a USB stick
 
-Every host with `disk` gets an ISO that installs it entirely offline: it carries the host's system already built and its disko script, and evaluates nothing on the machine. Upstream publishes no ISO, since each one embeds a single host: build it from your fork.
+Every host with `disk` gets an ISO that installs it entirely offline, with the host's system already built and its disko script. Build it from your fork.
 
 ```sh
 nix build .#installer-<host>

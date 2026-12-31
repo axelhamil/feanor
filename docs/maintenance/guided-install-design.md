@@ -1,6 +1,6 @@
 # Design: guided install and agents
 
-Status: accepted, 2026-12-31. The lots at the end say what is left. Lots 1 to 3 and 6 are shipped.
+Status: accepted, 2026-12-31. The lots at the end say what is left. Lots 1 to 4 and 6 are shipped.
 
 ## Why
 
@@ -93,7 +93,16 @@ Omarchy ships one skill with a page per area (Hyprland, themes, apps, system). W
 | `SHA256SUMS` | check the download |
 | build attestation | prove it comes from our CI (`gh attestation verify`) |
 
-The release notes open with the install steps. GitHub refuses a file of 2 GiB or more, so CI fails before that. The guided ISO carries only what the install needs: a kernel, firmware, network tools and the installer. The system, the desktop, the apps and the agents are downloaded. The host ISO of `example`, which carries its desktop, weighs 4.1 GB. Lot 4 measures the first guided ISO and sets a size budget just above it, which a check then holds, so it stays small.
+The release notes open with the install steps. GitHub refuses a file of 2 GiB or more, so CI fails before that. The guided ISO carries only what the install needs: a kernel, firmware, network tools and the installer. The system, the desktop, the apps and the agents are downloaded. The host ISO of `example`, which carries its desktop, weighs 4.1 GB. The first guided ISO weighs 1.5 GB, and `guided-installer-size` holds a budget of 1600 MiB.
+
+It also carries what no public cache has and a machine would otherwise compile: `feanor`, and the patched `scx-loader` of the desktop profile. The sources of the flake and of its inputs are there too, so the evaluation downloads none.
+
+### Memory
+
+Measured on 2026-12-31, for the minimums of `tooling/installer/_guided-system.nix`:
+
+- **2800 MiB.** The install of the `guided-installer` VM peaks at 1.8 GiB, of which 1.1 GiB for the evaluation, and passes with 3 GiB.
+- **14000 MiB beside Windows.** The system is built in the memory of the live system first, because the room it takes sets the size of its partition. From the sizes in the public cache, that is 7.2 GiB for the terminal session and 10.6 GiB for Plasma, the largest desktop, on top of the 1.8 GiB. The compression of zram is left as a margin. This one is computed, not run.
 
 ### The ISO of a fork
 
@@ -109,7 +118,7 @@ The release notes open with the install steps. GitHub refuses a file of 2 GiB or
 | 1 | Installer keyboard follows the host, Secure Boot off in the example | `installer-keyboard` |
 | 2 | `forge` becomes `feanor` | all checks, and no `forge` left outside the changelog and past designs |
 | 3 | Terminal session by default; Plasma, GNOME and COSMIC beside Hyprland | each one starts a session in a VM, and the terminal session opens a shell in tmux |
-| 4 | Guided ISO | a VM answers the questions in French and in English, installs on a blank disk and boots, with a local binary cache standing in for Internet |
+| 4 | Guided ISO | `guided-installer`: a VM answers in English up to the summary, where the disk is still blank, then in French on an AZERTY keyboard, installs, boots and logs in, with a local binary cache standing in for Internet; `guided-installer-size` |
 | 5 | ISO in the releases, and on each push of a fork | a real release, downloaded, verified and booted; a throwaway fork with its own host installs from its own ISO |
 | 6 | Agents and `feanor agent` | every catalogue entry builds and starts |
 | 7 | Guides | each imported tool has one; a real agent adds an unknown tool and writes its guide |

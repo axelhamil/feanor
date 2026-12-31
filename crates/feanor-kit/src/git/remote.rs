@@ -54,6 +54,14 @@ pub fn fork_flake(origin: Option<&str>, upstream: &str) -> Result<String, Patter
     Ok(String::new())
 }
 
+pub fn fork_remote(origin: Option<&str>, upstream: &str) -> Result<Option<String>, PatternInvalid> {
+    let flake = fork_flake(origin, upstream)?;
+    if let Some(repository) = flake.strip_prefix("github:") {
+        return Ok(Some(format!("{GITHUB}{repository}.git")));
+    }
+    Ok(flake.strip_prefix("git+").map(str::to_owned))
+}
+
 #[must_use]
 pub fn is_upstream(repository: &str, upstream: &str) -> bool {
     repository.eq_ignore_ascii_case(upstream)
